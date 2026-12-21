@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Babbage · The Analytical Engine</title>
+<meta name="theme-color" content="#122524">
+<link rel="icon" href="/gear.svg">
+</head>
+<body>
+<header>
+  <div class="brand"><img src="/gear.svg" alt="">Babbage</div>
+  <nav aria-label="Exhibits">
+    <button id="lab" aria-pressed="true"><i data-icon="gear"></i>Carriage</button>
+    <button id="note" aria-pressed="false"><i data-icon="card"></i>Note G</button>
+  </nav>
+  <button id="help"><i data-icon="info"></i><span>Field guide</span></button>
+</header>
+<main>
+  <section class="stage" aria-label="Three-dimensional mechanical model">
+    <div id="scene">
+      <canvas id="canvas" aria-label="Drag to orbit the machine. Scroll to zoom."></canvas>
+      <div class="viewtools">
+        <label class="view"><i data-icon="cube"></i><select aria-label="Camera view" id="camera">
+          <option value="perspective">Perspective</option><option value="elevation">Front view</option>
+          <option value="carriage">Carry levers</option><option value="racks">Transfer racks</option>
+          <option value="yoke">Crank &amp; yoke</option><option value="unit">Units clutch</option>
+          <option value="hooks">Draw hooks</option><option value="wires">Wire bridges</option>
+          <option value="cams">Camshaft</option><option value="trip">Rollover trip</option>
+          <option value="latch">Latch &amp; spring</option>
+        </select><i data-icon="down"></i></label>
+        <button id="expand" title="Expand view" aria-label="Expand view"><i data-icon="expand"></i></button>
+      </div>
+      <div class="zoom">
+        <button title="Zoom in" aria-label="Zoom in" id="zoomin"><i data-icon="plus"></i></button>
+        <button title="Zoom out" aria-label="Zoom out" id="zoomout"><i data-icon="minus"></i></button>
+        <button title="Reset view" aria-label="Reset view" id="home"><i data-icon="focus"></i></button>
+      </div>
+      <div class="hint"><i data-icon="mouse"></i>Drag to orbit <b>·</b> Scroll to zoom</div>
+      <button id="telemetry" title="Inspect wheel values and operation history" hidden></button>
+      <div id="transfer" hidden>
+        <div><select id="place" aria-label="Transfer place"></select>
+          <button id="next-relay" hidden>Next relay</button>
+          <button id="next-transfer">Next transfer →</button></div>
+        <output id="route"></output>
+        <div id="mill-digits" aria-label="Accumulator places" hidden></div>
+        <output id="product-digits" hidden></output>
+        <output id="linkage"></output>
+        <input id="stroke" type="range" min="0" max="359.99" step=".01" aria-label="Transfer shaft angle">
+      </div>
+      <div id="error" role="alert" hidden></div>
+    </div>
+    <div class="transport">
+      <div class="timeline"><span id="phase">0°</span>
+        <input type="range" min="0" max="360" value="0" step=".25" aria-label="Shaft angle" id="scrub">
+        <span id="extent">360°</span>
+      </div>
+      <div class="actions">
+        <button class="primary" id="play"></button>
+        <button id="reset" title="Reset machine" aria-label="Reset machine"><i data-icon="reset"></i></button>
+        <div class="sep"></div>
+        <button id="step" title="Advance to the next mechanical stop"><i data-icon="step"></i>Step</button>
+        <button id="turbo" hidden title="Finish every stroke without drawing intermediate frames">Turbo</button>
+        <label class="speed"><select id="level" aria-label="Step size"><option value="tooth">Cog click</option><option value="cycle">Cycle</option></select><i data-icon="down"></i></label>
+        <label class="speed last"><i data-icon="speed"></i><select id="speed" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option></select><i data-icon="down"></i></label>
+      </div>
+    </div>
+  </section>
+  <aside id="deck" hidden></aside>
+  <aside id="inspector">
+    <div class="eyebrow"><span></span>The Analytical Engine</div>
+    <h1>Anticipating <br>carriage</h1>
+    <p id="intro">Watch a single turn carry through five wheels at once.</p>
+    <label class="caption" for="example">Calculation</label>
+    <div class="selection"><select id="example">
+      <option value="0">099999 + 000001</option>
+      <option value="1">100000 − 000001</option>
+      <option value="2">009090 + 001010</option>
+      <option value="3">123456 + 234321</option>
+      <option value="4">000000 + 999999</option>
+    </select><i data-icon="down"></i></div>
+    <div class="source-line"><span>Source <output id="source"></output></span><label><input type="checkbox" id="restore"> Restore source</label></div>
+    <div class="instrument">
+      <div class="caption">Accumulator <span id="lock"></span></div>
+      <div id="windows"></div>
+      <div class="signals" id="signals"></div>
+      <div class="legend"><em></em><span id="legend">Carry engaged</span></div>
+    </div>
+    <div class="caption divider">Drive cycle <span id="counter"></span></div>
+    <div id="stages"></div>
+    <button class="diagnostic" id="diagnostic" aria-haspopup="dialog"><span id="health"></span><span>Inspect drive ↗</span></button>
+  </aside>
+</main>
+<dialog id="drive">
+  <form method="dialog"><button class="drive-close" aria-label="Close drive inspector"><i data-icon="close"></i></button></form>
+  <div class="eyebrow"><span></span>Six-digit prototype · Conceived</div>
+  <h2>Drive inspection</h2>
+  <p id="drive-state"></p>
+  <div class="drive-scroll"><table>
+    <thead><tr><th>Place</th><th>Rack mm</th><th>Zero trip</th><th>Wire mm</th><th>Sector</th><th>Wheel</th></tr></thead>
+    <tbody id="readings"></tbody>
+  </table></div>
+  <details id="actuators"><summary>Cam followers &amp; spring loads</summary>
+    <div class="drive-scroll"><table>
+      <thead><tr><th>Cam</th><th>Travel mm</th><th>Pressure angle</th><th>Spring N</th></tr></thead>
+      <tbody id="cam-readings"></tbody>
+    </table></div>
+    <p id="reserve" class="detail"></p>
+  </details>
+  <p id="drive-clearance"></p>
+  <p class="detail">Last valid pose, units first. Checks cover registered bodies and contacts. Spring loads assume ideal guides and slow motion. Friction and inertia are excluded.</p>
+  <h3>Test a fault</h3>
+  <p class="detail">Run 099999 + 000001 with a part missing or the rack blocked. Choose the complete assembly to rebuild it.</p>
+  <label class="selection"><select id="failure" aria-label="Drive configuration">
+    <option value="normal">Complete assembly</option>
+    <option value="jam">Block units rack at 3 mm</option>
+    <option value="clutch">Remove units output clutch</option>
+    <option value="bridge">Remove tens bridge</option>
+    <option value="spring">Remove lift follower spring</option>
+    <option value="key">Remove tens latch key</option>
+  </select><i data-icon="down"></i></label>
+  <button id="trial" class="primary">Assemble &amp; run</button>
+</dialog>
+<dialog id="guide"><button id="close" aria-label="Close field guide"><i data-icon="close"></i></button>
+  <div class="eyebrow"><span></span>Field guide</div>
+  <h2>Babbage’s Analytical Engine</h2>
+  <p>The Mill was the arithmetic heart of Charles Babbage’s proposed mechanical computer. The Store held numbers on stacks of decimal wheels.</p>
+  <h3>Watch the carry</h3>
+  <p>In Rollover trip view, watch the pin on the lower brass collar pass its roller halfway between 9 and 0. The roller sits a quarter turn from the reading line. That puts the pin below the 7 on the dial. Only its position matters.</p>
+  <p>Follow the right-hand column from the bottom up. At 180°, the units wheel has rolled from 9 to 0. A lever remembers the crossing. The nines above it link the lifting wires, selecting five sectors by 255°. The wires withdraw before those sectors turn together.</p>
+  <p>Try subtraction to insert the reversing gear. Select Restore source to keep the input clutch engaged while the racks return. Inspect drive shows the six slides and lets you remove a linkage.</p>
+  <p>Choose Camshaft to follow the belt from the handwheel. Each cut cam moves a roller against a compression spring. In Latch &amp; spring view, compare 240°, 255° and 265°. A key rises on a wire, slides onto a ledge and stays there while the wire drops. The spring returns it after 315°.</p>
+  <p>Press Space to play or pause. Use → for one step, or drag the timeline to inspect a movement.</p>
+  <h3>Historical · Conceived</h3>
+  <p>Warning levers, interposed wires and carry sectors follow Babbage’s documented principle. The six-digit frame, split gears, parallel cranks, dimensions and timing are a proposed reconstruction. The prototype checks ideal flank contact and solid clearances. The larger machine uses simplified controls and Mill drives.</p>
+  <h3>Note G</h3>
+  <p>In Drive clutch, compare Next shift and Next pickup. Scrub the first 1.5° to see the fork engage one face before rotation. In Ingress selector, compare Next I and Next J. The two sliding pads press only the selected rods. Cable tensioners shows the line with the greatest travel. The return margin is the modelled spring force remaining at its follower.</p>
+  <p>In Ingress pickup, choose Next I or Next J. Scrub through 4–13° to draw the selected wheels to zero, then to 18° to grip the keys. At 30° the wheels have returned. Choose Selector cams to follow the upper pickup cams and lower shift cams.</p>
+  <p>In Decade selector, Next shift pauses midway through indexing. Follow the brass rack until the bolt seats at 315°. Next stops shows the two banks at full draw. Scrub back to 45° to see the keys set each stop before the locking teeth descend.</p>
+  <p>In Product &amp; remainder, Next stroke follows a shifted addition or subtraction. Next relay stops when the low bank passes a carry or borrow to the high bank. The copper return rod links the top of the low stack to the bottom of the high stack.</p>
+  <p>Choose Corrected, then Mill carriage and Next carriage. Operation 11 selects twelve borrow sectors. The strip shows A, with gold for latched sectors and a red mark for a rollover warning. Select a digit to follow its cage. Scrub from 240° to 270° to see the lifting wires withdraw, then to 315° to watch the selected wheels turn together.</p>
+  <p>Choose Transfer cutaway, then Next transfer. The cutaway exposes one pair of connected racks and shows the selected sleeves. Drag the short slider through 180° to zero the source, then through 255–315° to watch the return. Only a restoring read keeps the source clutch seated. The sign travels five teeth for a minus.</p>
+  <p>In Fork &amp; zero stop, the brass fork seats a clutch and the copper blade arrests the source pin. Try 45°, 90° and 225° on the first transfer. In Return drive, follow the reversing pinion above the drawbars. Each stopped row slips on its bar until the drive reverses.</p>
+  <p>Read Lovelace’s programme in the second exhibit. Swap the two operands on card 4 to see how one division changes the Bernoulli number. The printed upper indices record successive values. Restore and clear are separate card actions.</p>
+  <p>Single pass starts with three earlier numbers. Bootstrap computes all four in order. Try Turbo to finish a run, then change Published to Corrected and run again. Select the shaft readings to inspect the registers and trace.</p>
+  <p>In the table R restores a source and C clears it. The physical wheels keep 13 fractional places, rounded after each operation. The panel rounds to ten places. The exact fraction is calculated separately for comparison.</p>
+  <a href="https://www.gutenberg.org/cache/epub/75107/pg75107-images.html" target="_blank" rel="noreferrer">Read Lovelace’s notes ↗</a>
+</dialog>
+<dialog id="inspect">
+  <button id="dismiss" aria-label="Close inspector"><i data-icon="close"></i></button>
+  <div class="eyebrow"><span></span>Mechanical inspector</div>
+  <h2>Mill &amp; Store</h2>
+  <p id="movement"></p>
+  <pre id="registers"></pre>
+  <h3>Completed operations</h3>
+  <pre id="history"></pre>
+  <h3>Historical</h3>
+  <p>The Store, Mill, decimal wheels, anticipating carriage, barrel control and separate operation and variable cards follow Babbage’s designs.</p>
+  <h3>Conceived</h3>
+  <p>The opposed racks, sliding clutches, sign drive, compact frame, timing, punch code and output tape are proposed implementations. The load estimate counts moving drives, with extra weight for sectors and shifts. The gap measures ideal rack flank contact in millimetres.</p>
+</dialog>
+<script type="module" src="/main.js"></script>
+</body></html>

@@ -1,0 +1,56 @@
+# Selector drive and control lines
+
+**[CONCEIVED]** The two cam packs, selectable clutches, wire runs and spring rates are proposed engineering choices. They are separate from the historical principles of decimal storage, repeated addition and anticipating carriage.
+
+## Inspect the drive
+
+In **Note G**, choose the following cameras. Use the short slider to follow one shaft revolution. A cutaway hides neighbouring machinery. Return to **Full engine** to see the installation.
+
+| Camera | What to try |
+| --- | --- |
+| Drive clutch | **Next shift** seats the lower face. **Next pickup** seats the upper one. Scrub back to 0° to see both open. |
+| Ingress selector | **Next I** and **Next J** pause at 4°. Follow the two long slide bars to the pads above the selected clutch and blade plungers. |
+| Cable tensioners | **Next shift** shows the index cable paying out. At 270° its tension reaches its minimum. The readout follows the line with the greatest travel. |
+| Selector cams | Compare the lower three indexing cams with the upper seven pickup cams. Orbit to see their followers and return springs. |
+
+## Drive selection
+
+The collar has 1.4 mm clearance to each pack in neutral. A fork moves the collar before the input turns. The driven angle remains at 0° through 1.5° of the master revolution. It rejoins master phase at 4° and finishes rotating at 358.5°. The fork can then return to neutral. The two faces cannot transmit simultaneously.
+
+The same dwell positions the ingress shuttle. Travel of −3 mm aligns the I pads and +3 mm aligns the J pads. Both pairs miss the plungers during a counter stroke. The seat and blade crossbars descend independently by 0.3 mm and 4 mm. Vertical slots let the shared shuttle move the two pad bars sideways without forcing them to descend together. Each of the four plungers has a captive spring.
+
+## Cables, sheaves and springs
+
+The [line solver](../core/rigging.js) trims the straight runs at the quarter-circle tangency points. For radius r, a bend replaces 2r of straight line with πr/2 of wrap. The ten primary lines have 58 sheaves. Two additional sheaves turn the blade pulls at I and J. Most pitch radii are 1.35 mm. The short lock connection uses 0.72 mm at its last bend. The wire radius is 0.09 mm.
+
+The follower pays out line as its cam rises. A take-up spring acts on the travelling seat along the rising run. The spring above the follower maintains contact as the cam falls. At a follower rise of h mm, the following linear model gives forces in newtons at the input.
+
+| Part | Free length | Installed length | Rate | Force |
+| --- | ---: | ---: | ---: | ---: |
+| Take-up | 37 mm | 18 + h mm | 0.18 N/mm | 0.18 × (19 − h) |
+| Follower return | 23 mm | 16.6 − h mm | 0.75 N/mm | 0.75 × (6.4 + h) |
+
+The return margin is the follower force less cable tension. The minimum is 1.38 N at rest. Minimum tension is 1.116 N at maximum index rise. The solver stops on coil bind, loss of preload, an interrupted line or an unavailable drive. These margins omit load-side work and transmission losses.
+
+## Verification
+
+Run `npm run audit:integrated` to regenerate the four assembled reports. The [rigging checks](../audit/rigging.js) use actual instance matrices to check pulley rotation, pin bores, cord endpoints, wrap placement, total line length, clutch gaps, moving spring seats and selected plungers. The flanges extend beyond the cord radius. An overlap of the flange envelope with an adjacent tangent run is accepted only on that sheave's own route. The overhead gantry is modelled as a rigid casting.
+
+The regression tests break individual cables, pulleys, return springs and selector parts. They also displace a rendered sheave and rescale a wire. The packed collision search is compared with an exhaustive box-pair search on the control hardware and a sample of its neighbours.
+
+### Recorded coverage
+
+| Report in `test-results/` | Coverage |
+| --- | --- |
+| `transmission.json` | 11,015 solids, 102 routes, 74,766 kinematic samples and 1,428 rendered poses |
+| `mill.json` | 7,370 rendered poses over ten addition and subtraction cases, including a carry and a borrow across the split between banks |
+| `decade.json` | 289 start and end combinations, 208,369 kinematic samples and 4,605 rendered poses |
+| `pickup.json` | 20 strokes, 4,450 rendered poses, 44,500 cam contacts and 267,000 sheave checks |
+
+The pickup pass sweeps both full-range shifts, three loaded settings (0, 7 and 16) and a quotient count in 0.5° increments, including extra event angles. Each of the other fourteen settings contributes eight event poses. Each pose checks all 60 sheaves, including those on the stationary pack. The lowest measured spring margins round to 1.116 N of cable tension and 1.380 N of follower contact force under the assumptions above.
+
+## Model boundary
+
+The master input, choice of pack, shuttle direction and number of places are still sequencer commands. The fork, collar and shuttle transmit the chosen motion through ideal rigid guides and seated contacts. The draw, index and bail reductions use fixed or selected winding ratios. Internal reduction gearing, cable layering on drums and a physical programme-barrel linkage to the selection commands remain unresolved.
+
+The force model assumes frictionless bearings, an inextensible cord, no slip and linear springs. Coil clearance is checked against solid height and radial envelopes. Individual turns are a visual approximation. This is a sampled kinematic audit. Continuous surface clearance, fatigue, inertial loads, spring sizing and fabrication tolerances remain open.

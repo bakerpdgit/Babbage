@@ -1,0 +1,127 @@
+# Babbage
+
+[Open the live exhibit](https://bakerpdgit.github.io/Babbage/)
+
+Pushes to `main` build the site and publish `dist/` to GitHub Pages through the [deployment workflow](.github/workflows/pages.yml).
+
+An interactive Three.js reconstruction of the Analytical Engine's decimal arithmetic and Ada Lovelace's Note G. The browser has two exhibits. **Carriage** isolates a single stroke. **Note G** drives a 17-column Store, Mill, card readers and output tape from an editable programme.
+
+See the [progress report and ordered handover](docs/progress.md) for what drives the wheels, what the programme sequencer still supplies and how to resume work.
+
+## Run locally
+
+Use Node 22.14 or newer and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite in a WebGL 2 browser. All fonts and geometry are local. The production build is static.
+
+```sh
+npm test
+npm run audit:bench
+npm run audit:assembly
+npm run audit:transmission
+npm run audit:mill
+npm run audit:decade
+npm run audit:pickup
+npm run build
+npm run preview
+```
+
+Run `npm run audit:integrated` to execute the transmission, Mill, decade selector and pickup audits in sequence. Each writes a report under `test-results/`.
+
+For the end-to-end checks, run `npx playwright install chromium` once, or set `CHROME` to a compatible Chromium executable. Then run `npm run test:browser`. It starts its own local server and saves desktop and phone images in `test-results/`.
+
+## Try the two experiments
+
+1. Choose **Sense carries** to stop the example at 255°. The accumulator shows 099990. The units lever has tripped and five sectors are selected. Step through withdrawal and the common stroke to reach 100000. The selector also has a borrow chain, two independent carries and an addition without a carry.
+2. In **Note G**, leave Single pass, Published and Negate selected. Press **Turbo** to complete all strokes with intermediate drawing suppressed. Choose **Output tape** to inspect the full wheel readings. Select **Corrected** and repeat. The machine and constants are unchanged.
+3. Choose **Bootstrap** to build the four results from scratch. Select operation 04 in the skip control and press Go. Set a low shaft speed or step by cog click to inspect the transfer. Select the live shaft readings to see the registers and completed operations.
+4. Select any operation row to change its arithmetic, routing and restore flags. Saving resets the mechanism. Custom decks have no claimed reference answer. Reset machine preserves the deck. Reset deck restores the supplied cards.
+
+Use the mouse or touch to orbit and zoom. Space plays or pauses and Right steps when the viewport has focus. A cog click advances to the next tooth stop or control boundary. A cycle completes the current shaft revolution. An operation completes the current row. Scrubbing restores the last applicable card boundary and replays strokes up to the selected angle.
+
+## Reference results
+
+With Operation 24 negating the accumulated sum, the independent rational recurrence and the wheel readings rounded to ten places give the following results.
+
+| Start | Division | Exact B₇ | Display |
+|---|---|---:|---:|
+| Single pass | V5 ÷ V4 | 139/630 | 0.2206349206 |
+| Single pass | V4 ÷ V5 | −1/30 | −0.0333333333 |
+| Bootstrap | V5 ÷ V4 | −25621/630 | −40.6682539683 |
+| Bootstrap | V4 ÷ V5 | −1/30 | −0.0333333333 |
+
+Run `npm run trace` for the published division with the sign correction. The CLI also accepts `node scripts/trace.js --bootstrap --corrected` and `--literal` to retain the printed addition on row 24. Each row lists the operands, route, wheel result and cumulative revolutions. Historical B₁, B₃, B₅, B₇ correspond to modern B₂, B₄, B₆, B₈.
+
+## How the mechanism works
+
+- **[HISTORICAL]** Decimal figure wheels, a Store and a Mill, anticipating carry, a studded barrel, operation and variable cards, and conditional repetition follow documented principles. See [Lovelace's Notes D and G](https://www.gutenberg.org/cache/epub/75107/pg75107-images.html), [the engraved table](https://www.cs.ox.ac.uk/RIMC-Y9-2021/LovelaceProgramme/FirstComputerProgram.pdf) and [Bromley's account, especially figures 5–8](https://bhaven.org/uploads/3/4/0/3/34038663/bromleybabbage.pdf).
+- **[CONCEIVED]** The frame, compact axis count, pinion profiles, drive schedule, wire actuator, reversing transmissions, punched encoding, exact linkage dimensions, sign handling and output tape are proposed reconstructions. The 25-position barrel in the model visualises the operation selector. The programme sequencer supplies its finer microcycles.
+- **[CONCEIVED]** Each Store axis has a sign and 16 digits, least significant first internally. Three places precede the decimal point. I and J receive operands. A returns the result. P holds the 32-digit product or scaled remainder across two stacks. Q includes a guard digit. The inspector shows P as an unscaled string. Multiplication consumes a digit at a time by repeated shifted addition. Division compares digit magnitudes, subtracts shifted divisors and advances quotient wheels. The guard place triggers a separate rounding stroke, with ties away from zero. Overflow and division by zero stop the mechanism.
+- **[CONCEIVED]** The headless `Machine` accepts `{bootstrap, corrected, negate, cards}` or `{mode:'carry', left, right, op}`. Use `advance(degrees)`, `step('tooth'|'cycle'|'card')`, `seek(absoluteDegrees)`, `snapshot()`, `restore(snapshot)` and `run()`. The renderer reads `view`, `stroke`, `axes` and `trace`. The browser measures the programme timeline by running the same mechanical sequencer once and returning to zero. Play and Turbo execute the sequencer again. No rational reference value enters the mechanism.
+- **[CONCEIVED]** `core/reference.js` uses independent BigInt fractions. The panel shows the preset reference, even before the wheels have finished. The tape retains all 13 fractional digits, including accumulated fixed-point error.
+
+## Reading the programme
+
+The engraved upper indices track changes of value. For instance the printed division is ²V₅ ÷ ²V₄, though the accompanying formula implies the opposite order. The separate R and C controls specify physical read-and-restore or read-and-clear. See [Glaschick’s executable analysis](https://glaschick.de/rclab/_media/analyticalengine/aal_noteg_glaschick_v1.1.pdf).
+
+- Operation 1 places 2n on three axes. Operations 4–6 clear their expendable operands. Operation 9 obtains the unchanged 2n from V6.
+- Operations 7, 12 and 23 test for zero. A nonzero result at 23 backs the prism to 13. Operations 10 and 21 preserve V11 for further factors. On the repeat, Operation 21 reads V23 in place of V22.
+- Operation 24 targets the zeroed result column for the current n. Negate subtracts V13 from that column. Literal adds V13 as printed. This choice affects subsequent bootstrap inputs.
+- Operation 25 increments V3 and clears V6, V7 and V11, with V13 already cleared on read. The run stops after n = 4. Programme edits change arithmetic and routing within that fixed control structure. An occupied destination must be cleared first.
+
+## Mechanical validation and limits
+
+### Six-digit bench (Milestones 5–7)
+
+**[CONCEIVED]** The bench uses one shaft angle. A crank pin slides in the yoke and the drawbar takes up the end dwell. From 60° to 180° it has nine pitches of travel. A source wheel arriving at zero trips its own hook. A reversing pair changes the receiver direction for subtraction. On the return from 225° to 345° the shoulders pick up each rack at its actual stop. **Restore source** keeps the input clutch seated for this return. The output clutch has already opened.
+
+**[HISTORICAL]** The anticipating carriage uses primary warnings and lifting wires to select sectors before the carry stroke. **[CONCEIVED]** In this fixture a 4 mm insert can bridge a break in a lifting rod. A 2 mm lift cannot cross an open break. At 240° each lifted rod catches the following sector. The wires drop from 255° to 265°, then the inserts withdraw by 270°. Parallel cranks turn the sectors together through 36° by 315°. Only selected sectors mesh with the arithmetic wheels. They withdraw before the cranks return. The frame uses 22 mm deck spacing to accommodate the separate link and clutch planes.
+
+Use **Draw hooks** to follow the drawbar, or **Wire bridges** to compare 180°, 255° and 270°. The copper draw dogs slide in fork guides even when released. The gold inserts stay supported on their outboard guides while moving across the break. **Inspect drive** shows each deck and can block a slide or remove a part. Select **Complete assembly** and run again to recover. In code the equivalent options are `restore: true`, `jam: {cage: 0, mm: 3}` and `remove: ['bridge.1']`. Component indices start with 0 for units. The red stop shows the failing pair and angle. The table preserves the last valid pose.
+
+Ten-tooth pinions use module 2 mm, 30° pressure angle, 10 mm pitch radius and 0.12 mm circular backlash. The bench uses split, preloaded pinions. Tests sweep the generated teeth independently of the ideal contact equations. The inspector counts required contact and alignment checks. Its smallest positive gap is a separating distance between registered envelopes at the current pose. A gap approaching zero can be intentional as a clutch closes.
+
+`npm run audit:bench` samples six calculations with clearing and restoration every 0.1° plus exact tooth and control stops. `core/assembly.js` supplies the solver and Three.js with shared solids. Checks include adjacent decks, shafts, posts, clutch seating and angular registration, link pins, and guide contact when unloaded. The tests also traverse the rendered bounding boxes from the plinth to flag disconnected meshes. Bounding boxes can touch even if the corresponding surfaces are apart, so specific mechanical mates have separate checks.
+
+### Camshaft and latches
+
+**[CONCEIVED]** Equal pulleys and an open belt take the handwheel rotation to a common camshaft. The crank pin is keyed 22.5° behind shaft zero. The control shaft carries seven radial cams. Each follower centre is constrained to a horizontal line. The cut surface is the inward normal offset of its pitch curve by the roller radius. The actuators use the roller centre solved at contact. The bail cut compensates for the arc of the slotted arm, giving 18° of sector rotation at 292.5°.
+
+| Cam | Rise | Return | Function |
+|---|---|---|---|
+| Input | 30–60° | 180–210° or 345–355° | Seat the source clutch, with an interchangeable restore profile |
+| Output | 30–60° | 180–210° | Seat the receiving clutch |
+| Insert | 180–210° | 265–270° | Move eligible bridges via a 4 to 1 lever |
+| Lift | 210–240° | 255–265° | Lift the warning toes by 2 mm |
+| Selector | 240–255° | 315–330° | Move raised keys along their ledges by 5 mm |
+| Bail | 270–315° | 330–358° | Rotate the parallel arms with the selected direction of drive |
+| Release | 330–345° | 345–360° | Release retained rollover warnings |
+
+The accumulator pin sits on the lower flange at 108° from the reading line. The fixed roller stands at 90°. When the drum is halfway through the 9–0 crossing, its angle is −18° modulo a turn. This brings the pin onto the roller. The enamel numeral at the same azimuth as the pin happens to be 7. A second probe sits 18° either side of the roller for detecting a settled 9 or 0. The source has a separate zero pin. A swept contact calculation catches a crossing even when playback skips past it.
+
+Open **Inspect drive → Cam followers & spring loads**. The assumed linear rates in N/mm are 8 for the selector, 1.6 for other cam followers, 0.18 for each sector return, 0.55 for each warning slide and 0.45 for each trip rail. At maximum selection the 8 N selector spring opposes five 1.26 N return springs. The remaining 1.70 N is a static model result. These are design assumptions, not measured spring data. The solver rejects coil bind, lost preload, insufficient selector force, broken transmissions, lost contacts and interference. Try removing the lift spring or the tens key. The Node API also accepts individual identifiers such as `remove: ['selectorRod']`.
+
+The cam test checks nine cut variants at 0.05° intervals against the rendered rim segments. A 0.00045 mm normal relief keeps the tessellated cam inside the theoretical surface. The test requires the roller gap to stay between zero and 0.001 mm. The analytical cam is used for the contact constraint.
+
+**Whole-assembly audit.** See the [audit report](docs/assembly-audit.md) for the inventory, motion coverage, collision fixes and assumptions. Run `npm run audit:assembly` to check the rendered carriage, including its moving fittings and stationary obstacles, and regenerate the per-mesh CSV and JSON results.
+
+**Scope of validation.** The drive is quasi-static. Slotted pivots, catches, clutch seating, detent release and retained warnings use ideal joint constraints. The belt has no slip and all springs are linear. The selector force check covers the sector returns only. Swept envelopes and profile tests do not establish continuous clearance for every triangle. Friction, inertia, fatigue, manufacturing tolerances, elastic deflection and full input torque have not been validated.
+
+### Full Note G exhibit
+
+Select **Note G → Transfer cutaway → Next transfer**. The short slider scrubs within the selected revolution. The first read takes 2 from V2 into ingress I. Try 80°, 180°, 264° and 315° to see the outward motion, source zero, return and final restoration. Select **Sign** during a negative transfer to follow its separate half-turn. The long timeline continues to work across the entire programme.
+
+The [Store–Mill transmission](docs/transmission.md) drives both operand reads and accumulator write-back. Choose **Fork & zero stop** to see the selected sleeve and **Return drive** to follow the reversing pinion and slipping shoes. Run `npm run audit:transmission` to regenerate the assembly inventory and collision report. The indicated gap measures ideal split-pinion flank contact. Zero is expected while both halves are in mesh. The load is a relative count of active digit drives weighted for carriage and shifting. The selector rods and reversing shaft take their input from the sequencer.
+
+For the [Mill](docs/mill.md), start a corrected single pass and select **Mill carriage → Next carriage**. Operation 11 stops at 255° with twelve borrow sectors engaged. Scrub to 270° to see the sensing wires and bridges clear, then to 315° to see the wheels complete their common step. Reset and choose **Product & remainder → Next relay** to follow a lift between the two halves of the 32-place working register. Run `npm run audit:mill` for the carriage clearance checks.
+
+Choose **Decade selector → Next shift** to follow the pinion as it raises the travelling comb. Move the short slider to 315° to inspect the locked position. **Next stops** shows the rods against the Mill racks at full draw. The [selector notes](docs/decade.md) cover the drive, the cutaway and the integrated checks in `npm run audit:decade`.
+
+Choose **Ingress pickup → Next I** or **Next J** to pause with the selected ingress at zero. Scrub to 30° to see the input restored while the keys remain clamped. Choose **Selector cams** to inspect the follower drive. [Pickup and control notes](docs/pickup.md) explain the mechanism, model boundaries and `npm run audit:pickup`.
+
+For the [control lines and drive selection](docs/rigging.md), compare **Next shift** with **Next pickup** in **Drive clutch**. Use **Ingress selector** to follow the I/J shuttle, then **Cable tensioners** to inspect the spring load at the greatest current travel.
