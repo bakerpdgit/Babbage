@@ -40,8 +40,11 @@ function motion(s){
   if(head.has(n))return 'crosshead'
   if(selector.has(n))return 'selector'
   if(rotary.has(n)||n.startsWith('Sign '))return 'rotation'
-  if(n==='Drive key'||n==='Cycle pointer')return 'key'
-  if(n==='Cycle drum')return 'rotation'
+  if(n.startsWith('Reset '))return 'reset'
+  if(n.startsWith('Finish '))return 'finish'
+  if(n.startsWith('Counter '))return 'counter'
+  if(n.startsWith('Compare '))return 'compare'
+  if(n==='Drive key')return 'key'
   if(n==='Zero pins')return 'orbit'
   if(n==='Zero catches'||n==='Catch rails')return 'catch'
   if(n==='Home jaws')return 'jaw'
@@ -116,15 +119,22 @@ function solid(o,k,matrix,index,external){
 export function inventory(engine){
   const parts=[],local=new Matrix4(),matrix=new Matrix4()
   engine.root.updateMatrixWorld(true)
-  engine.root.traverseVisible(o=>{
-    if(!o.isMesh)return
-    for(let k=0;k<(o.isInstancedMesh?o.count:1);k++){
-      if(o.isInstancedMesh)o.getMatrixAt(k,local)
-      else local.identity()
-      matrix.multiplyMatrices(o.matrixWorld,local)
-      parts.push(solid(o,k,matrix,parts.length,o.parent!==engine.root))
-    }
-  })
+  // The steam drive has an independent moving-body sweep up to the
+  // spindle face. Never flatten its moving joints into fixed obstacles.
+  for(const child of engine.root.children){
+    // The crank extension crosses both beds. Its dedicated audit uses
+    // this inventory together with the steam parts and guided lines.
+    if(child.userData.steamPlant||child.userData.controlTrain||child.userData.headDrive||child.userData.rearDrive)continue
+    child.traverseVisible(o=>{
+      if(!o.isMesh)return
+      for(let k=0;k<(o.isInstancedMesh?o.count:1);k++){
+        if(o.isInstancedMesh)o.getMatrixAt(k,local)
+        else local.identity()
+        matrix.multiplyMatrices(o.matrixWorld,local)
+        parts.push(solid(o,k,matrix,parts.length,o.parent!==engine.root))
+      }
+    })
+  }
   return parts
 }
 
@@ -211,7 +221,7 @@ export function inspect(parts){
   candidates(parts.map(swept),(a,b)=>{
     // The selector's own meshes and sheared fan webs are resolved in
     // audit/decade.js, including their motion between transfers.
-    if(a.motion===b.motion&&['decade','pickup','control'].includes(a.motion))return
+    if(a.motion===b.motion&&['decade','pickup','control','compare','counter','finish','reset'].includes(a.motion))return
     // The carriage audit resolves the moving probes against each other
     // and their parked mountings using actual follower positions.
     if(['sensor','parked'].includes(a.motion)&&['sensor','parked'].includes(b.motion))return

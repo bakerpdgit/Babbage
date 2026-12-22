@@ -2,6 +2,7 @@ import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { buildCarriage } from './carriage.js'
+import {banks} from '../core/comparator.js'
 import { buildEngine } from './engine.js'
 import { height as rowHeight } from '../core/transmission.js'
 
@@ -56,13 +57,32 @@ export function viewport(canvas, onChange){
     unit:[[24,22,22],[.31,.5,1],63,108],
     hooks:[[-48,54,5],[-.24,-.14,-1],46,65],
     wires:[[37,53,35],[-.58,.18,1],46,65],
-    engine:[[0,113,0],[.18,.4,1],590,1140],
+    engine:[[0,98,40],[.24,.38,1],692,1170],
+    steam:[[114,-33,250],[.1,.25,1],295,496],
+    shaft:[[24,-47,190],[-1,.05,.55],197,336],
     transfer:[[-238,218,-26],[0,1,.56],320,408],
     selector:[[-336,225,-112],[.94,.48,-.65],35,45],
     returnDrive:[[-310,267,-26],[1,.52,.31],96,160],
     accumulator:[[-237,139,54],[.38,.14,1],319,155],
     product:[[-155,143,82],[-.39,.16,1],337,195],
     millCarry:[[-236,116,58],[.23,.59,-1],55,69],
+    camTrain:[[7,-51,354],[-.93,.65,.48],76,118],
+    tripValve:[[166,-10,260],[1,.18,.09],19,29],
+    barring:[[24,-52,390],[.42,.24,1],33,57],
+    rearDrive:[[-228,275,22],[.16,.56,-1],162,374],
+    limits:[[-236,277,71],[.42,.25,-1],22,34],
+    resetGear:[[-364,230.8,63],[.68,.4,1],34,45],
+    signs:[[-336,276,43],[.63,.27,1],55,111],
+    resultSign:[[-252,274,54],[.12,.25,1],34,49],
+    guard:[[-196,213.5,40],[1,.45,.38],34,54],
+    finishStops:[[-296,9,-60],[.4,.6,1],21,35],
+    counter:[[-322,22.8,63],[-.1,.93,1],29,54],
+    countWheel:[[-308,18.1,54],[.23,.17,1],58,66],
+    countKey:[[-153,12,47],[-.26,.12,1],17,27],
+    headDrive:[[-208,273,142],[.41,.78,-1],166,428],
+    compare:[[-250,144,91],[.28,.39,1],394,386],
+    beam:[[-279,275,149],[.04,1,.26],38,74],
+    feeler:[[-364,261.5,65],[-.9,.42,.8],30,44],
     mill:[[-217,141,54],[-.19,.17,1],388,434],
     store:[[312,137,-106],[0,.006,1],389,260],
     pickup:[[-185,143,63],[.22,.17,1],326,503],
@@ -105,7 +125,7 @@ export function viewport(canvas, onChange){
     model.root.visible=!note
     renderer.shadowMap.enabled=!note
     floor.scale.setScalar(note?4.2:1)
-    floor.position.y=note?-28:-20
+    floor.position.y=note?-136:-20
     focus(note?'engine':'perspective')
   },zoom(factor){
     camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target)
@@ -145,6 +165,49 @@ export function viewport(canvas, onChange){
       const y=rowHeight(row)+7
       camera.position.y+=y-controls.target.y
       controls.target.y=target[1]=y
+    }
+    if(current==='limits'){
+      const p=frame.stroke.axis==='P'
+      follow((p?-124:-236)-controls.target.x,(p?117:71)-controls.target.z)
+    }
+    if(current==='resetGear'&&frame.stroke.reset){
+      const port=frame.stroke.reset.input
+      const upper=port.id==='P'&&row>=16
+      const x=upper?-140:port.x,z=(upper?100:port.z)-port.bank.side*9
+      const y=rowHeight(upper?row-16:row)+12.8
+      if(Math.sign(controls.target.z)!==Math.sign(z)){
+        views.resetGear[1][2]=Math.sign(z)
+        focus(current)
+      }
+      follow(x-controls.target.x,z-controls.target.z)
+      camera.position.y+=y-controls.target.y
+      controls.target.y=y
+    }
+    if(['resultSign','guard','finishStops'].includes(current)){
+      const s=frame.stroke
+      const q=(s.reading?.which??s.rounding?.which)==='Q'
+      const [x,y,z]=current==='guard'?(q?[-84,21.5,40]:[-196,213.5,40]):
+        current==='finishStops'?(s.stamp?[-271.5,265,-60]:[-296,9,-60]):
+        s.kind==='zero'?[-264,230.8,64]:[-252,274,54]
+      follow(x-controls.target.x,z-controls.target.z)
+      camera.position.y+=y-controls.target.y
+      controls.target.y=y
+    }
+    if((current==='counter'||current==='countWheel')&&frame.stroke.counter){
+      const c=frame.stroke.counter
+      const close=current==='counter'
+      const x=c.axis==='J'?-308-(close?14:0):-84+(close?14:0)
+      follow(x-controls.target.x,0)
+      const y=(close?22.8:18.1)+16*c.row
+      camera.position.y+=y-controls.target.y
+      controls.target.y=y
+    }
+    if(current==='feeler'&&frame.stroke.probe){
+      const tip=frame.stroke.probe.a
+      const {x,z}=banks[tip.bank]
+      follow(x-controls.target.x,z+12-controls.target.z)
+      camera.position.y+=tip.y-controls.target.y
+      controls.target.y=tip.y
     }
     if(current==='millCarry'){
       const y=rowHeight(row)+5

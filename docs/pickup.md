@@ -14,7 +14,7 @@ Switch to **Selector cams** without moving the short slider. Orbit to see the kn
 2. A stud on the back of each rack pushes a sliding dog. A projection on the dog runs between the two cheeks of the gate fork. In the open position the stud passes the dog without driving it.
 3. The inclined links change the 16 mm spacing to 8 mm. Their vertical tongues occupy separate depth planes. A pushrod can slide up a tongue during a shift while still meeting its face at any of the seventeen settings.
 4. The elbow on the other end of the pushrod advances a key. A pressure rail holds the keys against the travelling carrier. The input clutch stays seated until the return stroke has restored the ingress. The output clutch remains open during pickup.
-5. Each released shoe comes to rest on a key or the zero rail. The locking comb takes the load before the arithmetic stroke. The counter setting uses a one-pitch impulse on the first dog with both ingress clutches open.
+5. Each released shoe comes to rest on a key or the zero rail. The locking comb takes the load before the arithmetic stroke. The counter setting uses the [one-pitch bolt](counters.md) on the first dog with both ingress clutches open.
 
 The [pickup solver](../core/pickup.js) finds each cog click from the cut draw profile. The authoritative wheel digits change at detents. Intermediate angles come from residual rack travel. The [Mill](../core/mill.js) retains the actual full-draw distances at 13° and checks the clamped keys before a detent can be reused. Removing a required link stops the stroke in headless playback and Turbo.
 
@@ -26,7 +26,7 @@ The requested shift selects a signed winding ratio. A 12.8 mm index rise produce
 
 ## Checks and limits
 
-Run `npm run audit:integrated` for all four checks. The assembled inventory contains 11,015 solids. The pickup audit covers both full-range shifts, the 17 loaded settings and a counter stroke. It uses 0.5° sampling for both full-range shifts, the counter and loaded positions 0, 7 and 16. The other settings are checked at eight event angles. The maximum-draw case exercises every key together. Position 7 uses mixed digits during subtraction.
+Run `npm run audit:integrated` for all eleven checks. The upper assembly inventory contains 11,770 solids. The [steam drive](steam.md) has a separate motion audit. The pickup audit covers both full-range shifts, the 17 loaded settings and a counter stroke. It uses 0.5° sampling for both full-range shifts, the counter and loaded positions 0, 7 and 16. The other settings are checked at eight event angles. The maximum-draw case exercises every key together. The retained test heads remain in place during loaded pickup checks. Position 7 uses mixed digits during subtraction.
 
 | Check | Recorded count |
 | --- | ---: |

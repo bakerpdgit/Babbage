@@ -164,3 +164,4 @@ dialog a{color:#386451}#close{position:absolute;top:15px;right:13px;color:var(--
 .note .actions{gap:7px}.note .last{min-width:95px}
 @media(max-width:1100px){.note .last svg:first-child,.note #step svg,.note .sep{display:none}.note .last select{padding-left:7px}.note .last{min-width:auto}.note .actions{gap:3px}.note .primary{min-width:70px}}
 @media(max-width:600px){#telemetry{top:auto;bottom:14px;left:14px;right:auto;padding:4px;font-size:10px}.note .hint,.note .primary svg{display:none}.note .actions{flex-wrap:wrap}.note .primary{min-width:55px}.note #step{font-size:12px}.note #turbo{font-size:12px;padding:4px}.note #level{width:86px}.note .speed select{font-size:11px}.note .last{margin-left:0}}
+#transfer:not([hidden]) ~ #error{bottom:190px;inset-inline:24px;width:fit-content;max-width:calc(100% - 48px);font-size:13px;padding:10px 14px}

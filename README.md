@@ -23,6 +23,13 @@ Open the local URL printed by Vite in a WebGL 2 browser. All fonts and geometry 
 npm test
 npm run audit:bench
 npm run audit:assembly
+npm run audit:steam
+npm run audit:comparator
+npm run audit:counter
+npm run audit:finish
+npm run audit:reset
+npm run audit:train
+npm run audit:heads
 npm run audit:transmission
 npm run audit:mill
 npm run audit:decade
@@ -31,7 +38,7 @@ npm run build
 npm run preview
 ```
 
-Run `npm run audit:integrated` to execute the transmission, Mill, decade selector and pickup audits in sequence. Each writes a report under `test-results/`.
+Run `npm run audit:integrated` to execute the reader camshaft, crank control train, reset and overflow, sign and rounding, counter, comparator, steam drive, transmission, Mill, decade selector and pickup audits in sequence. Each writes a report under `test-results/`.
 
 For the end-to-end checks, run `npx playwright install chromium` once, or set `CHROME` to a compatible Chromium executable. Then run `npm run test:browser`. It starts its own local server and saves desktop and phone images in `test-results/`.
 
@@ -41,6 +48,8 @@ For the end-to-end checks, run `npx playwright install chromium` once, or set `C
 2. In **Note G**, leave Single pass, Published and Negate selected. Press **Turbo** to complete all strokes with intermediate drawing suppressed. Choose **Output tape** to inspect the full wheel readings. Select **Corrected** and repeat. The machine and constants are unchanged.
 3. Choose **Bootstrap** to build the four results from scratch. Select operation 04 in the skip control and press Go. Set a low shaft speed or step by cog click to inspect the transfer. Select the live shaft readings to see the registers and completed operations.
 4. Select any operation row to change its arithmetic, routing and restore flags. Saving resets the mechanism. Custom decks have no claimed reference answer. Reset machine preserves the deck. Reset deck restores the supplied cards.
+5. In **Register reset**, choose a bank and press **Next reset**. Move the stroke slider to watch the wheels stop at zero and the racks return.
+6. In **End catches**, select **Carry**, **Product** or **Quotient** and press **Run test**. Step from 255° to see the keeper hold the cap and stop the drive. Switch to **Crank cams** or **Steam trip** to inspect the [common drive and automatic shutoff](docs/train.md) at the same angle. **Back to deck** leaves your card edits intact.
 
 Use the mouse or touch to orbit and zoom. Space plays or pauses and Right steps when the viewport has focus. A cog click advances to the next tooth stop or control boundary. A cycle completes the current shaft revolution. An operation completes the current row. Scrubbing restores the last applicable card boundary and replays strokes up to the selected angle.
 
@@ -61,7 +70,7 @@ Run `npm run trace` for the published division with the sign correction. The CLI
 
 - **[HISTORICAL]** Decimal figure wheels, a Store and a Mill, anticipating carry, a studded barrel, operation and variable cards, and conditional repetition follow documented principles. See [Lovelace's Notes D and G](https://www.gutenberg.org/cache/epub/75107/pg75107-images.html), [the engraved table](https://www.cs.ox.ac.uk/RIMC-Y9-2021/LovelaceProgramme/FirstComputerProgram.pdf) and [Bromley's account, especially figures 5–8](https://bhaven.org/uploads/3/4/0/3/34038663/bromleybabbage.pdf).
 - **[CONCEIVED]** The frame, compact axis count, pinion profiles, drive schedule, wire actuator, reversing transmissions, punched encoding, exact linkage dimensions, sign handling and output tape are proposed reconstructions. The 25-position barrel in the model visualises the operation selector. The programme sequencer supplies its finer microcycles.
-- **[CONCEIVED]** Each Store axis has a sign and 16 digits, least significant first internally. Three places precede the decimal point. I and J receive operands. A returns the result. P holds the 32-digit product or scaled remainder across two stacks. Q includes a guard digit. The inspector shows P as an unscaled string. Multiplication consumes a digit at a time by repeated shifted addition. Division compares digit magnitudes, subtracts shifted divisors and advances quotient wheels. The guard place triggers a separate rounding stroke, with ties away from zero. Overflow and division by zero stop the mechanism.
+- **[CONCEIVED]** Each Store axis has a sign and 16 digits, least significant first internally. Three places precede the decimal point. I and J receive operands. A returns the result. P holds the 32-digit product or scaled remainder across two stacks. Q includes a guard digit. The inspector shows P as an unscaled string. Multiplication consumes a digit at a time by repeated shifted addition. The [counter heads](docs/counters.md) sense J at zero and Q at nine before permitting the corresponding arithmetic and count. Division uses the [mechanical comparator](docs/comparator.md) to test the shifted magnitudes, subtracts shifted divisors and advances quotient wheels. The [sign and guard probes](docs/finish.md) select the sign and trigger a separate rounding stroke, with ties away from zero. The [end catches](docs/reset.md) retain overflow trips and the reset combs clear the working banks. Division by zero also stops the mechanism.
 - **[CONCEIVED]** The headless `Machine` accepts `{bootstrap, corrected, negate, cards}` or `{mode:'carry', left, right, op}`. Use `advance(degrees)`, `step('tooth'|'cycle'|'card')`, `seek(absoluteDegrees)`, `snapshot()`, `restore(snapshot)` and `run()`. The renderer reads `view`, `stroke`, `axes` and `trace`. The browser measures the programme timeline by running the same mechanical sequencer once and returning to zero. Play and Turbo execute the sequencer again. No rational reference value enters the mechanism.
 - **[CONCEIVED]** `core/reference.js` uses independent BigInt fractions. The panel shows the preset reference, even before the wheels have finished. The tape retains all 13 fractional digits, including accumulated fixed-point error.
 
@@ -114,6 +123,8 @@ The cam test checks nine cut variants at 0.05° intervals against the rendered r
 
 ### Full Note G exhibit
 
+Select **Note G → Steam engine** and press **Play** to open the regulator. Pause to hold the shaft and watch the relief valve vent. Use **Main shaft** to follow the drive below the plinth. [Steam drive notes](docs/steam.md) describe the power path, controls and clearance audit.
+
 Select **Note G → Transfer cutaway → Next transfer**. The short slider scrubs within the selected revolution. The first read takes 2 from V2 into ingress I. Try 80°, 180°, 264° and 315° to see the outward motion, source zero, return and final restoration. Select **Sign** during a negative transfer to follow its separate half-turn. The long timeline continues to work across the entire programme.
 
 The [Store–Mill transmission](docs/transmission.md) drives both operand reads and accumulator write-back. Choose **Fork & zero stop** to see the selected sleeve and **Return drive** to follow the reversing pinion and slipping shoes. Run `npm run audit:transmission` to regenerate the assembly inventory and collision report. The indicated gap measures ideal split-pinion flank contact. Zero is expected while both halves are in mesh. The load is a relative count of active digit drives weighted for carriage and shifting. The selector rods and reversing shaft take their input from the sequencer.
@@ -123,5 +134,13 @@ For the [Mill](docs/mill.md), start a corrected single pass and select **Mill ca
 Choose **Decade selector → Next shift** to follow the pinion as it raises the travelling comb. Move the short slider to 315° to inspect the locked position. **Next stops** shows the rods against the Mill racks at full draw. The [selector notes](docs/decade.md) cover the drive, the cutaway and the integrated checks in `npm run audit:decade`.
 
 Choose **Ingress pickup → Next I** or **Next J** to pause with the selected ingress at zero. Scrub to 30° to see the input restored while the keys remain clamped. Choose **Selector cams** to inspect the follower drive. [Pickup and control notes](docs/pickup.md) explain the mechanism, model boundaries and `npm run audit:pickup`.
+
+Choose **Sign selector → Opposed signs** in Note G to see how the input signs affect an operation. In **Rounding guard**, choose **P guard** or **Q guard** and scrub from 180° to 270°. **Output stops** shows the crossbar travel. **Result sign → Minus turn** shows the half-turn from 120° to 145°. See the [mechanism and verification](docs/finish.md).
+
+Choose **Reader camshaft** in Note G. **Compare** and **Counter** stop at 180° with the corresponding clamp seated. Drag the short slider to inspect indexing, withdrawal and release. See the [head drive and installed audit](docs/heads.md).
+
+Choose **Zero & nine → Next J test** in Note G. Scrub from 180° to 240° to see the probes withdraw while the slides remain clamped. Choose **One-tooth stop → Next J count** and switch to **Counter wheels**. Scrub through 60–65° to see the decrement. **Next Q count** shows the quotient advancing on return. See the [counter timing and verification](docs/counters.md).
+
+Choose **Magnitude comparator → Next division test** in Note G. Switch to **Wheel feelers** to see the selected stepped collar or **Balance beam** to follow the retained reading. Drag the short slider from 180° to 270° to inspect pin withdrawal. **Next I vs J** shows how the machine selects the order for a signed subtraction. See the [working principle and audit](docs/comparator.md).
 
 For the [control lines and drive selection](docs/rigging.md), compare **Next shift** with **Next pickup** in **Drive clutch**. Use **Ingress selector** to follow the I/J shuttle, then **Cable tensioners** to inspect the spring load at the greatest current travel.

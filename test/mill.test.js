@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {reading,readPhases,readStop} from '../core/finish.js'
 import {Machine} from '../core/machine.js'
 import {millFrame,millStroke} from '../core/mill.js'
 import {timing,pitch} from '../core/kinematics.js'
@@ -69,7 +70,9 @@ test('a rounding impulse takes the same gear path, including overflow and underf
   const m=new Machine()
   setStroke(m,'99999','1')
   const s=m.stroke
-  s.rounding=true
+  m.axes.Q.digits[0]=5
+  s.rounding=reading(m.axes,'Q')
+  for(const phi of readPhases)readStop(s.rounding,phi,m.axes)
   delete s.driver
   delete s.from
   s.mill=millStroke(s,m.axes)

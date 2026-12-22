@@ -19,7 +19,7 @@ Each column has loose ten-tooth split pinions. Their neutral angles account for 
 | 315–345° | Release the remaining clutch. |
 | 345–360° | Open the home jaw. |
 
-The seventeenth level carries sign. Positive requires no motion and negative travels five pitches. The quotient guard wheel shares this level and its clutch stays open during transfers. When an operation writes several destinations, the accumulator restores between copies and clears on the last write.
+The seventeenth level carries sign. Positive requires no motion and negative travels five pitches. The highest quotient wheel shares this level. Q[0] is the guard at the bottom of the stack. The Q clutches stay open during transfers. When an operation writes several destinations, the accumulator restores between copies and clears on the last write.
 
 ## Selector and draw gear
 
@@ -44,7 +44,7 @@ Run `node --test test/transmission.test.js test/transfer-drive.test.js test/engi
 
 ## Whole-assembly audit
 
-The assembled view contributed 11,015 solids, including 1,350 fixed obstacles, 618 [decade selector](decade.md) parts and 763 [pickup and control](pickup.md) parts. The inventory includes adjacent hardware and individual instanced parts. The Mill sectors remain parked during transfers. The [Mill audit](mill.md) covers their arithmetic stroke. Cutaway annotations are excluded. Static-to-static fit is outside the motion audit.
+The upper assembly contributed 11,770 solids, including 1,340 fixed obstacles, 155 [reset and limit](reset.md) parts, 122 [sign and rounding](finish.md) parts, 169 [counter](counters.md) parts, 321 [comparator](comparator.md) parts, 618 [decade selector](decade.md) parts and 763 [pickup and control](pickup.md) parts. The inventory includes adjacent hardware and individual instanced parts. The Mill sectors remain parked during transfers. The [Mill audit](mill.md) covers their arithmetic stroke. The [steam audit](steam.md) checks the plant and spindle handoff separately. Cutaway annotations are excluded. Static-to-static fit is outside the motion audit.
 
 The audit applies full-stroke bounds to translating solids, annular envelopes to the orbiting pins and radial envelopes to the wheels. It checks moving against stationary parts and other moving parts. Remaining candidates require a specific contact or relative-motion test. These include the split mesh, matched hex profiles, pin against blade, crossbar against jaw, relative travel of a shoe and parts constrained to parallel motion. The coordinate comparison tolerance is 0.00005 mm for the renderer’s single-precision matrices.
 

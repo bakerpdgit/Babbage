@@ -1,3 +1,4 @@
+import {detectorPlan,testCounter,testStops} from '../core/counter.js'
 import {candidates,gap} from './scene.js'
 import {fixture,inventory} from './transmission.js'
 import {millStops} from '../core/mill.js'
@@ -11,6 +12,11 @@ const near=(a,b,part)=>{
 
 // [CONCEIVED] Put a complete arithmetic stroke in the working engine
 // without needing a specially punched deck to produce the test operands.
+export function countStroke(m,axis,row){
+  const counter=detectorPlan(axis,row,m.axes[axis].digits[row],false,m.config.remove)
+  for(const phi of testStops)testCounter(counter,phi,counter.digit)
+  return {kind:'count',axis,direction:axis==='J'?-1:1,counter}
+}
 export function setStroke(m,left,right,subtract=false,axis='A',shift=0){
   const digits=(value,n=16)=>[...value.padStart(n,'0')].reverse().map(Number)
   const n=axis==='A'?16:32
@@ -89,6 +95,12 @@ function inspectPose(parts,t,stats){
     if(t.rows[16].incoming===2)stats.relays++
     const rack=at('upper drive rack',0)
     near(rack.x+140,t.drive.x,'upper crosshead')
+    const spine=at('upper spine',0)
+    near(spine.x,rack.x-120,spine.id)
+    for(let i=1;i<=16;i++){
+      const bar=at('upper bars',i)
+      near(bar.x-bar.a,spine.x+spine.a,bar.id)
+    }
     for(let i=0;i<2;i++){
       const pinion=at('upper pinion',i)
       near(Math.sin(pinion.angle-tooth/2-(2*i-1)*rackPreload-t.drive.x/10),0,pinion.id)

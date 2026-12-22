@@ -1,5 +1,6 @@
 // [CONCEIVED] Probe a selected ingress by temporarily closing its clutch
 // on the shared rack. The zero pin limits each rack individually.
+import {countLimit} from './counter.js'
 import {drive,zeroPin} from './transfer-drive.js'
 import {pitch,tooth} from './contact.js'
 import {MechanicalFault} from './fault.js'
@@ -26,7 +27,7 @@ const snap=x=>Math.abs(x-Math.round(x))<1e-8?Math.round(x):x
 // Calculate the first tangent to the zero blade on the decreasing turn.
 // This read is non-destructive only after the return has completed.
 export function probeLimits(s,input){
-  if(s.kind==='count')return [pitch]
+  if(s.kind==='count')return [countLimit(s,pickup.face)]
   return input.digits.map(d=>{
     const pin=zeroPin(d,-1)
     let a=Math.atan2(pin.x,pin.z)
@@ -42,7 +43,7 @@ export function probe(plan,phi,cam){
   if(port&&phi>=4&&phi<=30&&selected!==port)
     throw new MechanicalFault(phi,'drive.shuttle','pickup','Ingress not selected','interlock')
   const throwAt=cam.draw
-  const stroke=throwAt*pitch*(count?1:9)
+  const stroke=throwAt*(count?keys[0]:9*pitch)
   const gate=cam.gate/1.25,seat=cam.seat/.3,clamp=cam.clamp/.25
   if(selected){
     for(const [id,installed] of [['seat',4.3],['blade',8.3]]){

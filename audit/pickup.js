@@ -1,5 +1,5 @@
 import {fixture,inventory} from './transmission.js'
-import {setStroke} from './mill.js'
+import {setStroke,countStroke} from './mill.js'
 import {separate} from './decade.js'
 import {candidates,gap} from './scene.js'
 import {cams} from '../core/selector-drive.js'
@@ -33,6 +33,14 @@ export function inspectPickup(engine,m,stats){
     if(active(p)||p.y+p.b>=270||p.z+p.c>=39&&p.x-p.a<=90)zone.push(p)
   }
   const at=(name,i=0)=>groups.get(name)[i]
+  // The Q guide is full height. Even when a pushrod is forward of it
+  // in X, its complete draw must still have a free lane in Z.
+  const guide=at('Reset standard')
+  for(const rod of groups.get('Pickup pushrods')){
+    const clearance=rod.z-rod.c-guide.z-guide.c
+    if(clearance<.3-eps)throw Error(guide.id+' / '+rod.id+' lane gap '+clearance)
+    stats.guideGap=Math.min(stats.guideGap??Infinity,clearance)
+  }
   checkRig(groups,t,stats)
   const meshes=engine.root.children.filter(o=>o.name.startsWith('Control cam '))
   for(const [i,c] of cams.entries()){
@@ -143,10 +151,15 @@ export function auditPickup(step=.5){
       m.sequence=[{...m.stroke,driver:'J'}].values()
       m.next()
     }
+    // Include the retained test head while the full pickup sweeps past.
+    // Use Q for the top offset, which J cannot reach.
+    const axis=reverse||i===16?'Q':'J'
+    if(axis==='J')m.axes.J.digits[i]=9
+    m.stroke.counter=countStroke(m,axis,i).counter
     run(i===0||i===7||i===16?full:[4,8,13,18,26,45,105,202.5])
   }
   m.lift=104
-  m.sequence=[{kind:'count',axis:'Q',direction:1,counts:Array.from({length:17},(_,i)=>Number(i===13))}].values()
+  m.sequence=[countStroke(m,'Q',13)].values()
   m.next()
   run()
   return stats

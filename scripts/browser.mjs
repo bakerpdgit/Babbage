@@ -2,7 +2,7 @@ import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--enable-unsafe-swiftshader']})
-const server=await createServer({server:{host:'127.0.0.1',port:0}})
+const server=await createServer({server:{host:'127.0.0.1',port:0,watch:null}})
 try{
  await server.listen()
  const page=await browser.newPage({viewport:{width:1440,height:900}})
@@ -47,6 +47,138 @@ try{
  await page.locator('#note').click()
  await page.waitForTimeout(1200)
  await page.screenshot({path:'test-results/note.png'})
+ await page.locator('#camera').selectOption('steam')
+ await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('Steam shut'))
+ assert.equal(await page.locator('#speed').inputValue(),'1')
+ await page.locator('#play').click()
+ await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('Steam open'))
+ await page.locator('#play').click()
+ await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('Steam shut'))
+ const held=await page.locator('#stroke').inputValue()
+ await page.waitForFunction(()=>document.querySelector('#linkage').textContent.includes('venting'))
+ assert.equal(await page.locator('#stroke').inputValue(),held)
+ await page.waitForFunction(()=>document.querySelector('#linkage').textContent.includes('Shaft held'))
+ await page.screenshot({path:'test-results/steam.png'})
+ await page.locator('#camera').selectOption('shaft')
+ await page.locator('#level').selectOption('cycle')
+ await page.locator('#step').click()
+ await page.waitForFunction(()=>document.querySelector('#stroke').value==='0')
+ await page.screenshot({path:'test-results/shaft.png'})
+ await page.locator('#level').selectOption('card')
+ await page.locator('#reset').click()
+ await page.locator('#camera').selectOption('resetGear')
+ for(const [bank,axis] of [['high','P'],['Q','Q']]){
+   await page.locator('#reset-bank').selectOption(bank)
+   await page.locator('#next-transfer').click()
+   await page.waitForFunction(id=>document.querySelector('#route').textContent.startsWith(id+'['),axis)
+   assert.equal(await page.locator('#stroke').inputValue(),'180')
+   assert.match(await page.locator('#linkage').textContent(),/Release clutch/)
+   await page.screenshot({path:'test-results/reset-'+bank+'.png'})
+   await page.locator('#stroke').evaluate(slider=>{
+     slider.value=315
+     slider.dispatchEvent(new Event('input'))
+   })
+   await page.waitForFunction(()=>document.querySelector('#linkage').textContent.includes('Lock at zero'))
+ }
+ await page.locator('#camera').selectOption('limits')
+ for(const [trial,part,angle] of [['carry','A',315],['product','width',270],['quotient','quotient',270]]){
+   await page.locator('#limit-case').selectOption(trial)
+   await page.locator('#next-transfer').click()
+   await page.waitForFunction(()=>document.querySelector('#error').hidden&&document.querySelector('#linkage').textContent.includes('Keeper locked'))
+   assert.equal(await page.locator('#stroke').inputValue(),'255')
+   assert.equal(await page.locator('[data-keeper]').textContent(),'Locked')
+   assert.equal(await page.locator('[data-exact]').isVisible(),false)
+   await page.screenshot({path:'test-results/reset-'+trial+'.png'})
+   if(trial==='carry'){
+     await page.locator('#camera').selectOption('camTrain')
+     await page.waitForFunction(()=>document.querySelector('#linkage').textContent.includes('Keeper locked'))
+     await page.screenshot({path:'test-results/crank-cams.png'})
+   }
+   await page.locator('#camera').selectOption('tripValve')
+   await page.waitForFunction(()=>document.querySelector('#linkage').textContent.includes('Dog engaged'))
+   await page.locator('#turbo').click()
+   await page.waitForFunction(id=>!document.querySelector('#error').hidden&&document.querySelector('#error').textContent.includes('limit.'+id),part)
+   assert.equal(await page.locator('#stroke').inputValue(),String(angle))
+   await page.waitForFunction(()=>document.querySelector('#linkage').textContent.includes('Steam cut off'))
+   if(trial==='carry')await page.screenshot({path:'test-results/steam-cutoff.png'})
+   await page.locator('#camera').selectOption('limits')
+ }
+ await page.locator('#next-relay').click()
+ await page.locator('#error').waitFor({state:'hidden'})
+ await page.locator('[data-exact]').waitFor({state:'visible'})
+ for(const [view,button,angle,label] of [
+   ['signs','next-transfer',270,'I + · J +'],
+   ['guard','next-transfer',180,'P[12]'],
+   ['guard','next-relay',180,'Q[0]'],
+   ['finishStops','next-transfer',65,'Round up'],
+   ['resultSign','next-transfer',180,'16 zero pins'],
+   ['resultSign','next-relay',145,'180.0°']
+ ]){
+   await page.locator('#camera').selectOption(view)
+   await page.locator('#'+button).click()
+   await page.waitForFunction(text=>document.querySelector('#route').textContent.includes(text),label)
+   assert.equal(await page.locator('#stroke').inputValue(),String(angle))
+   await page.screenshot({path:'test-results/'+view+'-'+button+'.png'})
+   if(view==='guard'){
+     await page.locator('#stroke').evaluate(slider=>{
+       slider.value=270
+       slider.dispatchEvent(new Event('input'))
+     })
+     await page.waitForFunction(()=>/Round up|Keep magnitude/.test(document.querySelector('#linkage').textContent))
+   }
+ }
+ await page.locator('#reset').click()
+ await page.locator('#camera').selectOption('counter')
+ await page.locator('#next-transfer').click()
+ await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('Zero · Skip'))
+ assert.equal(await page.locator('#stroke').inputValue(),'180')
+ await page.screenshot({path:'test-results/counter.png'})
+ await page.locator('#next-relay').click()
+ await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('Allow subtraction'))
+ await page.locator('#camera').selectOption('countWheel')
+ await page.locator('#next-relay').click()
+ await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('0 → 1 · 18.0°'))
+ await page.screenshot({path:'test-results/countWheel.png'})
+ await page.locator('#camera').selectOption('countKey')
+ await page.locator('#next-transfer').click()
+ await page.waitForFunction(()=>document.querySelector('#linkage').textContent.includes('Pitch stop raised'))
+ assert.equal(await page.locator('#stroke').inputValue(),'13')
+ await page.screenshot({path:'test-results/countKey.png'})
+ await page.locator('#camera').selectOption('countWheel')
+ await page.locator('#stroke').evaluate(slider=>{
+   slider.value=65
+   slider.dispatchEvent(new Event('input'))
+ })
+ await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('36.0°'))
+ await page.locator('#reset').click()
+ await page.locator('#camera').selectOption('headDrive')
+ for(const control of ['next-transfer','next-relay']){
+   await page.locator('#'+control).click()
+   await page.waitForFunction(()=>document.querySelector('#linkage').textContent.includes('Clamp 100%'))
+   assert.equal(await page.locator('#stroke').inputValue(),'180')
+   await page.screenshot({path:'test-results/headDrive-'+control+'.png'})
+   await page.locator('#reset').click()
+ }
+ await page.locator('#camera').selectOption('compare')
+ await page.locator('#next-transfer').click()
+ await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('Shift divisor'))
+ assert.equal(await page.locator('#stroke').inputValue(),'180')
+ await page.screenshot({path:'test-results/compare.png'})
+ await page.locator('#camera').selectOption('feeler')
+ await page.waitForTimeout(400)
+ await page.screenshot({path:'test-results/feeler.png'})
+ await page.locator('#camera').selectOption('beam')
+ await page.locator('#stroke').evaluate(slider=>{
+   slider.value=270
+   slider.dispatchEvent(new Event('input'))
+ })
+ await page.waitForFunction(()=>document.querySelector('#linkage').textContent.includes('Test latch'))
+ assert.match(await page.locator('#route').textContent(),/Shift divisor/)
+ await page.screenshot({path:'test-results/beam.png'})
+ await page.locator('#next-relay').click()
+ await page.waitForFunction(()=>document.querySelector('#route').textContent.startsWith('I['))
+ await page.locator('#reset').click()
+ await page.locator('#level').selectOption('card')
  await page.locator('#camera').selectOption('transfer')
  await page.locator('#next-transfer').click()
  await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('V2 → I'))
@@ -153,7 +285,10 @@ try{
  await page.waitForTimeout(400)
  await page.screenshot({path:'test-results/mobile-note.png',fullPage:true})
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
- await page.getByRole('button',{name:/Edit operation 4,/}).click()
+ const operation4=page.getByRole('button',{name:/Edit operation 4,/})
+ await operation4.scrollIntoViewIfNeeded()
+ await operation4.click()
+ await page.locator('#deck dialog[open]').waitFor()
  await page.locator('[name=left]').selectOption('4')
  await page.locator('[name=right]').selectOption('5')
  await page.getByText('Save card').click()

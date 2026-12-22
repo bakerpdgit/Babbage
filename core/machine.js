@@ -1,5 +1,11 @@
 // [CONCEIVED] Ideal mechanical linkages. Only pitch and sector events below
 // change a digit. All programme arithmetic is built out of these strokes.
+import {reading,readPhases,readStop,selectSign,checkSelection,stampStroke,stampFrame} from './finish.js'
+import {resetPlan,resetFrame} from './reset.js'
+import {checkCatch,rearm} from './limits.js'
+import {comparison,compareStops,senseStop} from './comparator.js'
+import {detectorPlan,testStops,testCounter,verifyReading,verifyCount} from './counter.js'
+import {SteamDrive} from './steam.js'
 import {columns, noteG, resolveCard, validate, expression} from './program.js'
 import {timing, interlock, stops, readStops, pose} from './kinematics.js'
 import { Bench } from './bench.js'
@@ -12,11 +18,18 @@ const F=13, N=16
 const zeros=n=>Array(n).fill(0)
 const blank=n=>({digits:zeros(n), sign:1})
 const empty=x=>!x.digits.some(Boolean)
-const compare=(a,b)=>{
-  for(let i=a.length-1;i>=0;i--) if(a[i]!==b[i]) return a[i]>b[i]?1:-1
-  return 0
+function* magnitude(m,left,offset=0){
+  const digits=m.axes[left].digits
+  let prior=null
+  for(let place=digits.length-1;place>=0;place--){
+    const shift=left==='P'?station(m.lift):0
+    if(shift!==offset)throw Error('Comparator decade out of register')
+    const probe=comparison(m.axes,left,place,shift,prior,m.config.remove)
+    yield stroke('compare',left,zeros(digits.length),{probe})
+    if(probe.exit!==0||place===0)return probe.exit
+    prior=probe.target
+  }
 }
-const unit=(n,i)=>{const d=zeros(n);d[i]=1;return d}
 function align(d,n,shift=0) {
   if(d.some((v,i)=>v && i+shift>=n)) throw Error('Wheel overflow')
   return Array.from({length:n},(_,i)=>d[i-shift]??0)
@@ -51,8 +64,7 @@ function stroke(kind,axis,counts,options={}){
 }
 
 function* clear(m,id){
-  const axis=m.axes[id]
-  if(!empty(axis)) yield stroke('clear',id,[...axis.digits])
+  yield stroke('clear',id,null,{reset:resetPlan(id,m.axes[id],m.config.remove)})
 }
 function* transfer(m,from,to,restore=false){
   const src=m.axes[from]
@@ -81,37 +93,80 @@ function transmit(m,s,t){
     }
   }
 }
-function* roundToOutput(m,id,discard,sign){
+function* roundToOutput(m,id,discard){
   const src=m.axes[id].digits
-  yield stroke('write','A',align(src,N,-discard),{sign,driver:id,shift:-discard})
-  if(src[discard-1]>=5) yield stroke('add','A',unit(N,0),{sign,rounding:true})
+  if(id==='P'){
+    // The highest three product places cannot enter A. The idle J
+    // shoe faces the comparator's fixed zero stop at these heights.
+    let prior=null
+    for(let place=src.length-1;place>=discard+N;place--){
+      const probe=comparison(m.axes,'P',place,0,prior,m.config.remove)
+      probe.last=place===discard+N
+      yield stroke('width','P',zeros(src.length),{probe,width:true})
+      prior=probe.target
+    }
+  }
+  yield stroke('write','A',align(src,N,-discard),{driver:id,shift:-discard})
+  const guard=reading(m.axes,id,m.config.remove)
+  yield stroke('guard',id,zeros(src.length),{reading:guard})
+  if(guard.raise)yield stroke('add','A',null,{rounding:guard})
 }
 
+function* senseWheel(m,axis,divisorRow){
+  const digits=m.axes[axis].digits
+  const row=divisorRow??station(m.lift)
+  const counter=detectorPlan(axis,row,digits[row],divisorRow!==undefined,m.config.remove)
+  counter.trial=axis==='Q'
+  yield stroke('sense',axis,zeros(digits.length),{counter})
+  return counter
+}
+// Keep the pair of sign slides clamped across all intervening turns.
+function* retain(choice,sequence){
+  for(;;){
+    const step=sequence.next()
+    if(step.done)return step.value
+    step.value.choice=choice
+    yield step.value
+  }
+}
 function* calculate(m,op){
+  const choice=reading(m.axes,'signs',m.config.remove,op)
+  yield stroke('signs','I',zeros(N),{reading:choice})
+  let swap=false
+  if((op==='+'||op==='-')&&choice.opposed)swap=(yield* retain(choice,magnitude(m,'I')))<0
+  const sign=selectSign(choice,swap)
+  yield* retain(choice,arithmetic(m,op,choice,swap))
+  const result=reading(m.axes,'zero',m.config.remove)
+  yield stroke('zero','A',zeros(N),{reading:result,choice,swap,signRequest:sign})
+  if(!result.empty&&sign<0)yield stroke('stamp','A',zeros(N),{result,choice,swap})
+  return result.empty
+}
+function* arithmetic(m,op,choice,swap){
   const {I,J}=m.axes
-  const sign=I.sign===J.sign?1:-1
   if(op==='+'||op==='-'){
-    const other=op==='-'?-J.sign:J.sign
-    const add=other===I.sign
-    const swap=!add && compare(I.digits,J.digits)<0
+    const add=!choice.opposed
     const first=swap?'J':'I', second=swap?'I':'J'
-    const outSign=swap?other:I.sign
-    yield stroke('write','A',[...m.axes[first].digits],{sign:outSign,driver:first})
-    yield stroke(add?'add':'subtract','A',[...m.axes[second].digits],{sign:outSign,driver:second})
+    yield stroke('write','A',[...m.axes[first].digits],{driver:first})
+    yield stroke(add?'add':'subtract','A',[...m.axes[second].digits],{driver:second})
   }else if(op==='*'){
     // [HISTORICAL] Repeated addition at successive decade offsets.
     // J is a consumable multiplier. Each turn ratchets its active wheel back.
     for(let i=0;i<N;i++){
       if(i) yield stroke('shift','P',zeros(32),{shift:i})
-      while(J.digits[i]){
-        yield stroke('add','P',align(I.digits,32,i),{driver:'I',shift:i})
-        yield stroke('count','J',unit(N,i),{direction:-1})
+      while(true){
+        const counter=yield* senseWheel(m,'J')
+        if(counter.blocked)break
+        yield stroke('add','P',align(I.digits,32,i),{driver:'I',shift:i,counter})
+        yield stroke('count','J',null,{direction:-1,counter})
       }
     }
     yield stroke('shift','P',zeros(32),{shift:0})
-    yield* roundToOutput(m,'P',F,sign)
+    yield* roundToOutput(m,'P',F)
   }else{
-    if(empty(J)) throw Error('Division by zero')
+    for(let row=N-1;row>=0;row--){
+      if(!(yield* senseWheel(m,'J',row)).blocked)break
+      if(!row)throw Error('Division by zero')
+    }
     // [CONCEIVED] 32-wheel remainder, shifted divisor and one guard place.
     // Compare leading wheels before each trial; no native division of values.
     yield stroke('shift','P',zeros(32),{shift:F+1})
@@ -120,26 +175,39 @@ function* calculate(m,op){
     for(let i=N;i>=0;i--){
       yield stroke('shift','P',zeros(32),{shift:i})
       const trial=align(divisor,32,i)
-      while(compare(m.axes.P.digits,trial)>=0){
-        if(m.axes.Q.digits[i]===9) throw Error('Quotient overflow')
-        yield stroke('subtract','P',trial,{driver:'J',shift:i})
-        yield stroke('count','Q',unit(N+1,i))
+      while((yield* magnitude(m,'P',i))>=0){
+        const counter=yield* senseWheel(m,'Q')
+        if(!counter.ready)throw Error('Unreleased quotient catch')
+        yield stroke('subtract','P',trial,{driver:'J',shift:i,counter})
+        yield stroke('count','Q',null,{counter})
       }
     }
-    yield* roundToOutput(m,'Q',1,sign)
+    yield* roundToOutput(m,'Q',1)
   }
 }
 
+// Isolated limit demonstrations use the same number-setting and arithmetic
+// strokes. No card or saved programme is rewritten.
+export const limitTrials={
+  carry:{I:'999.9999999999999',op:'+',J:'0.0000000000001',label:'999.9999999999999 + 10⁻¹³'},
+  product:{I:'999',op:'*',J:'2',label:'999 × 2'},
+  quotient:{I:'1',op:'/',J:'0.001',label:'1 ÷ 0.001'}
+}
 function* programme(m,resume){
   const {bootstrap,cards}=m.config
   inspectTransmission(m.config.preload)
   const n0=bootstrap?1:4
-  const constants={V1:'1',V2:'2',V3:String(n0)}
-  if(!bootstrap) Object.assign(constants,{V21:'0.1666666666667',V22:'-0.0333333333333',V23:'0.0238095238095'})
+  const trial=limitTrials[m.config.limitTrial]
+  const constants=trial?{I:trial.I,J:trial.J}:{V1:'1',V2:'2',V3:String(n0)}
+  if(!bootstrap&&!trial) Object.assign(constants,{V21:'0.1666666666667',V22:'-0.0333333333333',V23:'0.0238095238095'})
   if(!resume) for(const [axis,value] of Object.entries(constants)){
     const [a,b='']=value.replace('-','').split('.')
     const counts=(a.padStart(3,'0')+b.padEnd(F,'0')).split('').reverse().map(Number)
     yield stroke('load',axis,counts,{sign:value.startsWith('-')?-1:1})
+  }
+  if(trial){
+    yield* calculate(m,trial.op)
+    throw Error('Expected end catch did not trip')
   }
   let {pc,n,repeat}=resume??{pc:1,n:n0,repeat:0}
   while(true){
@@ -153,10 +221,13 @@ function* programme(m,resume){
     yield* transfer(m,'V'+card.a.id,'I',card.a.restore)
     yield* transfer(m,'V'+card.b.id,'J',card.b.restore)
     const left=readout(m.axes.I),right=readout(m.axes.J)
-    yield* calculate(m,card.op)
-    const result=readout(m.axes.A), zero=empty(m.axes.A)
+    const zero=yield* calculate(m,card.op)
+    const result=readout(m.axes.A)
     for(const [i,id] of card.dest.entries()) yield* transfer(m,'A','V'+id,i<card.dest.length-1)
-    for(const id of ['I','J','P','Q']) yield* clear(m,id)
+    // Sweep the banks used by this card, including all-zero results.
+    for(const id of ['I','J'])yield* clear(m,id)
+    if(card.op==='*'||card.op==='/')yield* clear(m,'P')
+    if(card.op==='/')yield* clear(m,'Q')
     if(pc===25) for(const id of [6,7,11]) yield* clear(m,'V'+id)
     m.trace.push({n,number:pc,expression:expression(card),left,right,result,cycle:m.cycle})
     // [HISTORICAL] Run-up tests for the three loop exits, and backing 13–23.
@@ -193,6 +264,7 @@ export class Machine {
     }
     this.failure=null
     this.bench=demo?new Bench(this.config):null
+    this.steam=demo?null:new SteamDrive(this.config.remove)
     if(demo){
       this.stroke={kind:this.bench.sign>0?'add':'subtract',axis:'A',from:'I',restore:this.bench.restore}
       this.setBench(0)
@@ -226,6 +298,7 @@ export class Machine {
     s.offset=station(this.lift)
     if(s.kind==='shift')s.remove=this.config.remove
     s.start=[...this.axes[s.axis].digits]
+    if(s.kind==='stamp')s.stamp=stampStroke(s,this.config.remove)
     if(['write','add','subtract','count'].includes(s.kind)){
       s.mill=millStroke(s,this.axes,this.config.remove)
       if(s.mill.route.direct)s.from=s.driver
@@ -238,18 +311,42 @@ export class Machine {
   }
   get position(){return (this.done?this.cycle-1:this.cycle)*360+this.phi}
   get view(){return this.bench?this.frame:pose(this.stroke,this.phi)}
-  get nextStop(){return (this.bench?.stops??(this.stroke.kind==='shift'?shiftStops:this.stroke.mill?millStops:this.stroke.route?readStops:stops)).find(p=>p>this.phi)}
+  get nextStop(){return (this.bench?.stops??(this.stroke.reading?readPhases:this.stroke.stamp?millStops:this.stroke.kind==='sense'?testStops:this.stroke.probe?compareStops:this.stroke.kind==='shift'?shiftStops:this.stroke.mill?millStops:this.stroke.route||this.stroke.reset?readStops:stops)).find(p=>p>this.phi)}
   tick(phi){
     const s=this.stroke,t=timing(phi,s.kind),axis=this.axes[s.axis]
     interlock(t)
-    if(s.kind==='shift'){
+    if(s.choice||s.rounding||s.stamp)checkSelection(s,phi)
+    if(s.reset){
+      const {rows}=resetFrame(s,t)
+      if(axis.digits.some((d,i)=>d!==s.start[i]-s.transferred[i]))throw Error('Reset wheel moved outside drive')
+      for(const [i,r] of rows.entries()){
+        if(i<axis.digits.length)axis.digits[i]=r.digit
+        else if(r.value===0)axis.sign=1
+        s.transferred[i]=Math.floor(r.moved)
+      }
+    }else if(s.reading)readStop(s.reading,phi,this.axes)
+    else if(s.stamp){
+      const f=stampFrame(s,t,true)
+      if(phi===145&&Math.round(f.signSteps)===5)axis.sign=-1
+    }else if(s.kind==='sense'){
+      if(!s.counter.divisor&&station(this.lift)!==s.counter.row)throw Error('Counter decade out of register')
+      testCounter(s.counter,phi,axis.digits[s.counter.row])
+      if(s.counter.trial&&phi>=180)checkCatch(s,phi,this.view,this.config.remove,this.steam)
+    }else if(s.probe){
+      if(s.axis==='P'&&station(this.lift)!==s.probe.offset)throw Error('Comparator decade out of register')
+      senseStop(s.probe,phi,this.axes)
+      if(s.width&&phi>=180)checkCatch(s,phi,this.view,this.config.remove,this.steam)
+    }
+    else if(s.kind==='shift'){
       const frame=shiftFrame(s,phi)
       if(phi===315&&frame.locked)this.lift=frame.lift
     }
     else if(s.route) transmit(this,s,t)
     else if(s.mill){
       // No partially committed cage if the last wire or key is missing.
+      if(s.counter&&s.kind!=='count')verifyReading(s.counter,phi)
       const frame=millFrame(s,t,true)
+      if(s.kind==='count')verifyCount(s,phi,frame.rows)
       if(frame.probe?.port&&phi<=36){
         const plan=s.mill.plan
         this.axes[plan.port].digits=plan.keys.map((x,i)=>{
@@ -257,7 +354,7 @@ export class Machine {
           return Math.round(x/pitch)-(phi<21?Math.floor(teeth+1e-8):Math.ceil(teeth-1e-8))
         })
       }
-      if(s.sign&&phi>=30)axis.sign=s.sign
+      if(s.rounding&&phi===165)s.rounding.used=true
       for(const [i,r] of frame.rows.entries()){
         axis.digits[i]=r.digit
         if(s.from)this.axes[s.from].digits[i]=r.sourceDigit
@@ -265,6 +362,7 @@ export class Machine {
         s.warnings[i]=!!r.warning
         s.sectors[i]=!!r.latched
       }
+      checkCatch(s,phi,frame,this.config.remove,this.steam)
     }
     else if(t.travel && phi<=180){
       if(s.sign) axis.sign=s.sign
@@ -277,16 +375,25 @@ export class Machine {
       }
     }
     if(phi===360){
-      if(empty(axis)) axis.sign=1
+      if(s.kind==='load'&&empty(axis))axis.sign=1
       if(s.from && empty(this.axes[s.from])) this.axes[s.from].sign=1
       this.cycle++;this.next()
     }
   }
-  advance(degrees){
+  drive(seconds,speed,admit){
+    if(!this.steam)throw Error('The bench has its own handwheel')
+    if(!Number.isFinite(seconds)||seconds<0||!Number.isFinite(speed)||speed<0)
+      throw RangeError('Invalid drive interval')
+    const opening=this.steam.update(seconds,admit&&!this.done&&!this.fault)
+    if(this.steam.valve)this.advance(360*seconds*speed,false,opening)
+    return this
+  }
+  advance(degrees,pulse=true,opening){
     if(this.fault) throw Error(this.fault)
     if(!Number.isFinite(degrees)||degrees<0) throw RangeError('Invalid phase increment')
     try{
-      const target=this.position+degrees
+      const travel=this.steam?this.steam.transmit(this.phi,degrees,pulse,opening):degrees
+      const target=this.position+travel
       while(target>this.position && !this.done){
         const stop=this.nextStop
         if(this.bench){
@@ -298,6 +405,7 @@ export class Machine {
         this.tick(stop)
       }
     }catch(e){this.fault=e.message;this.failure=e;throw e}
+    finally{if(this.done||this.fault)this.steam?.close()}
     return this
   }
   step(level='tooth'){
@@ -309,8 +417,18 @@ export class Machine {
     return this
   }
   run(){while(!this.done)this.step('cycle');return this}
-  snapshot(){return structuredClone({config:this.config,position:this.position})}
-  restore({config,position}){this.config=structuredClone(config);this.reset();return this.advance(position)}
+  rearm(travel){return rearm(this,travel)}
+  snapshot(){return structuredClone({config:this.config,position:this.position,steam:this.steam,recovery:this.stroke.recovery})}
+  restore({config,position,steam,recovery}){
+    this.config=structuredClone(config)
+    this.reset()
+    try{this.advance(position)}catch(e){
+      if(e.kind!=='limit'||(!steam?.tripped&&!recovery))throw e
+      if(recovery)this.rearm(recovery.position)
+    }
+    if(steam&&this.steam)Object.assign(this.steam,structuredClone(steam))
+    return this
+  }
   seek(position){
     const point=[...this.checkpoints.values()].findLast(c=>c.cycle*360<=position)
     if(this.fault||position<this.position||(point && point.cycle>this.cycle)){

@@ -22,6 +22,13 @@ const routingText = card => expression(card)
   .replace(/( [×÷+−] V\d+)/, v=>v+(card.b.restore?'ᴿ':'ᶜ'));
 const numberLabel = (number) => String(number).padStart(2, '0');
 const strokeLabels = {
+  width: 'Check product width',
+  signs: 'Read operand signs',
+  guard: 'Test rounding guard',
+  stamp: 'Set minus sign',
+  zero: 'Test result for zero',
+  sense: 'Test counter pin',
+  compare: 'Compare magnitudes',
   load: 'Set initial wheels',
   index: 'Index card',
   read: 'Transfer digits',
@@ -73,6 +80,10 @@ export function deck(container, onChange, onSkip) {
       <div class="deck-values">
         <div><span>V24 · Wheels</span><strong data-wheel>0.0000000000</strong></div>
         <div><span>Exact reference</span><strong data-exact></strong></div>
+      </div>
+      <div class="deck-values" data-limit style="display:none">
+        <div><span>Trip source</span><strong data-source></strong></div>
+        <div><span>Keeper</span><strong data-keeper></strong></div>
       </div>
     </div>
 
@@ -132,6 +143,10 @@ export function deck(container, onChange, onSkip) {
   const active = panel.querySelector('[data-active]');
   const stroke = panel.querySelector('[data-stroke]');
   const wheel = panel.querySelector('[data-wheel]');
+  const programmeValues = panel.querySelector('.deck-values');
+  const limitValues = panel.querySelector('[data-limit]');
+  const tripSource = panel.querySelector('[data-source]');
+  const keeper = panel.querySelector('[data-keeper]');
   const exact = panel.querySelector('[data-exact]');
   const ratioLabel = panel.querySelector('[data-ratio-label]');
   const signLabel = panel.querySelector('[data-sign-label]');
@@ -201,12 +216,25 @@ export function deck(container, onChange, onSkip) {
     }
 
     if (number) setText(rows[number - 1].routing, routingText(machine.card));
-    let status = 'Ready';
+    let status = machine?.config.limitTrial ? 'Limit test' : 'Ready';
     if (machine?.fault) status = 'Stopped';
     else if (machine?.done) status = 'Complete';
     else if (number) status = `Operation ${numberLabel(number)}`;
     setText(active, status);
     setText(stroke, machine?.fault || (machine && !machine.done ? strokeLabels[machine.stroke.kind] || machine.stroke.kind : ''));
+    const trial = machine?.config.limitTrial;
+    programmeValues.style.display = trial ? 'none' : '';
+    limitValues.style.display = trial ? '' : 'none';
+    if (trial) {
+      const { probe, counter, safety } = machine.stroke;
+      const source = trial === 'carry' ? 'A end wire' :
+        trial === 'product' ? (machine.stroke.width ? 'P[' + probe.place + '] vs 0' : 'P width') :
+          (counter?.trial ? 'Q[' + counter.row + '] vs 9' : 'Q counter');
+      setText(tripSource, source);
+      const recovery=machine.stroke.recovery
+      setText(keeper, recovery&&machine.phi>=342?'Open':recovery&&machine.phi>315?'Withdrawing':safety?.locked ? 'Locked' : safety?.armed ? 'Entering' : 'Open');
+      return;
+    }
     const result = machine?.axes.V24;
     setText(wheel, result ? display10(result) : '0.0000000000');
   }

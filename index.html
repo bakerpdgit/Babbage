@@ -40,6 +40,16 @@
       <button id="telemetry" title="Inspect wheel values and operation history" hidden></button>
       <div id="transfer" hidden>
         <div><select id="place" aria-label="Transfer place"></select>
+          <select id="reset-bank" aria-label="Reset bank" hidden>
+            <option value="I">Ingress I</option><option value="J">Ingress J</option>
+            <option value="P">P low</option><option value="high">P high</option>
+            <option value="Q">Quotient Q</option><option value="V6">Store V6</option>
+            <option value="V7">Store V7</option><option value="V11">Store V11</option>
+          </select>
+          <select id="limit-case" aria-label="Overflow test" hidden>
+            <option value="carry">Carry</option><option value="product">Product</option>
+            <option value="quotient">Quotient</option>
+          </select>
           <button id="next-relay" hidden>Next relay</button>
           <button id="next-transfer">Next transfer →</button></div>
         <output id="route"></output>
@@ -134,6 +144,16 @@
   <h3>Historical · Conceived</h3>
   <p>Warning levers, interposed wires and carry sectors follow Babbage’s documented principle. The six-digit frame, split gears, parallel cranks, dimensions and timing are a proposed reconstruction. The prototype checks ideal flank contact and solid clearances. The larger machine uses simplified controls and Mill drives.</p>
   <h3>Note G</h3>
+  <p>In Register reset, choose a register and press Next reset. The sign or a high digit is followed automatically. At 180° the wheel pins meet their stops. Advance to 240° for withdrawal, then 315° for the empty return. P low and P high move together. The three Store resets occur after operation 25.</p>
+  <p>End catches offers three deliberate overflow tests. Run test pauses at 255° with the keeper under the raised cap. Press Play to trip the stop, or scrub back to see the lift. Carry uses the top wire, while Product and Quotient use the auxiliary strikers. Back to deck restarts your unmodified programme.</p>
+  <p>When an overflow shuts off steam, choose Bar to rest. The handwheel moves the dog clear while a pin holds the valve shut. Choose Lift pin to release the valve. The regulator stays closed. Back to deck starts a fresh run.</p>
+  <p>Probe camshaft shows the rear drive. Choose Read signs or Test zero and move the short slider to follow the active cams. The close views below show the springs and tips.</p>
+  <p>Sign selector reads the two sign collars from the back. Opposed signs finds a pair that differs after allowing for subtraction. Result sign shows the zero test and the half-turn that sets a negative result.</p>
+  <p>In Rounding guard, choose P for multiplication or Q for division. Scrub from 180° to 270° to see the probe withdraw and the latch decide. Five or more adds one unit at the last retained place, even for a negative result. Output stops shows how the one-tooth and five-tooth strokes are limited.</p>
+  <p>In Zero &amp; nine, choose Next J test or Next Q test. The wheel pin stops one of the two feelers at zero or nine. A free feeler moves its slide 1.2 mm. Scrub from 180° to 240° to watch the tips retreat while the clamp holds the reading. J at zero skips the addition. Q at nine prevents a tenth subtraction.</p>
+  <p>In One-tooth stop, choose either count to see the dog meet the raised bolt at 13°. Switch to Counter wheels and scrub through 60–65° for J or 120–125° for Q. The selected wheel turns 36°. Place zero on Q is the rounding guard.</p>
+  <p>In Magnitude comparator, choose Next division test or Next I vs J. Each turn compares one pair of places, highest first. The number in brackets counts places from zero at the bottom. Wheel feelers shows a stepped collar. Balance beam shows the latch at 180°. Drag the short slider to 270° to watch the feelers withdraw while the reading holds. Equality at the last place allows one subtraction.</p>
+  <p>Choose Steam engine and press Play to open the red regulator. Pause closes it and holds the shaft. Watch the gauge climb until the spring valve vents. Pressure is a relative simulation reading. Main shaft shows how the flywheel drives the vertical input. Both views select a slower playback speed for inspection. Step admits a measured pulse for one cog click, cycle or operation.</p>
   <p>In Drive clutch, compare Next shift and Next pickup. Scrub the first 1.5° to see the fork engage one face before rotation. In Ingress selector, compare Next I and Next J. The two sliding pads press only the selected rods. Cable tensioners shows the line with the greatest travel. The return margin is the modelled spring force remaining at its follower.</p>
   <p>In Ingress pickup, choose Next I or Next J. Scrub through 4–13° to draw the selected wheels to zero, then to 18° to grip the keys. At 30° the wheels have returned. Choose Selector cams to follow the upper pickup cams and lower shift cams.</p>
   <p>In Decade selector, Next shift pauses midway through indexing. Follow the brass rack until the bolt seats at 315°. Next stops shows the two banks at full draw. Scrub back to 45° to see the keys set each stop before the locking teeth descend.</p>

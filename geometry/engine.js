@@ -3,6 +3,14 @@ import { engraving } from './carriage.js'
 import { rackGeometry, gearGeometry, rackPreload, rackContact } from './gears.js'
 import { stations, store, mill, crossbars, guides, height, signRow, pinionAngle, footWidth, guideWidth } from '../core/transmission.js'
 import { tooth } from '../core/kinematics.js'
+import { buildHeads } from './heads.js'
+import { buildRear } from './rear.js'
+import { buildTrain } from './train.js'
+import { buildReset } from './reset.js'
+import { buildFinish } from './finish.js'
+import { buildCounters } from './counter.js'
+import { buildComparator } from './comparator.js'
+import { buildSteam } from './steam.js'
 import { buildReaders } from './readers.js'
 import { buildTransferDrive } from './transfer-drive.js'
 import { buildControl } from './selector-drive.js'
@@ -61,7 +69,16 @@ export function buildEngine(){
     return set
   }
   for(const [y,w,h,d,mat] of [[-24,905,6,358,iron],[-20,900,2,355,rim],[-12,896,14,350,wood],[-5,890,2,346,brass],[-2,886,4,340,iron]])
-    box(mat,0,y,0,w,h,d)
+    {
+      const plate=new T.Shape()
+      plate.moveTo(-w/2,-d/2);plate.lineTo(w/2,-d/2);plate.lineTo(w/2,d/2);plate.lineTo(-w/2,d/2)
+      const bore=new T.Path()
+      bore.absarc(24,-125,4,0,2*Math.PI,true)
+      plate.holes.push(bore)
+      const g=new T.ExtrudeGeometry(plate,{depth:h,bevelEnabled:false,curveSegments:32})
+        .translate(0,0,-h/2).rotateX(-Math.PI/2)
+      piece(g,mat,0,y,0,1,1,1).name='Bored plinth'
+    }
   const readers=buildReaders();readers.root.position.set(253,0,63)
   root.add(readers.root)
   const upper={x:-140,z:90,side:-1,teeth:23}
@@ -106,7 +123,7 @@ export function buildEngine(){
       shoes(shoe++,x,height(i)+side*2,z-bank.side*3.5,0,guideWidth,1,3)
   }
   box(iron,0,290,-106,824,7,22);box(rim,0,294,-106,826,1,23)
-  box(iron,-224,290,54,338,7,21);box(rim,-224,294,54,340,1,22)
+  const headRail=box(iron,-224,290,54,338,7,21);box(rim,-224,294,54,340,1,22)
   for(const [x,z] of [[-408,-106],[408,-106],[-389,54],[-59,54]]){
     rod(brass,x,145,z,3.7,290)
     for(const y of [5,281,297])rod(rim,x,y,z,6,8)
@@ -117,7 +134,7 @@ export function buildEngine(){
     const data=axes[a]
     if(offset) box(iron,x,290,77,15,7,59)
     data.lamp=rod(brass,x,296,az,5,4)
-    const signY=id==='Q'?282.4:id==='P'?272.5:height(signRow)+8.1
+    const signY=id==='Q'?282.9:id==='P'?272.5:height(signRow)+8.1
     data.sign=piece(new T.CylinderGeometry(10,10,5.6,36,1,true),sign,x,signY,az,1,1,1)
     data.sign.name='Sign '+id
     data.axle=rod(steel,x,144,az,2,288)
@@ -131,16 +148,15 @@ export function buildEngine(){
     data.wheels=[]
     for(let i=0;i<(id==='P'?16:17);i++)data.wheels.push({y:height(i),i})
   }
-  const drumZ=110
-  const drum=rod(iron,-33,55,drumZ,15,88)
-  drum.name='Cycle drum'
-  const hoop=sleeve(15,15.6,2.6)
-  for(let i=0;i<10;i++)piece(hoop,brass,-33,16+i*8,drumZ,1,1,1)
-  const dial=box(rim,-33,100,drumZ,32,2,2)
-  dial.name='Cycle pointer'
+  const steam=buildSteam()
+  root.add(steam.root)
   box(engraving('T H E   M I L L',512,112),-224,10,131,132,20,5)
   box(engraving('A N A L Y T I C A L    E N G I N E'),0,-12,176,190,14,2)
   const frame=root.children.filter(o=>!o.isInstancedMesh&&!railParts.has(o))
+  const resetGear=buildReset({instances,cube,round,sleeve,brass,copper,iron,steel,rim,amber})
+  const finish=buildFinish({instances,cube,iron,brass,rim,steel,copper,amber})
+  const counters=buildCounters({instances,cube,round,sleeve,brass,copper,steel,rim,iron,amber})
+  const comparator=buildComparator({instances,cube,round,sleeve,iron,brass,rim,copper,steel,amber})
   const controls=buildControl({root,instances,cube,round,sleeve,brass,iron,steel,rim,copper})
   const pickup=buildPickup({instances,cube,brass,steel,rim,iron,copper})
   const decade=buildDecade({root,instances,cube,iron,steel,brass,copper,rim,amber})
@@ -153,10 +169,22 @@ export function buildEngine(){
     return [id,face]
   }))
   // Restore the assembled visibility before applying any other cutaway.
+  const train=buildTrain({steel,brass,rim,iron,copper,amber})
+  root.add(train.root)
+  const heads=buildHeads({brass,steel,rim,copper,iron,amber})
+  root.add(heads.root)
+  const rear=buildRear({brass,steel,rim,copper,iron,amber})
+  root.add(rear.root)
   const masked=[]
-  return {root,update(m,near,view,row){
+  return {root,steam,train,heads,rear,update(m,near,view,row){
     for(const p of masked)p.visible=true
     masked.length=0
+    const clearing=view==='resetGear',limits=view==='limits'
+    const rearView=view==='rearDrive'
+    const finishing=['signs','guard','resultSign','finishStops'].includes(view)
+    const overhead=view==='headDrive'
+    const counting=['counter','countWheel','countKey'].includes(view)
+    const comparing=['compare','beam','feeler'].includes(view)
     const probing=view==='pickup'
     const cut=view==='transfer'||view==='selector'
     const isolated=view==='millCarry'||view==='accumulator'||view==='product'
@@ -169,6 +197,8 @@ export function buildEngine(){
     for(const obj of transmission)obj.visible=!isolated||['Thrust lips','Thrust necks','Zero pins'].includes(obj.name)
     pinions.batch.geometry=near?fine:coarse
     const s=m.stroke,t=m.view
+    const guardId=(s.reading?.which??s.rounding?.which)==='Q'?'Q':'P'
+    const showAxis=id=>view==='signs'?id==='I'||id==='J':view==='guard'?id===guardId:id==='A'
     const drive=s.direction*(s.axis.startsWith('V')?1:-1)
     const travel=i=>t.rows?.[i]?.dx??(t.rack[i]||0)*drive
     const displacement=i=>s.axis==='P'&&i===16?0:travel(i)
@@ -194,10 +224,11 @@ export function buildEngine(){
     rivets.batch.count=pin
     for(const label of legends.values())label.visible=false
     let index=0,band=0,collar=0,mark=0
-    const sleeves={A:[],P:[]}
+    const signs={}
+    const sleeves={A:[],P:[],I:[],J:[],Q:[]}
     for(const [a,axis] of axes.entries()){
       const {x,z,id,offset=0,wheels}=axis
-      if(isolated&&id!==only||probing&&id!=='I'&&id!=='J')continue
+      if(overhead&&!['J','I','P','Q'].includes(id)||counting&&id!=='J'&&id!=='Q'||comparing&&!['I','J','P'].includes(id)||isolated&&id!==only||probing&&id!=='I'&&id!=='J')continue
       const active=id===s.axis,source=id===s.from||t.phi<36&&id===t.bank?.probe.port,driver=id===s.driver
       const wheel=m.axes[id],front=z>0
       axis.lamp.material=active||source||driver?amber:brass
@@ -205,8 +236,9 @@ export function buildEngine(){
       const linked=id!=='Q'
       const selection=s.route||s.mill?(source?t.sourcePlate:active?t.targetPlate:0):active?t.clutch:0
       const exposed=s.route?(active||source):view==='selector'&&id==='V2'
-      const tip=linked&&(!cut||exposed)?linkage.station(axis,selection,source):0
-      const signSteps=signed&&active?signed.forward:signed&&source?signed.source:wheel.sign<0?5:0
+      const tip=linked&&(!cut||exposed)?linkage.station(axis,selection,source||active&&!!s.reset):0
+      const signSteps=(s.reset||s.stamp)&&active?t.signSteps:signed&&active?signed.forward:signed&&source?signed.source:wheel.sign<0?5:0
+      signs[id]=signSteps
       axis.sign.rotation.y=signSteps*tooth
       for(const {y,i} of wheels){
         if(cut&&(offset||row!==i))continue
@@ -214,7 +246,9 @@ export function buildEngine(){
         const isSign=i===signRow&&id!=='Q'
         const value=isSign?signSteps:active?t.dest[j]:source?t.source[j]:wheel.digits[j]
         const carryRing=(id==='A'||id==='P')&&!isSign
-        if(carryRing)sleeves[id][j]=value
+        if(sleeves[id]&&!isSign)sleeves[id][j]=value
+        if(finishing&&(!showAxis(id)||offset||view==='guard'&&i>(guardId==='P'?12:0)))continue
+        if(view==='counter'&&i>(s.counter?.row??0))continue
         const dx=offset?upperTravel(j):displacement(j)
         const angle=pinionAngle(axis,dx)
         const contact=rackContact(angle,axis.bank.side*(axis.bank.x+dx-x),Math.abs(axis.bank.z-z))
@@ -255,15 +289,51 @@ export function buildEngine(){
     collars.batch.instanceColor.needsUpdate=true
     marks.batch.count=mark
     if(gap< -1e-8)throw Error('Bus pinion interference')
+    resetGear(s,t,sleeves,view==='engine'||clearing||limits)
+    finish(s,t,signs,sleeves,view==='engine'||finishing||rearView)
+    counters(s,t,sleeves.Q,!overhead&&!counting&&!clearing&&view!=='engine',view==='counter'?(s.counter?.row??0):16)
+    comparator(s,t,sleeves,!overhead&&!comparing&&view!=='engine'&&view!=='guard',view==='guard')
     controls(s,t,cut||isolated)
     pickup(s,t,displacement,cut||isolated)
     decade(t,s,cut||isolated)
-    drum.rotation.y=dial.rotation.y=t.phi*Math.PI/180
+    steam.root.visible=['engine','steam','shaft','camTrain','tripValve','barring'].includes(view)
+    if(steam.root.visible)steam.update(m,t)
+    train.root.visible=['engine','steam','shaft','camTrain','tripValve','barring','limits','resetGear'].includes(view)
+    if(train.root.visible){
+      train.update(m,t)
+      // Remove the near cheek only in the valve cutaway.
+      train.parts.get('Stop guide 1').visible=view!=='tripValve'
+    }
+    heads.update(s,t,view)
+    rear.update(m,t,view)
     readers.update(m)
     const controlView=['controls','coupling','takeup','shuttle'].includes(view)
-    if(view==='decade'||probing||controlView){
+    const powerView=['steam','shaft','camTrain','tripValve','barring'].includes(view)
+    if(view==='decade'||probing||controlView||powerView||rearView||overhead||comparing||counting||finishing||clearing||limits){
       for(const p of root.children){
-        const visible=controlView?p.name.startsWith('Control ')||
+        const visible=p===rear.root||p===heads.root||p===train.root|| (rearView?p.name.startsWith('Finish ')||p===headRail:overhead?/^(Compare |Counter )/.test(p.name)||['Figures','Collars','Zero pins','Split pinions','Clutch faces','Sliding hubs'].includes(p.name)||
+          axes.some(a=>['I','J','P','Q'].includes(a.id)&&(p===a.axle||p===a.foot||p===a.sign)):
+          limits?p.name.startsWith('Reset ')||['Mill wires','Mill uprights','Mill lifting pieces','Mill bridges','Mill guides'].includes(p.name):
+          clearing?p.name.startsWith('Reset ')||['Figures','Collars','Zero pins','Zero catches','Catch rails',
+            'Clutch faces','Sliding hubs','Split pinions','Counter pins','Counter forks','Counter backs','Counter rod',
+            'Thrust necks','Thrust lips','Selector forks','Fork backs','Selector rods'].includes(p.name)||
+            axes.some(a=>p===a.axle||p===a.foot||p===a.sign):
+          view==='finishStops'?['Finish stops','Finish standards','Finish guides','Crossbars'].includes(p.name):
+          finishing?view==='signs'&&p===headRail||p.name.startsWith('Finish ')&&
+            (view==='resultSign'?['Finish zero fingers','Finish flags','Finish cheeks','Finish standards'].includes(p.name):
+              !['Finish zero fingers','Finish flags','Finish cheeks','Finish stops'].includes(p.name))||
+            view==='guard'&&guardId==='P'&&p.name==='Compare snails'||
+            ['Figures','Collars','Zero pins','Split pinions','Clutch faces','Sliding hubs'].includes(p.name)||
+            axes.some(a=>showAxis(a.id)&&!a.offset&&(p===a.axle||view!=='guard'&&p===a.sign||p===a.foot)):
+          view==='countKey'?['Counter bolt','Counter rails','Pickup dogs','Pickup gate','Pickup studs','Pickup feet','Pickup tangs','Pickup dog guides','Mill rack 0'].includes(p.name):
+          view==='counter'?p.name.startsWith('Counter ')||['Figures','Collars','Zero pins','Split pinions','Clutch faces','Sliding hubs'].includes(p.name)||
+            axes.some(a=>['J','Q'].includes(a.id)&&(p===a.axle||p===a.foot)):
+          counting?p.name.startsWith('Counter ')||['Figures','Collars','Zero pins','Clutch faces','Sliding hubs','Split pinions',
+            'Thrust necks','Thrust lips','Selector forks','Fork backs','Selector rods'].includes(p.name)||
+            axes.some(a=>['J','Q'].includes(a.id)&&(p===a.axle||p===a.foot||p===a.sign)):
+          comparing?p.name.startsWith('Compare ')||['Figures','Collars'].includes(p.name)||
+          axes.some(a=>['I','J','P'].includes(a.id)&&(p===a.axle||p===a.foot||p===a.sign)):
+          powerView?p===steam.root||view==='shaft'&&p.name==='Bored plinth':controlView?p.name.startsWith('Control ')||
           view==='shuttle'&&['Selector heads','Selector rods','Catch rails'].includes(p.name):
           probing?p.name.startsWith('Pickup ')||p.name.startsWith('Mill rack ')||
             ['Split pinions','Figures','Collars','Sliding hubs','Clutch faces','Decade keys','Decade carrier',
@@ -271,7 +341,7 @@ export function buildEngine(){
             transmission.includes(p)&&/^(Selector|Fork|Thrust|Zero|Catch)/.test(p.name)||
             axes.some(a=>(a.id==='I'||a.id==='J')&&(p===a.axle||p===a.foot)):
           p.name.startsWith('Decade ')&&p.name!=='Decade bearing plate'||
-          /^(Mill|Product) rack /.test(p.name)
+          /^(Mill|Product) rack /.test(p.name))
         if(!visible&&p.visible){masked.push(p);p.visible=false}
       }
     }

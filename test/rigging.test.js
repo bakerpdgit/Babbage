@@ -7,7 +7,7 @@ import {fixture} from '../audit/transmission.js'
 import {inspectPickup} from '../audit/pickup.js'
 import {candidates,tolerance} from '../audit/scene.js'
 import {inventory} from '../audit/transmission.js'
-import {setStroke} from '../audit/mill.js'
+import {setStroke,countStroke} from '../audit/mill.js'
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' differs from '+b)
 
@@ -73,8 +73,7 @@ test('the installed I, J and neutral returns remain clear at maximum press trave
   for(const driver of ['I','J',null]){
     setStroke(m,'0','9'.repeat(16),false,'P',8)
     if(driver==='J')m.axes.J.digits=m.axes.I.digits.slice()
-    m.sequence=[driver?{...m.stroke,driver}:{kind:'count',axis:'Q',direction:1,
-      counts:Array.from({length:17},(_,i)=>Number(i===8))}].values()
+    m.sequence=[driver?{...m.stroke,driver}:countStroke(m,'Q',8)].values()
     m.next()
     m.advance(4)
     assert.equal(m.view.bank.cam.drive.branch,driver)

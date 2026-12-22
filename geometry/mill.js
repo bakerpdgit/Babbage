@@ -59,13 +59,15 @@ export function buildMill({instances,cube,round,sleeve,iron,brass,rim,steel,copp
     const dx=t?.drive.x??0
     const cx=-140+dx
     upperRack(cx,308,81)
-    backbone(cx-80,161,81,0,2.9,297,5)
-    upperBars(cx-(81.5+25*Math.PI)/2,308,84.5,0,81.5-25*Math.PI,3,2)
+    // Keep the spine left of the P-low feelers even at full draw.
+    const reach=120
+    backbone(cx-reach,161,81,0,2.9,297,5)
+    upperBars(cx-(reach+1.5+25*Math.PI)/2,308,84.5,0,reach+1.5-25*Math.PI,3,2)
     journal(-140,301,71,2,15,2)
     for(const side of [-1,1])gear(-140,308+side*.76,71,tooth/2+dx/10+side*rackPreload)
     for(let i=0;i<16;i++){
       const y=height(i),sx=-140+displacement(16+i)
-      upperBars(cx,y+6,81,0,157.1,3,4)
+      upperBars(cx-(reach-80)/2,y+6,81,0,157.1+reach-80,3,4)
       upperSeats(sx,y,83.25,0,7,3,4.5)
       upperSeats(sx,y+3,81,0,8,3,7)
       upperSeats(sx,y+8,81,0,8,1,7)
@@ -74,7 +76,7 @@ export function buildMill({instances,cube,round,sleeve,iron,brass,rim,steel,copp
   }
   return function update(t,values,cut,only,axis,displacement){
     for(const s of sets)s.count=0
-    if(!cut&&only!=='A')product(axis==='P'&&t.mechanism?t:null,displacement,only==='P')
+    if(!cut&&only!=='A')product(axis==='P'&&(t.mechanism||t.resetting)?t:null,displacement,only==='P')
     for(const {x,z,id,offset=0} of banks){
       if(cut||only&&id!==only)continue
       const frame=axis===id&&t.mechanism?t.rows:null

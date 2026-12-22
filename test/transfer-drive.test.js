@@ -55,7 +55,7 @@ test('full rendered transmission sweeps resolve with registered motion and conne
   assert.equal(counts.zero,340)
   assert.equal(counts.home,34)
   assert.equal(counts.mesh,780)
-  assert.equal(counts.hex,1133)
+  assert.equal(counts.hex,1133+2*17) // Q adds one neck and cap per wheel
   for(const phi of [45,80,180,225,264,315,355]){
     m.advance(phi-m.phi)
     engine.update(m,true,'engine')

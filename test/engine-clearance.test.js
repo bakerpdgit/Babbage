@@ -34,7 +34,6 @@ const bounds=o=>new Box3().setFromObject(o,true)
 function sweptRack(rack){
   return bounds(rack).expandByVector(new Vector3(9*pitch,0,0))
 }
-// The cycle drum also has extruded brass hoops.
 const racks=meshes.filter(o=>/^(Store|Mill|Product) rack \d+$/.test(o.name))
 
 function parts(name){
@@ -148,38 +147,14 @@ test('the quotient rack passes below all four adjacent Mill signs',()=>{
   }
 })
 
-// Full radial envelope of the actual vertices, including the corners of
-// the rectangular indicator at intermediate angles of the drum.
-function sweptRotor(mesh){
-  const box=bounds(mesh)
-  const centre=mesh.getWorldPosition(new Vector3())
-  const p=new Vector3(),vertices=mesh.geometry.attributes.position
-  let radius=0
-  for(let i=0;i<vertices.count;i++){
-    p.fromBufferAttribute(vertices,i).applyMatrix4(mesh.matrixWorld).sub(centre)
-    radius=Math.max(radius,Math.hypot(p.x,p.z))
-  }
-  for(const axis of ['x','z']){
-    box.min[axis]=centre[axis]-radius
-    box.max[axis]=centre[axis]+radius
-  }
-  return box
-}
-
-test('product racks clear the drum, ten rings and indicator over a full turn',()=>{
+test('product racks clear the steam drive through their full travel',()=>{
+  const drive=engine.root.getObjectByName('Steam plant')
+  assert.ok(drive.visible)
   const slides=racks.filter(o=>o.position.z===90).map(sweptRack)
   assert.equal(slides.length,16)
-  const assembly=meshes.filter(o=>o.position.x===-33 && o.position.z>90)
-  assert.equal(assembly.length,12)
-  assert.equal(new Set(assembly.map(o=>o.position.z)).size,1)
-  for(const part of assembly){
-    const rotor=sweptRotor(part)
-    for(const slide of slides){
-      // Require separation in depth even between rack levels, so this
-      // covers every trim ring and the complete sweep of the indicator.
-      assert.ok(slide.min.x<rotor.max.x && slide.max.x>rotor.min.x)
-      const gap=rotor.min.z-slide.max.z
-      assert.ok(gap>0,`drum part at y=${part.position.y}, depth gap ${gap} mm`)
-    }
-  }
+  drive.traverseVisible(o=>{
+    if(!o.isMesh||o.userData.tracer)return
+    const part=bounds(o)
+    for(const slide of slides)assert.ok(!part.intersectsBox(slide),o.name)
+  })
 })

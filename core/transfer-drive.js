@@ -1,5 +1,6 @@
 // [CONCEIVED] Positive selector rods, captured thrust forks, unilateral
 // zero stops and a reversing pinion driving a common friction drawbar.
+import {combThrow} from './control-train.js'
 import {pitch,tooth} from './contact.js'
 import {MechanicalFault} from './fault.js'
 
@@ -41,10 +42,10 @@ export function controls(route,t){
   const mill=route.mill,reverse=mill===-1
   const release=1-rise(phi,180,210)
   const source=fork(D.clutchGap*push*(restore&&!mill?1-rise(phi,315,345):release))
-  const receiver=fork(D.clutchGap*(reverse?push*(1-rise(phi,105,120)):
+  const receiver=route.clearing?fork(0):fork(D.clutchGap*(reverse?push*(1-rise(phi,105,120)):
     mill?rise(phi,105,120)*release:push*release))
   const insertion=rise(phi,0,30)*(1-(mill?rise(phi,105,120):rise(phi,210,240)))
-  const tip=12.5-D.catchTravel*insertion
+  const tip=12.5-(route.clearing?combThrow(input.id,phi,remove):D.catchTravel*insertion)
   const jaw=D.jawTravel*(1-rise(phi,0,30)*(1-rise(phi,345,360)))
   const opening=side=>side===direction?D.jawTravel:jaw
   const jaws=[-1,1].map(side=>D.axis+side*(4.5+opening(side)))
@@ -63,7 +64,7 @@ export function controls(route,t){
     missing(phi,remove,'drivePinion','crosshead')
     missing(phi,remove,'homeJaw','crossbar')
     missing(phi,remove,'catchRail.'+input.id,'zero stops')
-    if(forward&&(source.gap||receiver.seat!==Number(!mill||reverse)||t.clutch!==1||tip>=D.orbit)||
+    if(forward&&(source.gap||receiver.seat!==Number(!route.clearing&&(!mill||reverse))||t.clutch!==1||tip>=D.orbit)||
        back&&(receiver.seat!==Number(!!mill&&!reverse)||source.seat!==Number(restore)||
          t.clutch!==Number(!!mill)||tip<=D.orbit+D.pinRadius)||
        contact!==0)

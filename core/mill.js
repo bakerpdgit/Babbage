@@ -1,5 +1,6 @@
 // [CONCEIVED] One indexed draw and return, followed by a common sector
 // stroke. Angles at the wheel are unwrapped until they reach a detent.
+import {stopTravel,stopLift} from './finish.js'
 import {pitch,tooth} from './contact.js'
 import {controls,slide} from './transfer-drive.js'
 import {millRoute,pinionAngle} from './transmission.js'
@@ -37,11 +38,13 @@ export function millStroke(s,axes,remove=[]){
   const route=millRoute(s.driver,s.direction,remove,s.axis)
   const input=axes[s.driver]
   const indexed=s.axis==='P'||s.kind==='count'?couple(s,input,remove):null
+  const limit=s.rounding?stopTravel(s.rounding):undefined
   const origin=indexed?.origin??Array.from({length:s.start.length},(_,i)=>
-    s.rounding?Number(i===0):input.digits[i-(s.shift??0)]??0)
+    s.rounding?(i===0?snap(limit/pitch):0):input.digits[i-(s.shift??0)]??0)
+  if(s.kind==='count'||s.rounding)s.counts=origin.slice()
   if(origin.some((d,i)=>d!==s.counts[i]))throw Error('Mill input out of register')
   if(s.kind==='write'&&s.start.some(Boolean))throw Error('Accumulator not clear')
-  return {route,origin,plan:indexed?.plan}
+  return {route,origin,plan:indexed?.plan,limit}
 }
 
 function requirePart(route,phi,name,i,mate){
@@ -105,8 +108,7 @@ export function carriageFrame(rows,direction,phi,route,cache){
     incoming=outgoing
   }
   const runUp=incoming>=C.lift-epsilon
-  if(runUp&&phi>=315)throw new MechanicalFault(phi,'mill.wire.'+(rows.length-1),'end stop',
-    direction===1?'Wheel overflow':'Wheel underflow','limit')
+  // The end catch arrests the shaft after the last digit has settled.
   return {lift,selector,advance,bail,runUp,insert}
 }
 
@@ -132,7 +134,8 @@ export function millFrame(s,t,commit=false){
   // Identical stop settings share the same constrained motion. Fault
   // trials check each individual cage even when the settings coincide.
   let cache
-  if(commit&&!route.remove.length){
+  if(s.rounding&&phi>=60&&phi<=165&&stopLift(phi)!==1)throw Error('Rounding stop unseated')
+  if(commit&&!s.rounding&&!route.remove.length){
     const key=phi+400*Number(s.direction<0)+1000*Number(s.kind==='count')
     if(!detents.has(key))detents.set(key,{motions:[],poses:[]})
     cache=detents.get(key)
@@ -143,7 +146,7 @@ export function millFrame(s,t,commit=false){
       throw new MechanicalFault(phi,'decade.shoe.'+i,'rack','Stop moved after selection','interlock')
     const slot=10*s.start[i]+initial
     if(byStop?.[slot])return byStop[slot]
-    const motion=slide(route,drive,i,initial,bank?.lock===1?bank.limits[i]:undefined)
+    const motion=slide(route,drive,i,initial,s.rounding&&i===0?s.mill.limit:bank?.lock===1?bank.limits[i]:undefined)
     const {outward,dx}=motion
     // Both pinions face the same rack. The outward angle subtracts
     // while only the angle recovered on return can add.

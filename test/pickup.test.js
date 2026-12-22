@@ -76,6 +76,11 @@ test('a displaced knife or a detached dog fails inspection using real mesh trans
   const stats={poses:0,contacts:0,dogs:0,wheels:0}
   inspectPickup(engine,m,stats)
   assert.equal(stats.wheels,16)
+  assert.ok(Math.abs(stats.guideGap-.34)<.00005)
+  const guide=engine.root.getObjectByName('Reset standard')
+  guide.position.z+=.4
+  assert.throws(()=>inspectPickup(engine,m,stats),/lane gap/)
+  guide.position.z-=.4
   const edge=engine.root.getObjectByName('Control knife draw')
   edge.position.y+=.2
   assert.throws(()=>inspectPickup(engine,m,stats),/knife draw/)

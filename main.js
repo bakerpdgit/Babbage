@@ -1,6 +1,7 @@
 import './style.css'
 import { icon } from './ui/icons.js'
-import { Machine, readout } from './core/machine.js'
+import {catchFrame} from './core/limits.js'
+import { Machine, readout, limitTrials } from './core/machine.js'
 import { carriagePose } from './core/carriage.js'
 import { viewport } from './geometry/viewport.js'
 import { deck } from './ui/deck.js'
@@ -14,7 +15,7 @@ const trials={normal:{},jam:{jam:{cage:0,mm:3}},clutch:{remove:['outputClutch.0'
 let trial='normal'
 const stages=[[0,'Engage clutches'],[60,'Transfer digits'],[180,'Sense carries'],[270,'Apply carriage'],[315,'Reset mechanism']]
 let m,playing=false,dirty=true,last=0,scene
-let note=false,range=360
+let note=false,range=360,barring=0
 const original=Object.fromEntries(['camera','level','speed'].map(k=>[k,$(k).innerHTML]))
 const editor=deck($('deck'),()=>{if(note)reset()},skip)
 const optionList=items=>Object.entries(items).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')
@@ -25,7 +26,7 @@ function exhibit(programme){
   $('deck').hidden=$('telemetry').hidden=$('turbo').hidden=!note
   $('inspector').hidden=note
   document.body.classList.toggle('note',note)
-  $('camera').innerHTML=note?optionList({engine:'Full engine',transfer:'Transfer cutaway',selector:'Fork & zero stop',returnDrive:'Return drive',mill:'The Mill',accumulator:'Accumulator',millCarry:'Mill carriage',product:'Product & remainder',decade:'Decade selector',pickup:'Ingress pickup',controls:'Selector cams',coupling:'Drive clutch',takeup:'Cable tensioners',shuttle:'Ingress selector',store:'Store cutaway',barrel:'Barrel & comb',cards:'Card prisms',tape:'Output tape'}):original.camera
+  $('camera').innerHTML=note?optionList({engine:'Full engine',steam:'Steam engine',shaft:'Main shaft',transfer:'Transfer cutaway',selector:'Fork & zero stop',returnDrive:'Return drive',mill:'The Mill',headDrive:'Reader camshaft',compare:'Magnitude comparator',feeler:'Wheel feelers',beam:'Balance beam',counter:'Zero & nine',countWheel:'Counter wheels',countKey:'One-tooth stop',rearDrive:'Probe camshaft',signs:'Sign selector',guard:'Rounding guard',resultSign:'Result sign',finishStops:'Output stops',resetGear:'Register reset',limits:'End catches',camTrain:'Crank cams',tripValve:'Steam trip',barring:'Barring wheel',accumulator:'Accumulator',millCarry:'Mill carriage',product:'Product & remainder',decade:'Decade selector',pickup:'Ingress pickup',controls:'Selector cams',coupling:'Drive clutch',takeup:'Cable tensioners',shuttle:'Ingress selector',store:'Store cutaway',barrel:'Barrel & comb',cards:'Card prisms',tape:'Output tape'}):original.camera
   $('transfer').hidden=true
   $('speed').innerHTML=note?optionList({'.25':'¼ rev/s',1:'1 rev/s',10:'10 rev/s',100:'100 rev/s',500:'500 rev/s'}):original.speed
   $('level').innerHTML=note?original.level+optionList({card:'Operation'}):original.level
@@ -43,19 +44,21 @@ function guarded(action){
 function skip(number){
   guarded(()=>{
     pause()
-    if(m.done||m.fault||m.card?.number>=number)reset()
+    if(m.config.limitTrial||m.done||m.fault||m.card?.number>=number)reset()
     while(!m.done && m.card?.number!==number)m.step('cycle')
     if(m.done)throw Error('That operation was skipped by a branch')
   })
 }
 const redraw=()=>{dirty=true}
 function fail(err){
-  playing=false;$('error').textContent=err.message;$('error').hidden=false
+  if(m.fault){pause();$('error').textContent='Machine stopped · '+m.fault;$('error').hidden=false;redraw();return}
+  playing=false;m.steam?.close();$('error').textContent=err.message;$('error').hidden=false
   console.error(err)
 }
-function reset(){
+function reset(limitTrial){
+  if(typeof limitTrial!=='string')limitTrial=undefined
   const [left,op,right]=presets[$('example').value]
-  m=new Machine(note?editor.config():{mode:'carry',left,op,right,restore:$('restore').checked,...trials[trial]})
+  m=new Machine(note?{...editor.config(),limitTrial}:{mode:'carry',left,op,right,restore:$('restore').checked,...trials[trial]})
   $('failure').value=trial
   $('intro').textContent=trial==='normal'?introductions[$('example').value]:'Fault test · '+$('failure').selectedOptions[0].textContent
   $('legend').textContent=op==='+'?'Carry engaged':'Borrow engaged'
@@ -73,10 +76,12 @@ function reset(){
   pause();redraw()
 }
 function pause(){
-  playing=false
+  playing=false;barring=0
+  if(m.steam){m.steam.close();redraw()}
   $('play').innerHTML=icon('play')+(m.done?'Replay':'Play')
 }
 function toggle(){
+  if(m.steam?.tripped)return
   if(m.fault)reset()
   if(playing){pause();return}
   if(m.done) reset()
@@ -84,6 +89,7 @@ function toggle(){
   $('play').innerHTML=icon('pause')+'Pause'
 }
 function step(){
+  if(m.fault)return
   pause();m.step($('level').value);redraw()
 }
 function seek(value){pause();$('error').hidden=true;m.seek(value);redraw()}
@@ -91,6 +97,11 @@ $('place').add(new Option('Auto place','auto'))
 for(let i=signRow;i>=0;i--)$('place').add(new Option(i===signRow?'Sign':i===13?'Units':'10 ^ '+(i-13),i))
 $('place').onchange=redraw
 const watchingDecade=()=>['decade','pickup','controls','coupling','takeup','shuttle'].includes($('camera').value)
+const finishViews={rearDrive:['Read signs','Test zero'],signs:['Sign test','Opposed signs'],guard:['P guard','Q guard'],resultSign:['Zero test','Minus turn'],finishStops:['Round up','Minus stop']}
+const watchingFinish=()=>finishViews[$('camera').value]
+const watchingHeads=()=>$('camera').value==='headDrive'
+const watchingCounters=()=>['counter','countWheel','countKey'].includes($('camera').value)
+const watchingComparison=()=>['compare','beam','feeler'].includes($('camera').value)
 const watchingMill=()=>['accumulator','millCarry','product'].includes($('camera').value)
 const millDigits=Array.from({length:16},(_,i)=>{
   const button=document.createElement('button')
@@ -99,14 +110,84 @@ const millDigits=Array.from({length:16},(_,i)=>{
   $('mill-digits').prepend(button)
   return button
 })
+const tripView=()=>['limits','tripValve','barring'].includes($('camera').value)||$('camera').value==='camTrain'&&m.config.limitTrial
+const resetView=()=>$('camera').value==='resetGear'||$('camera').value==='camTrain'&&!m.config.limitTrial
 function nextMovement(relay=false){guarded(()=>{
   pause()
+  if(tripView()){
+    if(relay){reset();return}
+    if(m.steam.tripped){
+      const winding=m.phi<360
+      $('camera').value=winding?'barring':'tripValve'
+      scene.focus($('camera').value)
+      barring=winding?360-m.phi:30-(m.stroke.recovery?.pull??0)
+      return
+    }
+    reset($('limit-case').value)
+    m.seek(range-range%360+255)
+    $('level').value='tooth'
+    $('speed').value='.25'
+    return
+  }
   if(m.done||m.fault)reset()
   const mill=watchingMill()
   const product=$('camera').value==='product'
   while(!m.done){
     m.step('cycle')
     if(m.done)break
+    if(resetView()){
+      const bank=$('reset-bank').value
+      if(m.stroke.reset&&m.stroke.axis===(bank==='high'?'P':bank)){
+        m.advance(180)
+        break
+      }
+      continue
+    }
+    if(watchingFinish()){
+      const {kind,reading:p,rounding}=m.stroke
+      const view=$('camera').value
+      if(view==='rearDrive'&&kind===(relay?'zero':'signs')){
+        m.advance(150)
+        break
+      }else if(view==='signs'&&kind==='signs'){
+        m.advance(270)
+        if(!relay||p.left!==p.right)break
+      }else if(view==='guard'&&kind==='guard'&&p.which===(relay?'Q':'P')){
+        m.advance(180)
+        break
+      }else if(view==='resultSign'&&kind===(relay?'stamp':'zero')){
+        m.advance(relay?145:180)
+        break
+      }else if(view==='finishStops'&&(relay?kind==='stamp':rounding)){
+        m.advance(relay?85:65)
+        break
+      }
+      continue
+    }
+    if(watchingHeads()){
+      if(relay?m.stroke.kind==='sense'&&!m.stroke.counter.divisor:m.stroke.probe&&!m.stroke.width){
+        m.advance(180)
+        break
+      }
+      continue
+    }
+    if(watchingCounters()){
+      const {kind,counter:c}=m.stroke
+      const sense=$('camera').value==='counter'
+      if(c&&!c.divisor&&c.axis===(relay?'Q':'J')&&kind===(sense?'sense':'count')){
+        m.advance(sense?180:$('camera').value==='countKey'?13:relay?122.5:62.5)
+        break
+      }
+      continue
+    }
+    if(watchingComparison()){
+      const {probe,axis}=m.stroke
+      if(probe&&!m.stroke.width&&axis===(relay?'I':'P')){
+        m.advance(180)
+        if(m.view.beam.decision||probe.place===0)break
+      }
+      continue
+    }
     if(watchingDecade()){
       const s=m.stroke
       if(['pickup','shuttle'].includes($('camera').value)){
@@ -132,15 +213,183 @@ function nextMovement(relay=false){guarded(()=>{
 })}
 $('next-transfer').onclick=()=>nextMovement()
 $('next-relay').onclick=()=>nextMovement(true)
-$('stroke').oninput=e=>guarded(()=>seek(m.cycle*360+Number(e.target.value)))
+$('stroke').oninput=e=>guarded(()=>seek(Math.min(range,(m.cycle-Number(m.done))*360+Number(e.target.value))))
+$('reset-bank').onchange=redraw
 function transferPanel(){
   const mill=watchingMill()
   const decade=watchingDecade()
-  const cut=note&&(mill||decade||['transfer','selector','returnDrive'].includes($('camera').value))
+  const steam=['steam','shaft'].includes($('camera').value)
+  const clearing=resetView(),limits=!!tripView()
+  $('reset-bank').hidden=!clearing
+  $('limit-case').hidden=!limits
+  const cut=note&&(clearing||limits||watchingHeads()||watchingFinish()||watchingCounters()||watchingComparison()||mill||decade||steam||['transfer','selector','returnDrive'].includes($('camera').value))
   $('transfer').hidden=!cut
   if(!cut)return
   const s=m.stroke,t=m.view
   const product=$('camera').value==='product'
+  $('next-transfer').hidden=steam
+  $('next-transfer').disabled=!!barring
+  if(clearing||limits){
+    for(const id of ['place','mill-digits','product-digits'])$(id).hidden=true
+    $('next-transfer').textContent=clearing?'Next reset':m.steam.tripped?
+      (m.phi<360?'Bar to rest':'Lift pin'):'Run test'
+    $('next-relay').hidden=clearing
+    $('next-relay').textContent='Back to deck'
+    const c=limits?catchFrame(s,m.phi,t):null
+    const live=clearing?!!s.reset:!!c
+    $('stroke').disabled=!live
+    $('stroke').value=live?m.phi:0
+    if(limits){
+      if(s.recovery){
+        $('stroke').disabled=true
+        $('route').textContent=s.recovery.label+' · '+Math.floor(m.phi)+'° · Regulator closed'
+        $('linkage').textContent=m.steam.tripped?'Steam cut off · '+(c.keeper?'Withdrawing keeper':'Dog clear'):
+          'Valve reset · Failed operation stopped'
+        return
+      }
+      const test=limitTrials[m.config.limitTrial]
+      $('route').textContent=test?test.label:live?c.bank+' · Terminal wire':'Isolated test · Deck unchanged'
+      $('linkage').textContent=!live?'Choose a limit and run the test':
+        Math.floor(m.phi)+'° · '+(c.locked?'Keeper locked':c.lift?'Cap rising':'Catch open')+
+        (m.fault?' · Stopped':' · '+c.lift.toFixed(2)+' mm')
+      if(live&&$('camera').value==='tripValve'){
+        $('linkage').textContent=Math.floor(m.phi)+'° · '+(m.steam.tripped?'Steam cut off':c.locked?'Dog engaged':'Dog clear')+
+          ' · '+c.cutoff.toFixed(2)+' mm'
+      }
+      return
+    }
+    if(!live){
+      $('route').textContent='Choose a register to follow its reset'
+      $('linkage').textContent='The clutch opens before the return'
+      return 13
+    }
+    const lo=s.axis==='P'&&$('reset-bank').value==='high'?16:0
+    const end=s.axis==='P'?lo+16:t.rows.length
+    const rows=t.rows.slice(lo,end)
+    const index=lo+Math.max(0,rows.findLastIndex(r=>r.stop))
+    const r=t.rows[index]
+    const label=index===16&&s.reset.signed?' sign':'['+index+']'
+    $('route').textContent=s.axis+label+' · '+r.stop+' → 0 · '+Math.floor(m.phi)+'°'
+    $('linkage').textContent=t.label+' · '+Math.abs(r.dx).toFixed(2)+' mm'
+    if($('camera').value==='camTrain')$('linkage').textContent='Comb travel · '+(12.5-t.drive.tip).toFixed(2)+' mm'
+    return index
+  }
+  if(watchingFinish()){
+    for(const id of ['place','mill-digits','product-digits'])$(id).hidden=true
+    $('next-relay').hidden=false
+    const [first,second]=watchingFinish()
+    $('next-transfer').textContent=first
+    $('next-relay').textContent=second
+    const view=$('camera').value,p=s.reading,f=t.test
+    const live=view==='rearDrive'?s.kind==='signs'||s.kind==='zero':view==='finishStops'?s.stamp||s.rounding:view==='resultSign'?s.stamp||s.kind==='zero':s.kind===view
+    $('stroke').disabled=!live
+    $('stroke').value=live?m.phi:0
+    let title,detail
+    if(!live){
+      title='Choose a stroke to inspect'
+      detail='The machine will pause at the selected contact'
+    }else if(view==='rearDrive'){
+      title=s.kind==='zero'?'Accumulator · 16 fingers':'I and J · Sign probes'
+      detail=f.label+' · '+f.travel.toFixed(2)+' mm'
+    }else if(view==='signs'){
+      const symbol=d=>d?'−':'+'
+      title='I '+symbol(p.start[0])+' · J '+symbol(p.start[1])+(p.op==='-'?' · Reverse J':'')
+      detail=f.slides.map(x=>x.toFixed(2)).join(' / ')+' mm · '+(!p.read?f.label:
+        p.op==='*'||p.op==='/'?p.opposed?'Negative':'Positive':p.opposed?'Compare magnitudes':'Add magnitudes')
+    }else if(view==='guard'){
+      title=p.which+(p.which==='P'?'[12]':'[0]')+' · Guard digit '+p.start[0]
+      detail=f.slides[0].toFixed(2)+' mm · '+(!p.read?f.label:p.raise?'Round up one place':'Keep magnitude')
+    }else if(s.kind==='zero'){
+      title='Accumulator · 16 zero pins'
+      detail=p.read?p.empty?'Zero · Keep plus':s.signRequest<0?'Nonzero · Set minus':'Nonzero · Keep plus':f.label
+    }else{
+      title=s.stamp?'Set minus · '+(36*t.signSteps).toFixed(1)+'°':'Round up · One tooth'
+      detail=(s.stamp?t.rows[16]:t.rows[0]).dx.toFixed(2)+' mm · '+(s.rounding&&m.phi<=105?'Draw one tooth':t.label)
+    }
+    $('route').textContent=title
+    $('linkage').textContent=live?Number(m.phi.toFixed(1))+'° · '+detail:detail
+    return
+  }
+  if(watchingHeads()){
+    for(const id of ['place','mill-digits','product-digits'])$(id).hidden=true
+    $('next-relay').hidden=false
+    $('next-transfer').textContent='Compare'
+    $('next-relay').textContent='Counter'
+    const b=t.beam,f=t.counter
+    $('stroke').disabled=!(b||f)
+    $('stroke').value=b||f?m.phi:0
+    if(!b&&!f){
+      $('route').textContent='Reader camshaft · Choose a stroke'
+      $('linkage').textContent='Compare two places or test a counter pin'
+      return
+    }
+    const drum=b?b.drive.drums[s.probe.a.bank]:f.drive.drum
+    const reading=b?s.axis+'['+s.probe.place+']':s.counter.axis+'['+s.counter.row+']'
+    const phase=b?b.label:s.kind!=='count'?f.label:m.phi<210?'Count one tooth':m.phi<240?'Release slides':'Park head'
+    $('route').textContent=reading+' · '+phase+' · '+Number(m.phi.toFixed(1))+'°'
+    $('linkage').textContent='Lift '+(drum.y-drum.home).toFixed(1)+' mm · Clamp '+Math.round((b??f).clamp*100)+'%'
+    return
+  }
+  if(watchingCounters()){
+    for(const id of ['place','mill-digits','product-digits'])$(id).hidden=true
+    $('next-relay').hidden=false
+    const action=$('camera').value==='counter'?'test':'count'
+    $('next-transfer').textContent='Next J '+action
+    $('next-relay').textContent='Next Q '+action
+    const p=s.counter,f=t.counter
+    $('stroke').disabled=!p
+    $('stroke').value=p?m.phi:0
+    if(!p){
+      $('route').textContent='J counts down · Q counts up'
+      $('linkage').textContent='Choose a '+action+' to follow the selected wheel'
+      return
+    }
+    const j=p.axis==='J',reading=f.state
+    const label=p.axis+'['+p.row+'] · '+p.digit
+    const verdict=!reading?f.label:p.divisor?reading.zero?'Zero':'Divisor present':
+      j?reading.zero?'Zero · Skip':'Allow addition':reading.nine?'Nine · Halt':'Allow subtraction'
+    const counting=s.kind==='count'
+    $('route').textContent=counting?label+' → '+(p.digit+(j?-1:1))+' · '+(36*t.rows[p.row].moved).toFixed(1)+'°':
+      label+' · '+verdict
+    $('linkage').textContent=Number(m.phi.toFixed(1))+'° · '+(counting?
+      f.bolt===1?'Pitch stop raised':f.bolt?'Pitch stop moving':f.clamp?'Pitch stop clear · Reading held':'Release & park':
+      s.kind==='sense'?f.label+' · '+f.slides.map(x=>x.toFixed(1)).join(' / ')+' mm':'Reading held during '+s.kind)
+    return
+  }
+  if(watchingComparison()){
+    for(const id of ['place','mill-digits','product-digits'])$(id).hidden=true
+    $('next-relay').hidden=false
+    $('next-transfer').textContent='Next division test →'
+    $('next-relay').textContent='Next I vs J'
+    const b=t.beam,p=s.probe
+    $('stroke').disabled=!b
+    $('stroke').value=b?m.phi:0
+    if(!b){
+      $('route').textContent='Choose a comparison to inspect the beam'
+      $('linkage').textContent='Each turn tests one place, highest first'
+      return
+    }
+    const i=s.axis==='I',d=b.decision
+    const left=s.axis+'['+p.place+']'
+    const right=p.b.blank?'zero stop':'J['+p.b.row+']'
+    const verdict=d==null?'':!d&&p.place?'Test next place':
+      i?(d<0?'Swap inputs':'Keep order'):(d<0?'Shift divisor':'Subtract')
+    const contact=d==null?' vs ':' '+m.axes[s.axis].digits[p.place]+
+      (d<0?' < ':d>0?' > ':' = ')+(p.b.blank?0:m.axes.J.digits[p.b.row])+' '
+    $('route').textContent=left+contact+right+(i?'':' · Offset '+p.offset)+(verdict?' · '+verdict:'')
+    $('linkage').textContent=b.label+' · '+Math.floor(t.phi)+'° · '+(32*Math.tan(b.angle)).toFixed(2)+' mm'
+    return
+  }
+  if(steam){
+    for(const id of ['place','next-relay','mill-digits','product-digits'])$(id).hidden=true
+    const d=m.steam
+    $('stroke').disabled=false
+    $('stroke').value=m.phi
+    $('route').textContent='Steam '+(d.valve?'open':'shut')+' · Pressure '+Math.round(d.pressure*100)+'% · '+Math.floor(m.phi)+'°'
+    $('linkage').textContent=d.lift?'Relief valve venting · Spring compressed':
+      d.valve?'Quartered cranks · 1∶1 spindle drive':d.firing?'Admission closed · Pressure rising':'Shaft held · Play to admit steam'
+    return
+  }
   $('next-relay').textContent=decade?'Next stops':'Next relay'
   $('next-transfer').textContent=decade?'Next shift →':product?'Next stroke →':mill?'Next carriage →':'Next transfer →'
   $('mill-digits').hidden=!mill||product
@@ -256,11 +505,14 @@ function update(dt){
     $('scrub').value=m.position
     $('scrub').style.setProperty('--progress',m.position/range*100+'%')
     $('telemetry').textContent=Math.floor(m.phi)+'° · '+active+' active · '+gap.toFixed(3)+' mm · load '+load
+    $('play').disabled=m.steam.tripped
     $('step').disabled=$('turbo').disabled=m.done||!!m.fault
     editor.update(m)
-    if(!playing||m.done)pause()
+    if(playing&&m.done)pause()
+    if(!playing)$('play').innerHTML=icon('play')+(m.done?'Replay':'Play')
     return
   }
+  $('play').disabled=false
   const t=carriagePose(m)
   scene.draw(t,dt)
   $('phase').textContent=Math.floor(t.phi)+'°'
@@ -286,10 +538,20 @@ function update(dt){
 }
 function animate(now){
   const dt=Math.max(0,now-last);last=now
-  if(playing||dirty){
+  if(playing||dirty||barring||m.steam?.active){
     dirty=false
     try{
-      if(playing)guarded(()=>m.advance(Math.min(150,dt)*(note ? .36 : .045)*Number($('speed').value)))
+      if(barring){
+        const amount=Math.min(barring,Math.min(dt,100)*(m.phi<360?.042:.018))
+        try{m.rearm(amount)}catch(e){barring=0;throw e}
+        barring-=amount
+        if(barring<1e-8)barring=0
+        if(!m.steam.tripped)$('error').hidden=true
+      }
+      if(note&&(playing||m.steam.active)){
+        m.drive(Math.min(playing?150:400,dt)/1000,Number($('speed').value),playing)
+      }
+      else if(playing)guarded(()=>m.advance(Math.min(150,dt)*.045*Number($('speed').value)))
       update(dt)
     }catch(e){fail(e)}
   }
@@ -339,8 +601,12 @@ $('lab').onclick=()=>exhibit(false)
 $('note').onclick=()=>exhibit(true)
 $('turbo').onclick=()=>guarded(()=>{pause();m.run()})
 $('deck').addEventListener('click',()=>{if($('deck').querySelector('dialog[open]'))pause()})
-$('camera').onchange=e=>scene.focus(e.target.value)
-$('home').onclick=()=>{ $('camera').selectedIndex=0;scene.focus($('camera').value) }
+$('camera').onchange=e=>{
+  if(m.config.limitTrial&&!tripView())reset()
+  if(note&&['steam','shaft'].includes(e.target.value)&&Number($('speed').value)>1)$('speed').value='1'
+  scene.focus(e.target.value)
+}
+$('home').onclick=()=>{ if(m.config.limitTrial)reset();$('camera').selectedIndex=0;scene.focus($('camera').value) }
 $('expand').onclick=()=>document.body.classList.toggle('expanded')
 $('zoomin').onclick=()=>scene.zoom(.82);$('zoomout').onclick=()=>scene.zoom(1/.82)
 $('help').onclick=()=>{ pause();$('guide').showModal() }

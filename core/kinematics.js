@@ -1,5 +1,9 @@
 // [CONCEIVED] Master-shaft timing in degrees. Nine separate rack pitches, then
 // a sensing interval, withdrawal, and one common stroke of the carry sectors.
+import {resetFrame} from './reset.js'
+import {readFrame,stampFrame} from './finish.js'
+import {counterFrame} from './counter.js'
+import {balance} from './comparator.js'
 import {pitch} from './contact.js'
 import {transferFrame} from './transmission.js'
 import {millFrame} from './mill.js'
@@ -64,6 +68,21 @@ export function interlock(t) {
 export function pose(s,phi) {
   const t=timing(phi,s.kind)
   interlock(t)
+  if(s.reset)return resetFrame(s,t)
+  if(s.reading){
+    const test=readFrame(s.reading,phi)
+    return {...t,test,label:test.label,engaged:false,clutch:0,travel:0,
+      dest:s.start,rack:s.counts,offset:s.offset,active:test.tips.length,load:test.travel?test.tips.length:0}
+  }
+  if(s.stamp)return stampFrame(s,t)
+  if(s.counter)t.counter=counterFrame(s.counter,phi,s.kind)
+  if(s.kind==='sense')return {...t,label:t.counter.label,engaged:false,clutch:0,travel:0,
+    dest:s.start,rack:s.counts,offset:s.offset,active:4,load:2}
+  if(s.probe){
+    const beam=balance(s.probe,phi)
+    return {...t,beam,label:beam.label,engaged:false,clutch:0,travel:0,offset:s.offset,
+      dest:s.start,rack:s.counts,active:beam.press?6:2,load:beam.press?4:1}
+  }
   if(s.route)return transferFrame(s,t)
   if(s.mill)return millFrame(s,t)
   const rack=s.counts.map(d=>Math.min(d,t.travel))
