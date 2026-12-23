@@ -1,4 +1,5 @@
 import './style.css'
+import {instructions} from './core/barrel.js'
 import { icon } from './ui/icons.js'
 import {signPosition,stopDrive,zeroBar} from './core/outputs.js'
 import {catchFrame} from './core/limits.js'
@@ -27,7 +28,7 @@ function exhibit(programme){
   $('deck').hidden=$('telemetry').hidden=$('turbo').hidden=!note
   $('inspector').hidden=note
   document.body.classList.toggle('note',note)
-  $('camera').innerHTML=note?optionList({engine:'Full engine',steam:'Steam engine',shaft:'Main shaft',transfer:'Transfer cutaway',selector:'Fork & zero stop',returnDrive:'Return drive',mill:'The Mill',routing:'Mill clutches',headDrive:'Reader camshaft',compare:'Magnitude comparator',feeler:'Wheel feelers',beam:'Balance beam',counter:'Zero & nine',countWheel:'Counter wheels',countKey:'One-tooth stop',rearDrive:'Probe camshaft',signs:'Sign selector',differential:'Sign differential',guard:'Rounding guard',resultSign:'Result sign',outputDrive:'Stop cams',finishStops:'Output stops',resetGear:'Register reset',limits:'End catches',camTrain:'Crank cams',tripValve:'Steam trip',barring:'Barring wheel',accumulator:'Accumulator',millCarry:'Mill carriage',product:'Product & remainder',decade:'Decade selector',pickup:'Ingress pickup',controls:'Selector cams',coupling:'Drive clutch',takeup:'Cable tensioners',shuttle:'Ingress selector',store:'Store cutaway',barrel:'Barrel & comb',number:'Number card',numberStops:'Number stops',operation:'Operation card',keys:'Operation keys',variable:'Variable card',pins:'Sensing pins',cards:'Card prisms',tape:'Output tape'}):original.camera
+  $('camera').innerHTML=note?optionList({engine:'Full engine',steam:'Steam engine',shaft:'Main shaft',transfer:'Transfer cutaway',selector:'Fork & zero stop',returnDrive:'Return drive',mill:'The Mill',routing:'Mill clutches',headDrive:'Reader camshaft',compare:'Magnitude comparator',feeler:'Wheel feelers',beam:'Balance beam',counter:'Zero & nine',countWheel:'Counter wheels',countKey:'One-tooth stop',rearDrive:'Probe camshaft',signs:'Sign selector',differential:'Sign differential',guard:'Rounding guard',resultSign:'Result sign',outputDrive:'Stop cams',finishStops:'Output stops',resetGear:'Register reset',limits:'End catches',camTrain:'Crank cams',tripValve:'Steam trip',barring:'Barring wheel',accumulator:'Accumulator',millCarry:'Mill carriage',product:'Product & remainder',decade:'Decade selector',pickup:'Ingress pickup',controls:'Selector cams',coupling:'Drive clutch',takeup:'Cable tensioners',shuttle:'Ingress selector',store:'Store cutaway',barrel:'Barrel & comb',entry:'Barrel selector',number:'Number card',numberStops:'Number stops',operation:'Operation card',keys:'Operation keys',variable:'Variable card',pins:'Sensing pins',cards:'Card prisms',tape:'Output tape'}):original.camera
   $('transfer').hidden=true
   $('speed').innerHTML=note?optionList({'.25':'¼ rev/s',1:'1 rev/s',10:'10 rev/s',100:'100 rev/s',500:'500 rev/s'}):original.speed
   $('level').innerHTML=note?original.level+optionList({card:'Operation'}):original.level
@@ -99,7 +100,9 @@ for(let i=signRow;i>=0;i--)$('place').add(new Option(i===signRow?'Sign':i===13?'
 $('place').onchange=redraw
 const watchingDecade=()=>['decade','pickup','controls','coupling','takeup','shuttle'].includes($('camera').value)
 const numberView=()=>['number','numberStops'].includes($('camera').value)
-const finishViews={number:['Read number','Set wheels'],numberStops:['Read number','Set wheels'],operation:['Read card 04','Withdraw'],keys:['Read card 04','Withdraw'],variable:['Read card 04','Withdraw'],pins:['Read card 04','Withdraw'],routing:['Add on return','Subtract on draw'],differential:['Direct J','Reverse J'],outputDrive:['Round cam','Minus cam'],rearDrive:['Read signs','Test zero'],signs:['Sign test','Opposed signs'],guard:['P guard','Q guard'],resultSign:['Zero test','Minus turn'],finishStops:['Round up','Minus stop']}
+const barrelView=()=>['barrel','entry'].includes($('camera').value)
+const barrelButtons=['Seat key 04','Read studs']
+const finishViews={barrel:barrelButtons,entry:barrelButtons,number:['Read number','Set wheels'],numberStops:['Read number','Set wheels'],operation:['Read card 04','Withdraw'],keys:['Read card 04','Withdraw'],variable:['Read card 04','Withdraw'],pins:['Read card 04','Withdraw'],routing:['Add on return','Subtract on draw'],differential:['Direct J','Reverse J'],outputDrive:['Round cam','Minus cam'],rearDrive:['Read signs','Test zero'],signs:['Sign test','Opposed signs'],guard:['P guard','Q guard'],resultSign:['Zero test','Minus turn'],finishStops:['Round up','Minus stop']}
 const watchingFinish=()=>finishViews[$('camera').value]
 const watchingHeads=()=>$('camera').value==='headDrive'
 const watchingCounters=()=>['counter','countWheel','countKey'].includes($('camera').value)
@@ -142,11 +145,11 @@ function nextMovement(relay=false){guarded(()=>{
     $('speed').value='.25'
     return
   }
-  if(['variable','pins','operation','keys'].includes($('camera').value)){
+  if(barrelView()||['variable','pins','operation','keys'].includes($('camera').value)){
     const points=[...m.checkpoints.values()].filter(c=>c.pc===4)
-    const point=points.find(c=>c.cycle>=m.cycle)??points.at(-1)
+    const point=points.find(c=>c.cycle+(barrelView()?1:0)>=m.cycle)??points.at(-1)
     if(!point)throw Error('The deck stopped before card 04')
-    seek(point.cycle*360+(relay?330:270))
+    seek(point.cycle*360+(barrelView()?360+(relay?255:180):relay?330:270))
     $('level').value='tooth'
     $('speed').value='.25'
     return
@@ -310,7 +313,7 @@ function transferPanel(){
     const view=$('camera').value,p=s.reading,f=t.test
     const operatorView=view==='operation'||view==='keys'
     const cardView=operatorView||view==='variable'||view==='pins'
-    const live=numberView()?s.numberPress:cardView?s.reader:view==='routing'?s.mill||s.stamp:view==='differential'?s.kind==='signs':view==='outputDrive'?s.stamp||s.rounding:view==='rearDrive'?s.kind==='signs'||s.kind==='zero':view==='finishStops'?s.stamp||s.rounding:view==='resultSign'?s.stamp||s.kind==='zero':s.kind===view
+    const live=barrelView()?s.barrel:numberView()?s.numberPress:cardView?s.reader:view==='routing'?s.mill||s.stamp:view==='differential'?s.kind==='signs':view==='outputDrive'?s.stamp||s.rounding:view==='rearDrive'?s.kind==='signs'||s.kind==='zero':view==='finishStops'?s.stamp||s.rounding:view==='resultSign'?s.stamp||s.kind==='zero':s.kind===view
     $('stroke').disabled=!live
     $('stroke').value=live?m.phi:0
     let title,detail
@@ -319,7 +322,16 @@ function transferPanel(){
         m.config.bootstrap?'Read V3':'Read V22':'Read number'
     }
     const selection=op=>['Add +','Subtract −','Multiply ×','Divide ÷']['+-*/'.indexOf(op)]
-    if(operatorView&&!live&&m.operation){
+    if(barrelView()){
+      const b=t.barrel,turn=s.barrel
+      const name=id=>instructions[id][0]
+      const driver=turn?.entry?selection('+-*/'[turn.lane-1])+' key':name(m.barrel.command)
+      title=turn?driver+' → '+(turn.to===null?'Await test':name(turn.to)):
+        m.barrel.command?driver+' held':'Barrel at home'
+      detail=turn?b.label+' · '+(b.seat===1?b.bits.toString(2).padStart(16,'0'):
+        'Bolt '+(4*b.bolt).toFixed(1)+' mm · '+(b.position*11.25).toFixed(1)+'°'):
+        m.barrel.command?'Waiting for the second operand':'Choose Seat key 04 to follow the selector'
+    }else if(operatorView&&!live&&m.operation){
       title='Mill · '+selection(m.operation.locked)+' held'
       detail='Pins clear · Selector locked for this operation'
     }else if(!live){

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {buildBarrel} from './barrel.js'
 import {buildPress,punchedSheet,readerSupports} from './variable.js'
 import {punchOperation} from '../core/operation.js'
 import {punchVariable} from '../core/variable.js'
@@ -41,7 +42,7 @@ export function buildReaders(){
   const gold=metal(0xe6b560),brass=metal(0xbb8740),bronze=metal(0x90572d)
   const iron=metal(0x243435),steel=metal(0x98a8ab),red=metal(0xbd5126)
   const cube=new T.BoxGeometry(),rod=new T.CylinderGeometry(1,1,1,32)
-  const pin=new T.CylinderGeometry(1,1,1,10),plane=new T.PlaneGeometry()
+  const plane=new T.PlaneGeometry()
   function place(parent,o,x,y,z){
     parent.add(o)
     o.position.set(x,y,z)
@@ -67,63 +68,7 @@ export function buildReaders(){
     o.scale.set(w,h,1)
   }
 
-  // [HISTORICAL] A stud barrel operates a bank of levers.
-  // [CONCEIVED] 25 detents, one per operation, with a coded selector comb.
-  const base=group(root,-115,0,-8),barrel=group(base,0,0,0)
-  const step=2*pi/25,contact=.84
-  for(const [y,r,h,m] of [[4,46,8,iron],[9,44,2,gold],[13,39,6,bronze],
-      [20,13,14,steel],[94,34,136,brass],[177,10,23,steel],[190,8,4,gold],[194,5,4,bronze]])
-    cyl(y===94?barrel:base,m,0,y,0,r,h)
-  for(const y of [21,167]){
-    cyl(barrel,iron,0,y,0,37,7)
-    for(const dy of [-4,4])cyl(barrel,gold,0,y+dy,0,38,1.8)
-    cyl(barrel,bronze,0,y+5,0,35,1)
-  }
-  for(const x of [-44,44]){
-    cyl(base,brass,x,92,0,3,184)
-    for(const y of [6,15,172,184])cyl(base,gold,x,y,0,5,5)
-  }
-  box(base,iron,0,179,0,98,7,14)
-  box(base,brass,0,183,0,98,1,14)
-  label(base,'CONTROL   BARREL',0,179,7.1,70,7)
-  const comb=group(base,0,0,0)
-  comb.rotation.y=contact
-  cyl(comb,steel,0,88,54,2,176)
-  for(const y of [6,171])box(comb,iron,0,y,50,9,6,15)
-  const levers=[]
-  for(let row=0;row<16;row++){
-    const y=34+8*row
-    cyl(barrel,bronze,0,y-4,0,34.25,.65)
-    const arm=group(comb,0,y,54)
-    box(arm,brass,0,0,-9,3,2.6,18)
-    box(arm,steel,0,0,-18.8,3,3,2.4)
-    box(arm,bronze,-9,0,0,18,2.6,3)
-    cyl(arm,gold,0,0,0,3,4)
-    cyl(arm,red,-18,0,0,1.9,4)
-    levers.push(arm)
-  }
-  const studs=new T.InstancedMesh(pin,gold,25*16)
-  barrel.add(studs)
-  let coding=[]
-  function setStuds(cards){
-    const words=cards.map(c=>1<<'+-*/'.indexOf(c.op)|c.a.id<<4|c.b.id<<9|
-      Number(c.a.restore)<<14|Number(c.b.restore)<<15)
-    if(words.every((word,i)=>word===coding[i]))return
-    coding=words
-    studs.count=0
-    words.forEach((word,i)=>{
-      const a=contact+(i+1)*step
-      for(let j=0;j<16;j++)if(word&(1<<j)){
-        matrix.rotation.set(quarter,a,0,'YXZ')
-        matrix.position.set(36*Math.sin(a),34+j*8,36*Math.cos(a))
-        matrix.scale.set(1.9,5,1.9)
-        matrix.updateMatrix()
-        studs.setMatrixAt(studs.count++,matrix.matrix)
-      }
-    })
-    studs.instanceMatrix.needsUpdate=true
-    studs.computeBoundingSphere()
-  }
+  const barrel=buildBarrel({gold,brass,bronze,iron,steel,red})
 
   // [HISTORICAL] Separate operation, variable and number card trains.
   // [CONCEIVED] Eight visible links over two equal square prisms. The
@@ -209,22 +154,17 @@ export function buildReaders(){
   batches.clear()
 
   const [operation,variable,number]=presses
-  return {root,operation,variable,number,update(m,view){
+  return {root,operation,variable,number,barrel,update(m,view){
     const {cards}=m.config
-    setStuds(cards)
     const active=m.card?.number??0
     const indexing=m.stroke.kind==='index'
     const prior=indexing?(m.trace.at(-1)?.number??0):active
     const t=m.view
     const position=t.reader?.position??prior+(active-prior)*t.index
     variable.update(t.reader,view)
-    operation.update(t.operation,view,m.operation)
-    barrel.rotation.y=-position*step
-    const word=coding[mod(Math.round(position)-1,25)]
-    levers.forEach((arm,i)=>{
-      const stud=(word & (1<<i))!==0
-      arm.rotation.y=-((1-t.comb)*.88+t.comb*(stud ? .56 : 0))
-    })
+    const held=m.operation??{keys:m.serviceKeys}
+    operation.update(t.operation,view,held)
+    barrel.update(t.barrel,t.operation?.keys??held.keys,view)
     // Keep the entire flag arc outboard of the number chain.
     flag.rotation.z=m.runUp?0:-.55
     for(let i=0;i<2;i++)decks[i](position,(paper,n,mesh)=>{

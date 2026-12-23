@@ -1,9 +1,10 @@
 // [CONCEIVED] Ideal mechanical linkages. Only pitch and sector events below
 // change a digit. All programme arithmetic is built out of these strokes.
+import {home,barrelTurn,proveBarrel,barrelStop,barrelFrame} from './barrel.js'
 import {prepareNumber,numberDeck,numberStop,readNumber} from './number.js'
-import {prepareOperation,operationStop,readOperation} from './operation.js'
+import {operators,keyTravel,prepareOperation,operationStop,readOperation} from './operation.js'
 import {prepareVariable,variableStop,cardStops,readVariable} from './variable.js'
-import {captureOrder,scanComplete,orderOf,opposition,operandPath,checkTrain} from './routing.js'
+import {captureOrder,scanComplete,operandPath,checkTrain} from './routing.js'
 import {reading,readPhases,readStop,selectSign,checkSelection,stampStroke,stampFrame} from './finish.js'
 import {resetPlan,resetFrame} from './reset.js'
 import {checkCatch,rearm} from './limits.js'
@@ -22,18 +23,6 @@ const F=13, N=16
 const zeros=n=>Array(n).fill(0)
 const blank=n=>({digits:zeros(n), sign:1})
 const empty=x=>!x.digits.some(Boolean)
-function* magnitude(m,left,offset=0){
-  const digits=m.axes[left].digits
-  let prior=null
-  for(let place=digits.length-1;place>=0;place--){
-    const shift=left==='P'?station(m.lift):0
-    if(shift!==offset)throw Error('Comparator decade out of register')
-    const probe=comparison(m.axes,left,place,shift,prior,m.config.remove)
-    yield stroke('compare',left,zeros(digits.length),{probe})
-    if(scanComplete(probe))return probe.order
-    prior=probe.target
-  }
-}
 function align(d,n,shift=0) {
   if(d.some((v,i)=>v && i+shift>=n)) throw Error('Wheel overflow')
   return Array.from({length:n},(_,i)=>d[i-shift]??0)
@@ -97,104 +86,92 @@ function transmit(m,s,t){
     }
   }
 }
-function* roundToOutput(m,id,discard){
-  const src=m.axes[id].digits
-  if(id==='P'){
-    // The highest three product places cannot enter A. The idle J
-    // shoe faces the comparator's fixed zero stop at these heights.
-    let prior=null
-    for(let place=src.length-1;place>=discard+N;place--){
-      const probe=comparison(m.axes,'P',place,0,prior,m.config.remove)
-      probe.last=place===discard+N
-      yield stroke('width','P',zeros(src.length),{probe,width:true})
-      prior=probe.target
+// [CONCEIVED] One retained comb word releases exactly one shaft stroke.
+// The local latches remember readings between strokes. Only a newly seated
+// comb can choose the next stroke, including repetitions and the home exit.
+function* calculate(m){
+  const {I,J}=m.axes,remove=m.config.remove
+  let choice,guard,result,order,counter,place,prior=null
+  let swap=false,divisorRow=N-1,divisorShift=N
+  while(m.barrel.command){
+    const id=m.barrel.command,shift=station(m.lift)
+    let s
+    switch(id){
+      case 1:case 2:case 3:case 4:
+        choice=reading(m.axes,'signs',remove,operators[id-1])
+        s=stroke('signs','I',zeros(N),{reading:choice})
+        break
+      case 5:case 12:case 19:case 28:{
+        const bank=id===5?'I':'P',width=id===12
+        const size=m.axes[bank].digits.length
+        if(bank==='P'&&!width&&shift!==divisorShift+1)throw Error('Comparator decade out of register')
+        const probe=comparison(m.axes,bank,place??size-1,bank==='P'?shift:0,prior,remove)
+        if(width)probe.last=probe.place===F+N
+        s=stroke(width?'width':'compare',bank,zeros(size),{probe,width})
+        break
+      }
+      case 6:case 7:{
+        const path=operandPath(choice,id===7)
+        swap=path.swap
+        const {driver,direction}=path
+        s=stroke(id===6?'write':direction<0?'subtract':'add','A',[...m.axes[driver].digits],{driver,direction})
+        break
+      }
+      case 8:case 15:case 20:{
+        const axis=id===20?'Q':'J',row=id===15?divisorRow:shift
+        const digits=m.axes[axis].digits
+        counter=detectorPlan(axis,row,digits[row],id===15,remove)
+        counter.trial=id===20
+        if(counter.trial)counter.order=order
+        s=stroke('sense',axis,zeros(digits.length),{counter})
+        break
+      }
+      case 9:s=stroke('add','P',align(I.digits,32,shift),{driver:'I',shift,counter});break
+      case 10:s=stroke('count','J',null,{direction:-1,counter});break
+      case 11:s=stroke('shift','P',zeros(32),{shift:(shift+1)%N});break
+      case 13:case 23:{
+        const driver=id===13?'P':'Q',offset=driver==='P'?-F:-1
+        s=stroke('write','A',align(m.axes[driver].digits,N,offset),{driver,shift:offset})
+        break
+      }
+      case 14:case 24:{
+        const axis=id===14?'P':'Q'
+        guard=reading(m.axes,axis,remove)
+        s=stroke('guard',axis,zeros(m.axes[axis].digits.length),{reading:guard})
+        break
+      }
+      case 16:s=stroke('shift','P',zeros(32),{shift:F+1});break
+      case 17:s=stroke('write','P',align(I.digits,32,F+1),{driver:'I',shift:F+1});break
+      case 18:s=stroke('shift','P',zeros(32),{shift:divisorShift--});break
+      case 21:s=stroke('subtract','P',align(J.digits,32,shift),{driver:'J',shift,counter});break
+      case 22:s=stroke('count','Q',null,{counter});break
+      case 25:s=stroke('add','A',null,{rounding:guard});break
+      case 26:
+        result=reading(m.axes,'zero',remove)
+        s=stroke('zero','A',zeros(N),{reading:result,swap,signRequest:selectSign(choice,swap)})
+        break
+      case 27:s=stroke('stamp','A',zeros(N),{result,swap});break
+      default:throw Error('Unassigned arithmetic track')
     }
+    if(id>4)s.choice=choice
+    s.barrel=barrelTurn(m.barrel,m.operation?.keys??m.serviceKeys,false,remove)
+    yield s
+    if(s.probe){
+      const probe=s.probe
+      if(s.width?probe.last:scanComplete(probe)){
+        if(id===5)choice.order=probe.order
+        else if(!s.width)order=probe.order
+        place=prior=null
+      }else{
+        place=probe.place-1
+        prior=probe.target
+      }
+    }
+    if(id===15&&counter.blocked&&divisorRow--===0)throw Error('Division by zero')
+    if(id===20&&!counter.ready)throw Error('Unreleased quotient catch')
   }
-  yield stroke('write','A',align(src,N,-discard),{driver:id,shift:-discard})
-  const guard=reading(m.axes,id,m.config.remove)
-  yield stroke('guard',id,zeros(src.length),{reading:guard})
-  if(guard.socket==='round')yield stroke('add','A',null,{rounding:guard})
-}
-
-function* senseWheel(m,axis,divisorRow,order){
-  const digits=m.axes[axis].digits
-  const row=divisorRow??station(m.lift)
-  const counter=detectorPlan(axis,row,digits[row],divisorRow!==undefined,m.config.remove)
-  if(order)counter.order=order
-  counter.trial=axis==='Q'
-  yield stroke('sense',axis,zeros(digits.length),{counter})
-  return counter
-}
-// Keep the pair of sign slides clamped across all intervening turns.
-function* retain(choice,sequence){
-  for(;;){
-    const step=sequence.next()
-    if(step.done)return step.value
-    step.value.choice=choice
-    yield step.value
-  }
-}
-function* calculate(m,op){
-  const choice=reading(m.axes,'signs',m.config.remove,op)
-  yield stroke('signs','I',zeros(N),{reading:choice})
-  let swap=false
-  if(op==='+'||op==='-'){
-    if(opposition(choice))choice.order=yield* retain(choice,magnitude(m,'I'))
-    swap=operandPath(choice).swap
-  }
-  const sign=selectSign(choice,swap)
-  yield* retain(choice,arithmetic(m,op,choice))
-  const result=reading(m.axes,'zero',m.config.remove)
-  yield stroke('zero','A',zeros(N),{reading:result,choice,swap,signRequest:sign})
-  if(result.socket==='minus')yield stroke('stamp','A',zeros(N),{result,choice,swap})
+  if(!result?.ready)throw Error('Premature barrel return')
   return result.empty
-}
-function* arithmetic(m,op,choice){
-  const {I,J}=m.axes
-  if(op==='+'||op==='-'){
-    for(const second of [false,true]){
-      const {driver,direction}=operandPath(choice,second)
-      const kind=!second?'write':direction<0?'subtract':'add'
-      yield stroke(kind,'A',[...m.axes[driver].digits],{driver,direction})
-    }
-  }else if(op==='*'){
-    // [HISTORICAL] Repeated addition at successive decade offsets.
-    // J is a consumable multiplier. Each turn ratchets its active wheel back.
-    for(let i=0;i<N;i++){
-      if(i) yield stroke('shift','P',zeros(32),{shift:i})
-      while(true){
-        const counter=yield* senseWheel(m,'J')
-        if(counter.blocked)break
-        yield stroke('add','P',align(I.digits,32,i),{driver:'I',shift:i,counter})
-        yield stroke('count','J',null,{direction:-1,counter})
-      }
-    }
-    yield stroke('shift','P',zeros(32),{shift:0})
-    yield* roundToOutput(m,'P',F)
-  }else{
-    for(let row=N-1;row>=0;row--){
-      if(!(yield* senseWheel(m,'J',row)).blocked)break
-      if(!row)throw Error('Division by zero')
-    }
-    // [CONCEIVED] 32-wheel remainder, shifted divisor and one guard place.
-    // Compare leading wheels before each trial; no native division of values.
-    yield stroke('shift','P',zeros(32),{shift:F+1})
-    yield stroke('write','P',align(I.digits,32,F+1),{driver:'I',shift:F+1})
-    const divisor=align(J.digits,32)
-    for(let i=N;i>=0;i--){
-      yield stroke('shift','P',zeros(32),{shift:i})
-      const trial=align(divisor,32,i)
-      for(;;){
-        const order=yield* magnitude(m,'P',i)
-        if(orderOf(order)<0)break
-        const counter=yield* senseWheel(m,'Q',undefined,order)
-        if(!counter.ready)throw Error('Unreleased quotient catch')
-        yield stroke('subtract','P',trial,{driver:'J',shift:i,counter})
-        yield stroke('count','Q',null,{counter})
-      }
-    }
-    yield* roundToOutput(m,'Q',1)
-  }
 }
 
 // Isolated limit demonstrations use the same number-setting and arithmetic
@@ -218,12 +195,13 @@ function* programme(m,resume){
     yield stroke('load',axis,counts,{sign,numberPress,setting:settingRoute(axis,m.config.remove)})
   }
   if(trial){
+    m.serviceKeys=Array.from(operators,op=>op===trial.op?keyTravel:0)
     // Service trials set I and J directly, off the programme deck.
     for(const axis of ['I','J']){
       const [a,b='']=trial[axis].split('.')
       yield stroke('load',axis,(a.padStart(3,'0')+b.padEnd(F,'0')).split('').reverse().map(Number),{sign:1})
     }
-    yield* calculate(m,trial.op)
+    yield* calculate(m)
     throw Error('Expected end catch did not trip')
   }
   let {pc,n,repeat}=resume??{pc:1,n:n0,repeat:0}
@@ -245,8 +223,9 @@ function* programme(m,resume){
     yield* transfer(m,'V'+card.a.id,'I',card.a.restore)
     yield* transfer(m,'V'+card.b.id,'J',card.b.restore)
     const left=readout(m.axes.I),right=readout(m.axes.J)
-    const op=readOperation(operation)
-    const zero=yield* calculate(m,op)
+    const op=operators[m.barrel.command-1]
+    if(op!==readOperation(operation))throw Error('Wrong barrel entry')
+    const zero=yield* calculate(m)
     const result=readout(m.axes.A)
     for(const [i,id] of card.dest.entries()) yield* transfer(m,'A','V'+id,i<card.dest.length-1)
     // Sweep the banks used by this card, including all-zero results.
@@ -283,6 +262,8 @@ export class Machine {
     this.trace=[];this.cycle=0;this.phi=0;this.done=false;this.card=null;this.runUp=false
     this.variable=resume?.variable??null
     this.operation=resume?.operation??null
+    this.barrel=home()
+    this.serviceKeys=null
     this.lift=0
     this.fault=null
     if(resume){
@@ -321,6 +302,8 @@ export class Machine {
     if(next.done){this.done=true;return}
     this.phi=0
     const s=this.stroke=next.value
+    if(s.axis==='I'&&(s.route||s.kind==='load'))
+      s.barrel=barrelTurn(this.barrel,this.operation?.keys??this.serviceKeys,true,this.config.remove)
     s.lift=this.lift
     s.offset=station(this.lift)
     if(s.kind==='shift')s.remove=this.config.remove
@@ -337,7 +320,21 @@ export class Machine {
     s.restored=zeros(s.start.length)
   }
   get position(){return (this.done?this.cycle-1:this.cycle)*360+this.phi}
-  get view(){return this.bench?this.frame:pose(this.stroke,this.phi)}
+  get view(){
+    if(this.bench)return this.frame
+    const f=pose(this.stroke,this.phi)
+    f.barrel=barrelFrame(this.stroke.barrel,this.phi,this.barrel)
+    // Count the driving members and loaded springs in the same relative
+    // units as the rack indicator. These values are not shaft torque.
+    const b=f.barrel
+    if(this.stroke.barrel){
+      const springs=b.travel?b.bits.toString(2).replaceAll('0','').length:0
+      const moving=Number(b.moving||b.seat>0&&b.seat<1||b.bolt>0&&b.bolt<1)
+      f.active+=springs+moving
+      f.load+=springs+moving*(b.moving?3:1)
+    }
+    return f
+  }
   get nextStop(){return (this.bench?.stops??(this.stroke.reader||this.stroke.kind==='number'?cardStops:this.stroke.reading?readPhases:this.stroke.stamp?millStops:this.stroke.kind==='sense'?testStops:this.stroke.probe?compareStops:this.stroke.kind==='shift'?shiftStops:this.stroke.mill?millStops:this.stroke.route||this.stroke.reset?readStops:stops)).find(p=>p>this.phi)}
   tick(phi){
     const s=this.stroke,t=timing(phi,s.kind),axis=this.axes[s.axis]
@@ -345,6 +342,7 @@ export class Machine {
     // A lost output must stop the current stroke before any wheel moves.
     if(this.card&&!s.reader&&readOperation(this.operation,phi)!==this.card.op)
       throw Error('Mill selection changed during the operation')
+    proveBarrel(s,this.barrel,phi)
     if(s.choice||s.rounding||s.stamp)checkSelection(s,phi)
     if(s.numberPress)numberStop(s,phi)
     if(s.setting){
@@ -424,6 +422,7 @@ export class Machine {
         s.transferred[i]++
       }
     }
+    barrelStop(this,s,phi)
     if(phi===360){
       if(s.kind==='load'&&empty(axis))axis.sign=1
       if(s.from && empty(this.axes[s.from])) this.axes[s.from].sign=1

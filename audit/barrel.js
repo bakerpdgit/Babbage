@@ -1,0 +1,250 @@
+// [CONCEIVED] Installed barrel audit. Rotor hardware has circular swept
+// bounds. A candidate inside a sweep gets a four-axis XZ separating test.
+import {Box3,Matrix4,Vector3} from 'three'
+import {Machine} from '../core/machine.js'
+import {keyTravel,operators} from '../core/operation.js'
+import {cardStops} from '../core/variable.js'
+import {barrelFrame,studs,position,pitchAngle,rowY,lugY,readComb} from '../core/barrel.js'
+import {inventory,fixture} from './transmission.js'
+import {near,intersect} from './variable.js'
+import {guides} from './train.js'
+
+const eps=.00005
+function bounds(o){
+  if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+  return o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)
+}
+function envelope(o,b){
+  const box=bounds(o)
+  if(o.parent===b.rotor){
+    const r=o.geometry.type==='CylinderGeometry'?o.geometry.parameters.radiusTop:
+      Math.hypot(Math.hypot(o.position.x,o.position.z)+o.scale.z/2,o.scale.x/2)
+    box.min.x=138-r;box.max.x=138+r;box.min.z=55-r;box.max.z=55+r
+  }else if(b.links.includes(o.parent)){
+    box.max.z-=o.parent.position.z
+    box.min.z=box.max.z-o.scale.z-keyTravel
+  }else if(o===b.parts.get('Bolt')){
+    box.min.z=88;box.max.z=106
+  }else if(o.parent===b.slide){
+    box.translate(new Vector3(0,0,-b.slide.position.z))
+    box.min.z-=5
+    if(/^(Finger|Tail|Collar) /.test(o.name))box.max.z+=2.5
+    if(o.name.startsWith('Spring ')){box.min.z=99;box.max.z=110}
+  }
+  return box
+}
+function neighbours(engine,solids){
+  const others=[]
+  for(const o of [...inventory(engine),...guides(engine.train.parts.values())]){
+    others.push([o.name,new Box3(new Vector3(o.x-o.a,o.y-o.b,o.z-o.c),
+      new Vector3(o.x+o.a,o.y+o.b,o.z+o.c))])
+  }
+  for(const group of ['steam','train','heads','rear','outputs','routing']){
+    engine[group].root.traverseVisible(o=>{
+      if(!o.isMesh||group==='train'&&o.userData.points)return
+      if(!o.isInstancedMesh){others.push([o.name,bounds(o)]);return}
+      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+      const mat=new Matrix4()
+      for(let i=0;i<o.count;i++){
+        o.getMatrixAt(i,mat)
+        others.push([o.name,o.geometry.boundingBox.clone().applyMatrix4(mat.premultiply(o.matrixWorld))])
+      }
+    })
+  }
+  // Only the end of a translating key shares its swept volume with
+  // its own extension. Inspect the actual faces again at every sample.
+  const region=new Box3()
+  for(const {box} of solids)region.union(box)
+  for(const [name,outer] of others){
+    if(!intersect(region,outer))continue
+    for(const {o,box} of solids){
+      if(!intersect(box,outer))continue
+      if(/^Extension /.test(o.name)&&['Key '+o.name.at(-1),'Output '+o.name.at(-1)].includes(name))continue
+      throw Error(o.name+' obstructed by '+name)
+    }
+  }
+  return others.length
+}
+function strikes(a,b){
+  const m=a.matrixWorld.elements,n=b.matrixWorld.elements
+  if(Math.abs(m[13]-n[13])>=(a.scale.y+b.scale.y)/2-eps)return false
+  const x=m[12]-n[12],z=m[14]-n[14]
+  for(const t of [m,n])for(const i of [0,8]){
+    const u=t[i],v=t[i+2]
+    const radius=r=>Math.abs(u*r[0]+v*r[2])+Math.abs(u*r[8]+v*r[10])
+    if(2*Math.abs(x*u+z*v)>=radius(m)+radius(n)-2*eps*Math.hypot(u,v))return false
+  }
+  return true
+}
+function candidates(b,solids){
+  const pairs=[]
+  for(const [j,{o:a,box}] of solids.entries())for(let k=0;k<j;k++){
+    const {o:c,box:other}=solids[k]
+    if(!intersect(box,other))continue
+    if(a.parent===b.rotor&&c.parent===b.rotor){
+      // The plated drum ends at the root plane of each stud and lug.
+      if(a.geometry.type==='BoxGeometry'&&c.geometry.type==='BoxGeometry'){
+        if(strikes(a,c))throw Error(a.name+' fitted across '+c.name)
+      }else if(c.name!=='Drum'&&c.name!=='Wheel')throw Error('Overlapping rotor hubs')
+      continue
+    }
+    if(a.name.startsWith('Spring ')||c.name.startsWith('Spring ')){
+      // Check the annulus and its two seats separately below.
+      const [wire,part]=a.name.startsWith('Spring ')?[a,c]:[c,a]
+      if(['Finger','Tail','Collar'].some(piece=>part.name===piece+' '+wire.name.split(' ')[1]))continue
+      if(part.parent===b.slide&&/^(Rail|Land) /.test(part.name)&&
+        (part.position.z+part.scale.z/2<=49||part.position.z-part.scale.z/2>=55))continue
+      throw Error(wire.name+' interferes with '+part.name)
+    }
+    if(a.geometry.type!=='BoxGeometry'||c.geometry.type!=='BoxGeometry')
+      throw Error('Round clearance '+a.name+' / '+c.name)
+    pairs.push([a,c])
+  }
+  return pairs
+}
+
+export function installedBarrel(engine){
+  const b=engine.readers.barrel
+  engine.root.updateMatrixWorld(true)
+  const solids=[]
+  for(const [name,o] of b.parts){
+    if(!o.visible||!o.parent||o.name!==name)throw Error('Missing '+name)
+    solids.push({o,box:envelope(o,b)})
+  }
+  const adjacent=neighbours(engine,solids)
+  const pairs=candidates(b,solids)
+  const {geometry}=b.parts.get('Spring 0')
+  const points=geometry.attributes.position
+  for(let i=0;i<points.count;i++){
+    const r=Math.hypot(points.getX(i),points.getY(i))
+    if(r<=Math.hypot(.9,.9)||r>=1.9)throw Error('Spring outside seat')
+  }
+  for(const [id,bits] of studs.entries()){
+    for(let i=0;i<16;i++){
+      const o=b.parts.get('Stud '+id+' '+i)
+      if(!!o!==!!(bits&(1<<i)))throw Error('Stud pattern '+id)
+      if(o)radial(o,position(id),rowY(i),33.5)
+    }
+  }
+  for(let i=0;i<4;i++)radial(b.parts.get('Lug '+i),i+1,lugY(i),33.5)
+  for(let i=0;i<32;i++)radial(b.parts.get('Tooth '+i),i+.5,21,34)
+  function radial(o,slot,y,r){
+    near(o.rotation.y,slot*pitchAngle,o.name+' angle')
+    near(o.position.x,r*Math.sin(o.rotation.y),o.name+' X')
+    near(o.position.z,r*Math.cos(o.rotation.y),o.name+' Z')
+    near(o.position.y,y,o.name+' Y')
+    near(r-o.scale.z/2,32,o.name+' root')
+    if(o.parent!==b.rotor)throw Error('Detached '+o.name)
+  }
+  return {pairs,adjacent,parts:solids.length}
+}
+
+export function inspectBarrel(engine,f,keys,setup=installedBarrel(engine),stats={poses:0,contacts:0}){
+  const b=engine.readers.barrel
+  b.root.updateMatrixWorld(true)
+  engine.readers.operation.selector.root.updateWorldMatrix(true,true)
+  const get=name=>b.parts.get(name)
+  const at=name=>get(name).matrixWorld.elements
+  const front=name=>at(name)[14]-get(name).scale.z/2
+  const back=name=>at(name)[14]+get(name).scale.z/2
+  const label=' at flat '+f.position
+  near(b.rotor.rotation.y,-f.position*pitchAngle,'Barrel angle')
+  near(front('Bolt'),92-4*f.bolt,'Index bolt')
+  near(front('Keeper'),107-5*f.seat,'Comb keeper')
+  if(f.moving&&(front('Bolt')<92-eps||f.seat))throw Error('Locked during index')
+  if(f.seat===1)near(front('Keeper'),back('Bolt'),'Bolt keeper lost contact')
+  for(const [a,c] of setup.pairs)if(strikes(a,c))throw Error(a.name+' strikes '+c.name+label)
+
+  for(let i=0;i<4;i++){
+    const cap=engine.readers.operation.selector.parts.get('Output '+i)
+    const rod='Extension '+i,rise='Riser '+i,arm='Bridge '+i,tip='Stop '+i
+    const face=bounds(cap)
+    near(front(rod),face.max.z,'Link to output '+i)
+    near(at(rod)[12],(face.min.x+face.max.x)/2,'Link centring')
+    near(at(rod)[13],130,'Link height')
+    near(back(rod),front(rise),'Riser foot')
+    near(at(rise)[12],at(rod)[12],'Riser alignment')
+    near(at(rise)[13]+get(rise).scale.y/2,at(arm)[13]-.9,'Bridge joint')
+    near(at(arm)[12]+get(arm).scale.x/2,at(rise)[12]+.9,'Right elbow')
+    near(at(arm)[12]-get(arm).scale.x/2,at(tip)[12]-.9,'Left elbow')
+    near(at(arm)[14],at(rise)[14],'Bridge alignment')
+    near(at(tip)[13],lugY(i),'Stop height')
+    near(back(tip),front(arm),'Stop joint')
+    near(front(tip),91.5-keys[i],'Stop reach')
+    near(at(tip)[12]+get(tip).scale.x/2,136.8,'Stop face')
+    if(keys[i]===keyTravel&&f.position===i+1){
+      const lug=bounds(get('Lug '+i))
+      near(lug.min.x,at(tip)[12]+get(tip).scale.x/2,'Lug seat')
+      if(lug.max.z-front(tip)<1.29)throw Error('Stop misses lug')
+      stats.contacts++
+    }
+  }
+
+  let bits=0
+  for(let i=0;i<16;i++){
+    const finger='Finger '+i,collar='Collar '+i,wire='Spring '+i
+    const base=92.5-5*f.seat,tip=front(finger)
+    const stud=get('Stud '+f.address+' '+i)
+    const lift=tip-base
+    near(at(finger)[12],138,'Finger centre')
+    near(at(finger)[13],rowY(i),'Finger row')
+    near(front(collar),back(finger),'Finger collar')
+    near(back(collar),front('Tail '+i),'Tail joint')
+    near(at(wire)[14],back(collar),'Spring seat')
+    near(at(wire)[14]+get(wire).scale.z,110-5*f.seat,'Spring compression')
+    if(f.seat&&stud){
+      const face=bounds(stud)
+      near((face.min.x+face.max.x)/2,at(finger)[12],'Stud centre')
+      near((face.min.y+face.max.y)/2,at(finger)[13],'Stud height')
+      near(tip,Math.max(base,face.max.z),'Finger contact')
+    }else near(lift,0,'Unloaded finger')
+    if(lift>1.25)bits|=1<<i
+  }
+  if(f.seat===1&&readComb(f.address,bits).bits!==f.bits)throw Error('Installed word differs')
+  stats.poses++
+}
+
+export function auditBarrel(step=.5){
+  if(!(step>0&&step<=30))throw RangeError('Invalid barrel sample interval')
+  const {engine}=fixture(),setup=installedBarrel(engine)
+  const stats={step,parts:setup.parts,neighbours:setup.adjacent,candidates:setup.pairs.length,
+    poses:0,contacts:0,turns:0,cards:0,edges:[],entries:{}}
+  const m=new Machine({bootstrap:true}),seen=new Set()
+  const angles=new Set([...cardStops,0,30,60,180,210,240,255,270,330,345,360])
+  for(let a=0;a<360;a+=step)angles.add(a)
+  const dense=[...angles].sort((a,b)=>a-b)
+  while(!m.done){
+    const p=m.stroke.barrel
+    if(m.stroke.operation){
+      const op=m.card.op
+      for(const phi of stats.entries[op]?cardStops:dense){
+        if(phi===360)break
+        m.advance(phi-m.phi)
+        engine.readers.update(m,'engine')
+        const view=m.view
+        inspectBarrel(engine,view.barrel,view.operation.keys,setup,stats)
+      }
+      stats.cards++
+      stats.entries[op]=(stats.entries[op]??0)+1
+    }
+    m.step('cycle')
+    if(!p)continue
+    stats.turns++
+    if(m.barrel.command!==p.to)throw Error('Barrel lost stroke')
+    const edge=p.word.command+'>'+p.to
+    if(seen.has(edge))continue
+    seen.add(edge)
+    stats.edges.push(edge)
+    // Replay the actual captured stroke with its retained key. Before
+    // the branch is latched, the conditional cam has zero displacement.
+    engine.readers.operation.selector.update(null,{keys:p.keys},'engine')
+    for(const phi of dense){
+      const f=barrelFrame(p,phi)
+      engine.readers.barrel.update(f,p.keys)
+      inspectBarrel(engine,f,p.keys,setup,stats)
+    }
+  }
+  if(stats.cards!==84||!Array.from(operators).every(op=>stats.entries[op])||
+    seen.size!==48||!stats.contacts||m.barrel.address)throw Error('Incomplete barrel sweep')
+  return stats
+}

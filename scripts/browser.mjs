@@ -136,6 +136,8 @@ try{
    ['operation','next-transfer',270,'Divide ÷ held'],
    ['keys','next-transfer',270,'Divide ÷ held'],
    ['keys','next-relay',330,'Divide ÷ held'],
+   ['entry','next-transfer',180,'Divide ÷ key → Divide signs'],
+   ['barrel','next-relay',255,'Divide ÷ key → Divide signs'],
    ['variable','next-transfer',270,'V5 C / V4 C'],
    ['pins','next-transfer',270,'V5 C / V4 C'],
    ['pins','next-relay',330,'V5 C / V4 C']

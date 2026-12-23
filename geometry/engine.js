@@ -82,7 +82,7 @@ export function buildEngine(){
       piece(g,mat,0,y,0,1,1,1).name='Bored plinth'
     }
   const readers=buildReaders();readers.root.position.set(253,0,63)
-  root.add(readers.root)
+  root.add(readers.root,readers.barrel.root)
   const upper={x:-140,z:90,side:-1,teeth:23}
   const axes=stations.map(p=>({...p}))
   axes.push({id:'P',x:upper.x,z:100,bank:upper,offset:16})
@@ -314,6 +314,7 @@ export function buildEngine(){
     rear.update(m,t,view)
     outputs.update(m,t,view)
     routing.update(m,t,view)
+    readers.barrel.root.visible=readers.root.visible
     readers.update(m,view)
     const controlView=['controls','coupling','takeup','shuttle'].includes(view)
     const powerView=['steam','shaft','camTrain','tripValve','barring'].includes(view)
