@@ -71,7 +71,11 @@ test('full stroke preserves finite rack coverage and split contact at all statio
 
 test('a missing connection stops turbo before any digit commits on the failing stop',()=>{
   for(const part of ['crosshead','selector.V2','selector.I','bridge.13','clutch.V2.13','clutch.I.13','bridge.16','clutch.I.16','returnDrive']){
-    const m=new Machine({remove:[part]})
+    // Number loading now uses the same drive. Disconnect it after the
+    // last sheet to isolate the destructive read and restoration of V2.
+    const m=new Machine()
+    while(m.stroke.numberPress)m.step('cycle')
+    m.config.remove=[part]
     assert.throws(()=>m.run(),/Transfer path interrupted/)
     assert.equal(m.failure.part,part)
     assert.equal(m.phi,part==='returnDrive'?255:60)

@@ -1,12 +1,12 @@
 # Babbage progress and handover
 
-**Checkpoint after fitting the comparator and counter head drives.** The working tree includes the [steam drive](steam.md), [comparator](comparator.md), [counters](counters.md), [Mill sign and guard mechanisms](finish.md), [end catches and reset gear](reset.md), [crank control train](train.md) and [reader camshaft](heads.md). The initial public release predates these changes.
+**Checkpoint after installing the [number-card reader and Store setting mechanism](number.md).** The working tree includes the [steam drive](steam.md), [comparator](comparator.md), [counters](counters.md), [Mill sign and guard mechanisms](finish.md), [end catches and reset gear](reset.md), [crank control train](train.md) and [reader camshaft](heads.md). The [rear drive](rear.md) adds a barring wheel, a release pin and powered sign, guard and accumulator-zero probes. The [output mechanism](outputs.md) connects the retained readings to the sign differential, J reversal, zero bar and two cam-driven stops. The initial public release predates these changes.
 
 ## What counts as finished?
 
 A visitor should be able to load the published Note G cards, turn one input shaft, watch the machine produce the wrong result, swap the two operand selections on operation 4 and run again to obtain −1/30 to the available precision. Keep the sign choice on operation 24 independent. The same machine must work in both single-pass and bootstrap modes.
 
-**Today the numerical experiment works.** The wheel and linkage models do substantial work. A JavaScript sequencer still decides which actions happen next. The card trains, programme barrel, run-up flag and tape show those decisions or results. They do not yet form a closed mechanical control system.
+**Today the numerical experiment works.** The wheel and linkage models do substantial work. A JavaScript sequencer still decides which actions happen next. The variable-card pins now determine the Store addresses, read modes and destination order. The operation card seats one of four keys to choose the Mill sequence. The number reader sets the initial Store wheels from nineteen measured stops. The programme barrel, run-up flag and tape still display sequencer inputs, decisions or results.
 
 **The mechanical finish line** is one continuous chain of cause and effect. External power moves a shaft. Its timing gear advances and locks a card. Feeler pins read the holes. Latched levers select an operation, addresses and transfers. Barrel studs sequence the Mill. Wheel contacts decide whether to repeat, back up or stop. The result wheels operate the printer. The shaft supplies power throughout, while the cards and levers select where it goes.
 
@@ -23,7 +23,7 @@ The computer still solves the mechanism. It may supply input rotation, calculate
 
 ### What replaced the floating drum
 
-The former unsupported black cylinder was a cycle indicator. The [proposed steam plant](steam.md) now provides power to the master input. Its flywheel carries the phase marks. The upper mechanism receives the drive through the bored plinth. **Play** opens the regulator, **Pause** shuts it, and the safety valve responds independently. The separate carriage exhibit retains its handwheel. A corrected single pass takes 8,581 turns for 36 executed rows, so the programme barrel must index independently.
+The former unsupported black cylinder was a cycle indicator. The [proposed steam plant](steam.md) now provides power to the master input. Its flywheel carries the phase marks. The upper mechanism receives the drive through the bored plinth. **Play** opens the regulator, **Pause** shuts it, and the safety valve responds independently. The separate carriage exhibit retains its handwheel. A corrected single pass takes 8,587 turns for 36 executed rows, so the programme barrel must index independently.
 
 ### What actually makes a decision?
 
@@ -31,14 +31,14 @@ The former unsupported black cylinder was a cycle indicator. The [proposed steam
 | --- | --- |
 | Store read, clear-on-read, restore and write-back | [Transmission](transmission.md) with selector forks, zero stops, racks, clutches and return drive. The sequencer requests the route, direction and timing. |
 | Addition, subtraction, multiplication and division | [Mill](mill.md) with carry and borrow, repeated shifted addition or subtraction and count strokes. [Decade selector](decade.md), [ingress pickup](pickup.md) and [control lines](rigging.md) transmit local movements. Several reductions, catches and actuator inputs remain ideal constraints. |
-| Magnitudes | The [comparator](comparator.md) tests P against the shifted divisor and I against J. Order comes from the retained beam reading. |
+| Magnitudes | The [comparator](comparator.md) tests P against the shifted divisor and I against J. A retained latch records pointer displacement relative to the moving scale. It controls I/J ordering and permits or blocks trial subtraction. |
 | Multiplier and quotient | The [two heads](counters.md) sense zero and nine. J also tests for a zero divisor. A held reading permits one arithmetic stroke and one count through the pitch stop, selector and clutch. |
-| Sign, round and run-up | The [sign and guard probes](finish.md) read the operand signs and the first discarded digit. The sixteen-finger accumulator test inhibits negative zero and supplies the loop condition. The sequencer still commands local actuators. |
+| Sign, round and run-up | The [sign and guard probes](finish.md) read the operand signs and the first discarded digit. The sixteen-finger accumulator test inhibits negative zero and supplies the loop condition. The rear camshaft powers the probes and both stop cams. The [sign beam, decision bar and interposers](outputs.md) determine which output is admitted. The sequencer selects the active bank and release stroke. |
 | Load and programme flow | [Programme sequencer](../core/machine.js) supplies initial numbers, chooses rows and tests for loop exits. [Address resolution](../core/program.js) substitutes the repeated addresses on 21 and 24. The sequencer requests the reset banks. |
 | Overflow and reset | [Retained catches](reset.md) stop the Mill on end carries, borrows, excess product width or quotient overflow. Individual rack stops clear each working register. The [crank cams](train.md) drive the combs, auxiliary strikers, keepers and series steam stop via guided lines. Bank selection and receiver detents remain idealised. |
-| Cards | [Three trains](../geometry/readers.js#L183) reuse eight visible links each. Holes are cut out of a drawn surface. Their fields come from the programme and load data. No pin bank reads them. |
+| Cards | The [operation head](operation.md) has six identity pins and four long pins that move the Mill keys. The [variable head](variable.md) senses addresses and read modes with 120 pins. Both have detents and withdrawal interlocks. The [three trains](../geometry/readers.js) reuse eight visible links each. The [number head](number.md) uses 182 pins and nineteen weighted stops to choose the destination, sign and sixteen figure settings. Index motion, variable address substitution and the connections to the Mill and Store are idealised. |
 | Barrel and run-up | The 25-position barrel's studs are generated from the edited deck. Comb motion follows those codes. The flag follows the retained accumulator zero indication. Neither drives the next instruction. |
-| Output | The [tape](../geometry/readers.js#L282) displays readings of V21–V24. There is no type selection, impression or paper-feed mechanism. |
+| Output | The [tape](../geometry/readers.js) displays readings of V21–V24. There is no type selection, impression or paper-feed mechanism. |
 
 ## Recommended work order
 
@@ -46,14 +46,14 @@ The linkage designs below are proposed [CONCEIVED] engineering choices. Use a sh
 
 1. **Input drive installed.** The steam plant, bearings, coupled flywheel, takeoff to the selector spindle and local attachment tests are in place. Extend support checks to the whole machine as the remaining downstream drives are built. The brake and dwell coupling are ideal.
 2. **Magnitude comparator installed.** The two bails and clamped beam compare settled wheels, one place per turn. The stepped collars, contacts, withdrawal timing and crosshead clearance are covered by the [audit](comparator.md). The [reader camshaft](heads.md) now drives the indexing forks, bails, clamp and retractable pin.
-3. **Finish the other Mill decisions and local drives.** The [counter heads and pitch stop](counters.md) now handle zero and nine tests, multiplier countdown, quotient advance and the zero-divisor scan. The [Mill output mechanisms](finish.md) now handle sign selection, guard-digit rounding and accumulator zero detection. The [end catches and reset combs](reset.md) have a [common crank takeoff](train.md) with an automatic steam stop. The same takeoff now powers the comparator and counter heads. Connect the remaining sign, rounding and zero probes, reversal and stops to their drives. Close the remaining commanded clutch, direction, ratio and return paths. **Pass when** sensed wheel states determine each next arithmetic stroke, including a rounding carry across several nines.
-4. **Make the cards readable.** Define a fixed grid per train, registration holes and unambiguous coding for multiple destinations and restore flags. Give the backing prism relief holes, sprung feelers, latches, a detent and a withdrawal interlock. Start with one variable card for operation 4. Extend to operations and number loading. The same physical hole map must define the visible holes and pin travel. **Pass when** changing only the two address fields reverses division, a blocked pin affects the decoded selection and a misaligned card cannot advance with pins down.
+3. **Finish the other Mill decisions and local drives.** The [counter heads and pitch stop](counters.md) now handle zero and nine tests, multiplier countdown, quotient advance and the zero-divisor scan. The [Mill output mechanisms](finish.md) now handle sign selection, guard-digit rounding and accumulator zero detection. The [end catches and reset combs](reset.md) have a [common crank takeoff](train.md) with an automatic steam stop. The same takeoff now powers the comparator and counter heads. The [rear camshaft and barring mechanism](rear.md) now drive the sign, rounding and zero probes and provide manual trip recovery. The [clutch bank](routing.md) connects the sensed signs and magnitudes to the input order and receiver timing. The selector case uses ideal internal reductions and return linkages. **Pass when** sensed wheel states determine each next arithmetic stroke, including a rounding carry across several nines.
+4. **Make the cards readable.** Operation 4 and the other [variable cards](variable.md) now use the same perforations for rendering and sensing. Swapping two punches reverses the division. Blocked pins change or invalidate the selection. The interlock prevents a transfer with a trapped pin or misregistered sheet. The [operation prism](operation.md) now seats and retains a single Mill key. The [number prism](number.md) holds the sensed address, sign and digits through the setting turn. Each press must withdraw its pins before the next index. The three readers now supply the choices used by the sequencer.
 5. **Connect the readers to the control barrel.** Use a fixed set of studded stroke sequences selected by latched operation levers. Couple variable levers to the Store selectors and number pins to digit-setting racks. Drive the comb, detent and indexer from the common shaft. **Pass when** a deck edit changes the sensed instructions without recutting the barrel and one operation can take many turns with the cards locked.
 6. **Close the Note G loops.** Fit a run-up latch, reversible prism drive, counters and termination stops. Handle exits at 7, 12 and 23, backing from 23 to 13, the 21 address change from V22 to V23, the 24 destination advancing through V21–V24 and the 25 reset and restart. See [Lovelace's discussion of backing](https://www.gutenberg.org/cache/epub/75107/pg75107-images.html). **Pass when** both modes follow sensed results and deck positions with no runtime row-number shortcuts. Compare the full trace, including intermediate Bernoulli numbers.
 7. **Drive the output.** Couple settled result wheels to type selection, impression and a ratcheted tape feed. **Pass when** each printed line survives subsequent wheel changes, and disabling paper feed or impression produces a detectable fault.
 8. **Requalify the assembled exhibit.** Cover the moving cards, pins, barrel, supports, power train, comparator and printer alongside the existing audits. Check required contacts and unintended collisions separately. Test loaded and empty paths, starting and stopping, reversals, exact contact boundaries and swept gaps between samples. Replay all four cases headlessly and in the browser, test the editor and checkpoints, and measure frame rate on a named machine. Document remaining idealisations. Fabrication would additionally require torque, grip, spring sizing, tolerances, wear and inertia analysis.
 
-Next, add a mechanical rearming sequence for the steam trip. Then extend powered actuation to the sign, guard and accumulator zero readers before starting card sensing. Preserve the sampling dwell for the width and quotient receivers.
+Next, connect the retained operation key to the control barrel. Start by selecting fixed arithmetic sequences and indexing with the comb withdrawn. Keep the cards in register through successive Mill strokes. The sequencer still controls card motion and repeated addresses.
 
 ## Evidence and restart instructions
 
@@ -61,12 +61,12 @@ All four cases were rerun headlessly for this handover, with operation 24 set to
 
 | Mode | Operation 4 | Rows executed | Shaft cycles | Exact target | V24 |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Single pass | Published V5 ÷ V4 | 36 | 7,594 | 139/630 | +0.2206349206 |
-| Single pass | Corrected V4 ÷ V5 | 36 | 8,581 | −1/30 | −0.0333333333 |
-| Bootstrap | Published V5 ÷ V4 | 84 | 14,341 | −25621/630 | −40.6682539683 |
-| Bootstrap | Corrected V4 ÷ V5 | 84 | 16,915 | −1/30 | −0.0333333333 |
+| Single pass | Published V5 ÷ V4 | 36 | 7,600 | 139/630 | +0.2206349206 |
+| Single pass | Corrected V4 ÷ V5 | 36 | 8,587 | −1/30 | −0.0333333333 |
+| Bootstrap | Published V5 ÷ V4 | 84 | 14,344 | −25621/630 | −40.6682539683 |
+| Bootstrap | Corrected V4 ÷ V5 | 84 | 16,918 | −1/30 | −0.0333333333 |
 
-The [comparison breakdown](comparator.md#programme-timing) and [counter breakdown](counters.md#verification) separate the sensing turns. The [reader camshaft sweep](heads.md) covers 6,745 poses and 222,585 cam contacts. The [crank control sweep](train.md#evidence-and-limits) checks 4,859 poses and 68,026 cam contacts across both assemblies. The [reset and overflow sweep](reset.md#verification) checks 5,404 poses. The counter sweep checks 3,236 poses. The [sign and guard sweep](finish.md#verification) checks 4,463 poses. The [steam drive](steam.md) has a dedicated 721-pose audit. The remaining [integrated checks](rigging.md#recorded-coverage) include 11,770 solids in the transmission inventory and 267,000 sheave checks across 4,450 pickup poses. They are sampled checks of specific mechanisms. The [inventory](../audit/transmission.js) classifies nested reader geometry as fixed obstacles. It does not certify card reading, barrel actuation, support, continuous surface clearance or real-world power requirements.
+The [output sweep](outputs.md) checks 6,099 poses and 196 stop contacts. The [clutch sweep](routing.md) covers 6,797 poses. The [variable reader sweep](variable.md) checks 4,666 poses and 559,920 pin positions. The [operation reader](operation.md) checks 6,126 poses, 61,260 pin positions and 24,504 key positions. The [number reader](number.md) checks 11,261 poses, 2,049,502 pin positions and 213,959 stop positions. The seventeen reports total 86,436 sampled poses, including repeated configurations. The [comparison breakdown](comparator.md#programme-timing) and [counter breakdown](counters.md#verification) separate the sensing turns. The [rear drive and barring sweep](rear.md) covers 4,009 poses and all three manual recoveries. The [reader camshaft sweep](heads.md) covers 6,777 poses and 223,641 cam contacts. The [crank control sweep](train.md#evidence-and-limits) checks 4,859 poses and 68,026 cam contacts across both assemblies. The [reset and overflow sweep](reset.md#verification) checks 5,404 poses. The counter sweep checks 3,236 poses. The [sign and guard sweep](finish.md#verification) checks 4,463 poses. The [steam drive](steam.md) has a dedicated 721-pose audit. The remaining [integrated checks](rigging.md#recorded-coverage) include 13,211 solids in the transmission inventory and 267,000 sheave checks across 4,450 pickup poses. They are sampled checks of specific mechanisms. The [inventory](../audit/transmission.js) classifies nested reader geometry as fixed obstacles. All three card readers have separate moving sweeps. Barrel actuation, support, continuous surface clearance and real-world power requirements remain open.
 
 **Preservation.** The first site release includes the source, tests and handover in Git. Generated reports in `test-results/` are ignored by Git. The [live exhibit](https://bakerpdgit.github.io/Babbage/) is built from `main`.
 
@@ -84,6 +84,12 @@ npm run audit:finish
 npm run audit:reset
 npm run audit:train
 npm run audit:heads
+npm run audit:rear
+npm run audit:outputs
+npm run audit:number
+npm run audit:operation
+npm run audit:variable
+npm run audit:routing
 npm run audit:integrated
 npm run test:browser
 npm run build
@@ -91,4 +97,4 @@ npm run build
 
 **Suggested prompt for a fresh session**
 
-> Read docs/progress.md, docs/heads.md, docs/train.md, docs/reset.md, docs/finish.md, docs/counters.md, docs/comparator.md and docs/mill.md. Preserve both exhibits and all four Note G results. Proceed with work package 3, starting with mechanical rearming of the steam trip, then the powered sign, guard and zero probes. Check the new drive dependencies and clearance, rerun the integrated audit and update this handover.
+> Read docs/progress.md, docs/number.md, docs/operation.md, docs/variable.md, docs/routing.md and docs/mill.md. Preserve both exhibits and all four Note G results. Continue work package 5 with the physical connection from the retained operation key to the programme barrel. Select fixed stud sequences, interlock comb withdrawal and indexing, keep the cards registered through the arithmetic, test broken links, and rerun the integrated audit.

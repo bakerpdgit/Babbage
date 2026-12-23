@@ -6,12 +6,16 @@ import {fixture} from './transmission.js'
 import {Machine} from '../core/machine.js'
 import {stations,tracks} from '../core/rear.js'
 import {catchFrame} from '../core/limits.js'
+import {reading} from '../core/finish.js'
+import {inspectFinish} from './finish.js'
+import {radii} from './comparator.js'
+import {pitch} from '../core/contact.js'
 const eps=.00007
 function near(a,b,name){
   if(!(Math.abs(a-b)<eps))throw Error(name+' got '+a+' expected '+b)
 }
 const rear=o=>o.body?.parent?.userData.rearDrive
-function gather(engine){
+export function gather(engine){
   const {heads,upper,moving,solids}=collect(engine)
   const parts=guides(engine.rear.parts.values())
   for(const o of engine.rear.parts.values()){
@@ -25,7 +29,7 @@ function gather(engine){
     parts.push(p)
   }
   const scene=solids.filter(o=>o.body?.isMesh)
-  for(const o of upper)if(o.y+o.b>258||o.z+o.c>=12&&o.z-o.c<=25||o.z+o.c>=63&&o.z-o.c<=70&&o.x+o.a>=-300&&o.x-o.a<=-270)scene.push(o)
+  for(const o of upper)if(o.y+o.b>258||o.z+o.c>=12&&o.z-o.c<=34||o.z+o.c>=63&&o.z-o.c<=70&&o.x+o.a>=-300&&o.x-o.a<=-270)scene.push(o)
   scene.push(...parts)
   return {scene,parts,heads,upper,moving}
 }
@@ -60,9 +64,6 @@ export function supports(engine){
   return [...engine.rear.parts.values()].filter(o=>!known.has(o)).map(o=>o.name)
 }
 
-import {reading} from '../core/finish.js'
-import {inspectFinish} from './finish.js'
-import {radii} from './comparator.js'
 
 export function inspectRear(engine,m,stats={}){
   const {parts,heads,upper,moving}=visit(engine,(a,b,d)=>{
@@ -172,9 +173,20 @@ export function inspectRear(engine,m,stats={}){
   stats.contacts=(stats.contacts??0)+20
 }
 
+export function inspectCrossbars(engine){
+  const {upper,parts}=gather(engine)
+  // The full travel of either crossbar can pass between samples.
+  // A nine-tooth stroke is the extreme in both directions.
+  for(const bar of upper)if(bar.name==='Crossbars'){
+    const swept={...bar,a:bar.a+9*pitch}
+    for(const part of parts)if(gap(swept,part)< -eps)
+      throw Error('Crossbar sweep through '+part.name)
+  }
+}
 export function auditRear(step=.5){
   if(!(step>0&&step<=30))throw RangeError('Invalid sweep')
   const {engine}=fixture()
+  inspectCrossbars(engine)
   const stats={step,solids:engine.rear.parts.size,strokes:0,trips:0,poses:0,contacts:0}
   const lands=radii(engine,'Finish collars')
   const check=(m,support=false)=>{

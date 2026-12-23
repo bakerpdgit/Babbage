@@ -1,6 +1,8 @@
 // [CONCEIVED] One indexed draw and return, followed by a common sector
 // stroke. Angles at the wheel are unwrapped until they reach a detent.
-import {stopTravel,stopLift} from './finish.js'
+import {coupleTrain} from './routing.js'
+import {stopDrive} from './outputs.js'
+import {stopTravel} from './finish.js'
 import {pitch,tooth} from './contact.js'
 import {controls,slide} from './transfer-drive.js'
 import {millRoute,pinionAngle} from './transmission.js'
@@ -44,6 +46,7 @@ export function millStroke(s,axes,remove=[]){
   if(s.kind==='count'||s.rounding)s.counts=origin.slice()
   if(origin.some((d,i)=>d!==s.counts[i]))throw Error('Mill input out of register')
   if(s.kind==='write'&&s.start.some(Boolean))throw Error('Accumulator not clear')
+  route.train=coupleTrain(route)
   return {route,origin,plan:indexed?.plan,limit}
 }
 
@@ -134,7 +137,7 @@ export function millFrame(s,t,commit=false){
   // Identical stop settings share the same constrained motion. Fault
   // trials check each individual cage even when the settings coincide.
   let cache
-  if(s.rounding&&phi>=60&&phi<=165&&stopLift(phi)!==1)throw Error('Rounding stop unseated')
+  if(s.rounding&&phi>=60&&phi<=165&&stopDrive(s,phi,false).travel!==3)throw Error('Rounding stop unseated')
   if(commit&&!s.rounding&&!route.remove.length){
     const key=phi+400*Number(s.direction<0)+1000*Number(s.kind==='count')
     if(!detents.has(key))detents.set(key,{motions:[],poses:[]})

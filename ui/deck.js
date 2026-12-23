@@ -29,6 +29,7 @@ const strokeLabels = {
   zero: 'Test result for zero',
   sense: 'Test counter pin',
   compare: 'Compare magnitudes',
+  number: 'Read number card',
   load: 'Set initial wheels',
   index: 'Index card',
   read: 'Transfer digits',
@@ -219,6 +220,7 @@ export function deck(container, onChange, onSkip) {
     let status = machine?.config.limitTrial ? 'Limit test' : 'Ready';
     if (machine?.fault) status = 'Stopped';
     else if (machine?.done) status = 'Complete';
+    else if (machine?.stroke.numberPress) status = 'Number ' + numberLabel(machine.stroke.numberPress.number);
     else if (number) status = `Operation ${numberLabel(number)}`;
     setText(active, status);
     setText(stroke, machine?.fault || (machine && !machine.done ? strokeLabels[machine.stroke.kind] || machine.stroke.kind : ''));

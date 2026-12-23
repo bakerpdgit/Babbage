@@ -229,11 +229,11 @@ export function buildHeads({brass,steel,rim,copper,iron,amber}){
   })
   function update(s,t,view){
     const all=view==='engine'||view==='headDrive'
-    root.visible=all||['compare','beam','feeler','counter','countWheel'].includes(view)
+    root.visible=all||['routing','rearDrive','compare','beam','feeler','counter','countWheel'].includes(view)
     if(!root.visible)return
     for(const o of parts.values()){
       const g=o.userData.group
-      o.visible=all||g==='drive'||(view==='counter'||view==='countWheel'?g==='J'||g==='Q':g==='scan')
+      o.visible=all||g==='drive'||view!=='routing'&&view!=='rearDrive'&&(view==='counter'||view==='countWheel'?g==='J'||g==='Q':g==='scan')
     }
     shaft.rotation.y=angleOf(t.phi)
     for(const move of followers)move(t.phi,s,t)

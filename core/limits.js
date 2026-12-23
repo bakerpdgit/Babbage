@@ -63,19 +63,27 @@ export function rearm(m,travel){
   if(!old&&catchFrame(s,m.phi,m.view)?.cutoff!==2)fail('Trip not seated')
   requireLink(steam.remove,m.phi,'shaft','bearing','rim','tripPin','pinGuide','pinSpring','valve','seat','valveSpring','dog','keeperReturn')
   const run=360-start
-  const position=Math.min(run+30,(old?.position??0)+travel)
+  let position=Math.min(run+30,(old?.position??0)+travel)
+  if(Math.abs(run-position)<1e-8)position=run
+  if(run+30-position<1e-8)position=run+30
   const pull=Math.max(0,position-run)
   const recovery={start,position,total:run+30,pull,
     label:position<run?'Bar to rest':pull<10?'Lift pin':pull<20?'Return valve':pull<30?'Lower pin':'Rearmed'}
   // Resolve the keeper, ram and both possible terminal signals before
   // committing the position. The pin must never release against a load.
   const phi=Math.min(360,start+position),trial={...s,recovery}
-  const c=catchFrame(trial,phi,pose(trial,phi))
+  const c=transmission(trial,phi,pose(trial,phi),limitBank(s),steam.remove)
   if(pull>0&&(phi!==360||c.lift||c.keeper||c.ram||c.wire||c.auxiliary))fail('Barring train still loaded')
   if(c.cutoff<2&&c.cutoff>0&&c.pin<.2)fail('Stop pin fouls stem')
   if(position===recovery.total&&(c.cutoff||c.pin!==.2))fail('Valve failed to return')
   s.recovery=recovery
   m.phi=phi
-  if(position===recovery.total)steam.tripped=false
+  if(position===recovery.total){
+    // Clear the live keeper record. The failure and its origin remain
+    // available on the machine for inspection and replay.
+    s.safety.armed=false
+    s.safety.locked=false
+    steam.tripped=false
+  }
   return recovery
 }

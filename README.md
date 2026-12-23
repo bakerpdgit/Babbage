@@ -30,6 +30,12 @@ npm run audit:finish
 npm run audit:reset
 npm run audit:train
 npm run audit:heads
+npm run audit:rear
+npm run audit:outputs
+npm run audit:number
+npm run audit:operation
+npm run audit:variable
+npm run audit:routing
 npm run audit:transmission
 npm run audit:mill
 npm run audit:decade
@@ -38,7 +44,7 @@ npm run build
 npm run preview
 ```
 
-Run `npm run audit:integrated` to execute the reader camshaft, crank control train, reset and overflow, sign and rounding, counter, comparator, steam drive, transmission, Mill, decade selector and pickup audits in sequence. Each writes a report under `test-results/`.
+Run `npm run audit:integrated` to execute the number reader, operation reader, variable reader, Mill clutch controls, output linkages, rear drive and recovery, reader camshaft, crank control train, reset and overflow, sign and rounding, counter, comparator, steam drive, transmission, Mill, decade selector and pickup audits in sequence. Each writes a report under `test-results/`.
 
 For the end-to-end checks, run `npx playwright install chromium` once, or set `CHROME` to a compatible Chromium executable. Then run `npm run test:browser`. It starts its own local server and saves desktop and phone images in `test-results/`.
 
@@ -136,6 +142,18 @@ Choose **Decade selector → Next shift** to follow the pinion as it raises the 
 Choose **Ingress pickup → Next I** or **Next J** to pause with the selected ingress at zero. Scrub to 30° to see the input restored while the keys remain clamped. Choose **Selector cams** to inspect the follower drive. [Pickup and control notes](docs/pickup.md) explain the mechanism, model boundaries and `npm run audit:pickup`.
 
 Choose **Sign selector → Opposed signs** in Note G to see how the input signs affect an operation. In **Rounding guard**, choose **P guard** or **Q guard** and scrub from 180° to 270°. **Output stops** shows the crossbar travel. **Result sign → Minus turn** shows the half-turn from 120° to 145°. See the [mechanism and verification](docs/finish.md).
+
+Choose **Number card → Read V22** in single pass or **Read V3** in bootstrap. Switch to **Number stops** and scrub from 255° to 330° to watch nineteen slides settle. Choose **Set wheels** to inspect the second stroke. See the [number reader guide](docs/number.md).
+
+Choose **Operation card → Read card 04** and switch to **Operation keys**. At 270° the division pin has pressed its selector. Choose **Withdraw** to watch the red locking bar hold the key while the pins retract. See the [operation reader guide](docs/operation.md).
+
+Choose **Variable card → Read card 04** to see the punched addresses. Switch to **Sensing pins** at 270° and choose **Withdraw** to see the pins retract while the reading stays latched. Compare **Published** with **Corrected** using the [variable reader guide](docs/variable.md).
+
+Choose **Mill clutches → Subtract on draw** to see how the comparator selects I or J. Compare **Add on return** and inspect the receiver during the 105–120° dwell. See the [clutch mechanism and audit](docs/routing.md).
+
+In **Sign differential**, compare **Direct J** with **Reverse J** at 270°. In **Stop cams**, choose **Round cam** or **Minus cam** and scrub the phase slider to see which spacer couples its cam to the bolt. See the [Mill output linkages](docs/outputs.md) for the timing, clearances and model limits.
+
+Choose **Steam trip → Run test → Turbo** in Note G. Use **Bar to rest** and **Lift pin** to rearm the stop without continuing the failed calculation. **Probe camshaft** shows the rear drives for the sign, rounding and zero probes. See [recovery and probe timing](docs/rear.md).
 
 Choose **Reader camshaft** in Note G. **Compare** and **Counter** stop at 180° with the corresponding clamp seated. Drag the short slider to inspect indexing, withdrawal and release. See the [head drive and installed audit](docs/heads.md).
 

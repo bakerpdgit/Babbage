@@ -42,7 +42,7 @@ The [comparison scan](../core/machine.js#L17) stops at the first unequal pair. A
 
 Run `node --test test/comparator.test.js` for the decision, timing, fault and replay tests. All 100 single-place pairs and every P position at all 17 offsets are exercised. The independent reference for the shifted test lives in the test file. A separate division test checks the transition from equality to subtraction, count, a fresh comparison and shift.
 
-Run `npm run audit:comparator` for the [assembled sweep](../audit/comparator.js). Run `npm run audit:integrated` for all eleven subsystems.
+Run `npm run audit:comparator` for the [assembled sweep](../audit/comparator.js). Run `npm run audit:integrated` for all seventeen subsystems.
 
 | Check | Recorded coverage |
 | --- | ---: |

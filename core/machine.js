@@ -1,5 +1,9 @@
 // [CONCEIVED] Ideal mechanical linkages. Only pitch and sector events below
 // change a digit. All programme arithmetic is built out of these strokes.
+import {prepareNumber,numberDeck,numberStop,readNumber} from './number.js'
+import {prepareOperation,operationStop,readOperation} from './operation.js'
+import {prepareVariable,variableStop,cardStops,readVariable} from './variable.js'
+import {captureOrder,scanComplete,orderOf,opposition,operandPath,checkTrain} from './routing.js'
 import {reading,readPhases,readStop,selectSign,checkSelection,stampStroke,stampFrame} from './finish.js'
 import {resetPlan,resetFrame} from './reset.js'
 import {checkCatch,rearm} from './limits.js'
@@ -9,7 +13,7 @@ import {SteamDrive} from './steam.js'
 import {columns, noteG, resolveCard, validate, expression} from './program.js'
 import {timing, interlock, stops, readStops, pose} from './kinematics.js'
 import { Bench } from './bench.js'
-import {inspectTransmission,selectTransfer,signRow,transferFrame} from './transmission.js'
+import {inspectTransmission,selectTransfer,signRow,transferFrame,settingRoute,settingFrame} from './transmission.js'
 import {millStroke,millFrame,millStops} from './mill.js'
 import {shiftFrame,shiftStops,station} from './decade.js'
 import {pitch} from './contact.js'
@@ -26,7 +30,7 @@ function* magnitude(m,left,offset=0){
     if(shift!==offset)throw Error('Comparator decade out of register')
     const probe=comparison(m.axes,left,place,shift,prior,m.config.remove)
     yield stroke('compare',left,zeros(digits.length),{probe})
-    if(probe.exit!==0||place===0)return probe.exit
+    if(scanComplete(probe))return probe.order
     prior=probe.target
   }
 }
@@ -109,13 +113,14 @@ function* roundToOutput(m,id,discard){
   yield stroke('write','A',align(src,N,-discard),{driver:id,shift:-discard})
   const guard=reading(m.axes,id,m.config.remove)
   yield stroke('guard',id,zeros(src.length),{reading:guard})
-  if(guard.raise)yield stroke('add','A',null,{rounding:guard})
+  if(guard.socket==='round')yield stroke('add','A',null,{rounding:guard})
 }
 
-function* senseWheel(m,axis,divisorRow){
+function* senseWheel(m,axis,divisorRow,order){
   const digits=m.axes[axis].digits
   const row=divisorRow??station(m.lift)
   const counter=detectorPlan(axis,row,digits[row],divisorRow!==undefined,m.config.remove)
+  if(order)counter.order=order
   counter.trial=axis==='Q'
   yield stroke('sense',axis,zeros(digits.length),{counter})
   return counter
@@ -133,21 +138,25 @@ function* calculate(m,op){
   const choice=reading(m.axes,'signs',m.config.remove,op)
   yield stroke('signs','I',zeros(N),{reading:choice})
   let swap=false
-  if((op==='+'||op==='-')&&choice.opposed)swap=(yield* retain(choice,magnitude(m,'I')))<0
+  if(op==='+'||op==='-'){
+    if(opposition(choice))choice.order=yield* retain(choice,magnitude(m,'I'))
+    swap=operandPath(choice).swap
+  }
   const sign=selectSign(choice,swap)
-  yield* retain(choice,arithmetic(m,op,choice,swap))
+  yield* retain(choice,arithmetic(m,op,choice))
   const result=reading(m.axes,'zero',m.config.remove)
   yield stroke('zero','A',zeros(N),{reading:result,choice,swap,signRequest:sign})
-  if(!result.empty&&sign<0)yield stroke('stamp','A',zeros(N),{result,choice,swap})
+  if(result.socket==='minus')yield stroke('stamp','A',zeros(N),{result,choice,swap})
   return result.empty
 }
-function* arithmetic(m,op,choice,swap){
+function* arithmetic(m,op,choice){
   const {I,J}=m.axes
   if(op==='+'||op==='-'){
-    const add=!choice.opposed
-    const first=swap?'J':'I', second=swap?'I':'J'
-    yield stroke('write','A',[...m.axes[first].digits],{driver:first})
-    yield stroke(add?'add':'subtract','A',[...m.axes[second].digits],{driver:second})
+    for(const second of [false,true]){
+      const {driver,direction}=operandPath(choice,second)
+      const kind=!second?'write':direction<0?'subtract':'add'
+      yield stroke(kind,'A',[...m.axes[driver].digits],{driver,direction})
+    }
   }else if(op==='*'){
     // [HISTORICAL] Repeated addition at successive decade offsets.
     // J is a consumable multiplier. Each turn ratchets its active wheel back.
@@ -175,8 +184,10 @@ function* arithmetic(m,op,choice,swap){
     for(let i=N;i>=0;i--){
       yield stroke('shift','P',zeros(32),{shift:i})
       const trial=align(divisor,32,i)
-      while((yield* magnitude(m,'P',i))>=0){
-        const counter=yield* senseWheel(m,'Q')
+      for(;;){
+        const order=yield* magnitude(m,'P',i)
+        if(orderOf(order)<0)break
+        const counter=yield* senseWheel(m,'Q',undefined,order)
         if(!counter.ready)throw Error('Unreleased quotient catch')
         yield stroke('subtract','P',trial,{driver:'J',shift:i,counter})
         yield stroke('count','Q',null,{counter})
@@ -198,14 +209,20 @@ function* programme(m,resume){
   inspectTransmission(m.config.preload)
   const n0=bootstrap?1:4
   const trial=limitTrials[m.config.limitTrial]
-  const constants=trial?{I:trial.I,J:trial.J}:{V1:'1',V2:'2',V3:String(n0)}
-  if(!bootstrap&&!trial) Object.assign(constants,{V21:'0.1666666666667',V22:'-0.0333333333333',V23:'0.0238095238095'})
-  if(!resume) for(const [axis,value] of Object.entries(constants)){
-    const [a,b='']=value.replace('-','').split('.')
-    const counts=(a.padStart(3,'0')+b.padEnd(F,'0')).split('').reverse().map(Number)
-    yield stroke('load',axis,counts,{sign:value.startsWith('-')?-1:1})
+  m.numbers=m.config.numberCards??numberDeck(bootstrap)
+  if(!resume&&!trial)for(const [i,holes] of m.numbers.entries()){
+    const numberPress=prepareNumber(holes,i+1,m.config.remove)
+    yield stroke('number','A',zeros(N),{numberPress})
+    const {axis,counts,sign}=readNumber(numberPress)
+    if(!empty(m.axes[axis]))throw Error('Number destination '+axis+' must be empty')
+    yield stroke('load',axis,counts,{sign,numberPress,setting:settingRoute(axis,m.config.remove)})
   }
   if(trial){
+    // Service trials set I and J directly, off the programme deck.
+    for(const axis of ['I','J']){
+      const [a,b='']=trial[axis].split('.')
+      yield stroke('load',axis,(a.padStart(3,'0')+b.padEnd(F,'0')).split('').reverse().map(Number),{sign:1})
+    }
     yield* calculate(m,trial.op)
     throw Error('Expected end catch did not trip')
   }
@@ -215,19 +232,27 @@ function* programme(m,resume){
     const card=resolveCard(cards[pc-1],n,repeat)
     // A card boundary is a complete restart point, before either operand moves.
     m.checkpoints.set(m.cycle,{pc,n,repeat,cycle:m.cycle,runUp:m.runUp,
-      axes:structuredClone(m.axes),trace:m.trace.slice()})
+      axes:structuredClone(m.axes),trace:m.trace.slice(),variable:m.variable,operation:m.operation})
     m.card=card
-    yield stroke('index','A',zeros(N),{card:pc})
+    const reader=prepareVariable(card,m.trace.at(-1)?.number??0,m.config.remove)
+    const operation=prepareOperation(card,reader.prior,m.operation,m.config.remove)
+    yield stroke('index','A',zeros(N),{card:pc,reader,operation})
+    card.op=readOperation(operation)
+    m.operation=operation
+    // Only the latched pin pattern supplies addresses to the transfers.
+    Object.assign(card,readVariable(reader))
+    m.variable=reader
     yield* transfer(m,'V'+card.a.id,'I',card.a.restore)
     yield* transfer(m,'V'+card.b.id,'J',card.b.restore)
     const left=readout(m.axes.I),right=readout(m.axes.J)
-    const zero=yield* calculate(m,card.op)
+    const op=readOperation(operation)
+    const zero=yield* calculate(m,op)
     const result=readout(m.axes.A)
     for(const [i,id] of card.dest.entries()) yield* transfer(m,'A','V'+id,i<card.dest.length-1)
     // Sweep the banks used by this card, including all-zero results.
     for(const id of ['I','J'])yield* clear(m,id)
-    if(card.op==='*'||card.op==='/')yield* clear(m,'P')
-    if(card.op==='/')yield* clear(m,'Q')
+    if(op==='*'||op==='/')yield* clear(m,'P')
+    if(op==='/')yield* clear(m,'Q')
     if(pc===25) for(const id of [6,7,11]) yield* clear(m,'V'+id)
     m.trace.push({n,number:pc,expression:expression(card),left,right,result,cycle:m.cycle})
     // [HISTORICAL] Run-up tests for the three loop exits, and backing 13–23.
@@ -256,6 +281,8 @@ export class Machine {
     this.axes=Object.fromEntries(columns.map(id=>['V'+id,blank(N)]))
     Object.assign(this.axes,{I:blank(demo?6:N),J:blank(N),A:blank(demo?6:N),P:blank(32),Q:blank(N+1)})
     this.trace=[];this.cycle=0;this.phi=0;this.done=false;this.card=null;this.runUp=false
+    this.variable=resume?.variable??null
+    this.operation=resume?.operation??null
     this.lift=0
     this.fault=null
     if(resume){
@@ -311,12 +338,33 @@ export class Machine {
   }
   get position(){return (this.done?this.cycle-1:this.cycle)*360+this.phi}
   get view(){return this.bench?this.frame:pose(this.stroke,this.phi)}
-  get nextStop(){return (this.bench?.stops??(this.stroke.reading?readPhases:this.stroke.stamp?millStops:this.stroke.kind==='sense'?testStops:this.stroke.probe?compareStops:this.stroke.kind==='shift'?shiftStops:this.stroke.mill?millStops:this.stroke.route||this.stroke.reset?readStops:stops)).find(p=>p>this.phi)}
+  get nextStop(){return (this.bench?.stops??(this.stroke.reader||this.stroke.kind==='number'?cardStops:this.stroke.reading?readPhases:this.stroke.stamp?millStops:this.stroke.kind==='sense'?testStops:this.stroke.probe?compareStops:this.stroke.kind==='shift'?shiftStops:this.stroke.mill?millStops:this.stroke.route||this.stroke.reset?readStops:stops)).find(p=>p>this.phi)}
   tick(phi){
     const s=this.stroke,t=timing(phi,s.kind),axis=this.axes[s.axis]
     interlock(t)
+    // A lost output must stop the current stroke before any wheel moves.
+    if(this.card&&!s.reader&&readOperation(this.operation,phi)!==this.card.op)
+      throw Error('Mill selection changed during the operation')
     if(s.choice||s.rounding||s.stamp)checkSelection(s,phi)
-    if(s.reset){
+    if(s.numberPress)numberStop(s,phi)
+    if(s.setting){
+      const {rows}=settingFrame(s,t)
+      for(const [i,row] of rows.entries()){
+        if(i===signRow){
+          if(row.forward===5)axis.sign=-1
+          continue
+        }
+        if(axis.digits[i]!==s.transferred[i])throw Error('Setting wheel moved outside drive')
+        while(s.transferred[i]<Math.floor(row.forward)){
+          if(turn(axis,i,1))throw Error('Setting wheel beyond stop')
+          s.transferred[i]++
+        }
+      }
+    }else if(s.reader){
+      variableStop(s.reader,phi)
+      operationStop(s.operation,phi,s.reader)
+    }
+    else if(s.reset){
       const {rows}=resetFrame(s,t)
       if(axis.digits.some((d,i)=>d!==s.start[i]-s.transferred[i]))throw Error('Reset wheel moved outside drive')
       for(const [i,r] of rows.entries()){
@@ -324,7 +372,7 @@ export class Machine {
         else if(r.value===0)axis.sign=1
         s.transferred[i]=Math.floor(r.moved)
       }
-    }else if(s.reading)readStop(s.reading,phi,this.axes)
+    }else if(s.reading)readStop(s.reading,phi,this.axes,s.choice,s.swap)
     else if(s.stamp){
       const f=stampFrame(s,t,true)
       if(phi===145&&Math.round(f.signSteps)===5)axis.sign=-1
@@ -335,6 +383,7 @@ export class Machine {
     }else if(s.probe){
       if(s.axis==='P'&&station(this.lift)!==s.probe.offset)throw Error('Comparator decade out of register')
       senseStop(s.probe,phi,this.axes)
+      if(!s.width&&phi===270)s.probe.order=captureOrder(s.probe)
       if(s.width&&phi>=180)checkCatch(s,phi,this.view,this.config.remove,this.steam)
     }
     else if(s.kind==='shift'){
@@ -343,6 +392,7 @@ export class Machine {
     }
     else if(s.route) transmit(this,s,t)
     else if(s.mill){
+      checkTrain(s,phi)
       // No partially committed cage if the last wire or key is missing.
       if(s.counter&&s.kind!=='count')verifyReading(s.counter,phi)
       const frame=millFrame(s,t,true)
@@ -364,8 +414,8 @@ export class Machine {
       }
       checkCatch(s,phi,frame,this.config.remove,this.steam)
     }
-    else if(t.travel && phi<=180){
-      if(s.sign) axis.sign=s.sign
+    else if(s.kind==='load'&&t.travel&&phi<=180){
+      if(s.sign&&t.travel>=5-1e-9)axis.sign=s.sign
       const moved=Math.round(t.travel)
       for(let i=0;i<s.counts.length;i++){
         if(s.counts[i]<moved || s.transferred[i]>=moved) continue

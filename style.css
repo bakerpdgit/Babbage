@@ -145,6 +145,8 @@ dialog a{color:#386451}#close{position:absolute;top:15px;right:13px;color:var(--
 #transfer div{display:flex;justify-content:space-between;align-items:center}
 #transfer #place,#transfer button{width:auto;padding:0;font-size:13px;min-height:28px}
 #transfer select{appearance:auto}
+#transfer #limit-case{width:34%;min-width:0}
+#transfer #limit-case:not([hidden])~button{white-space:nowrap}
 #transfer output{display:block;font:12px var(--mono);color:#f6f3ea;margin:4px 0}
 #transfer #linkage{color:#cfb486;font-size:11px}
 #transfer #product-digits{white-space:pre;letter-spacing:1px}

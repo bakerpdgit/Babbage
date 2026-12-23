@@ -33,7 +33,7 @@ Sixteen fingers test A after all carries have settled. A pin at zero arrests its
 
 Run `node --test test/finish.test.js` for sign combinations, unequal and equal magnitudes, all ten guard positions on both axes, ties, rounding into units, zero detection, overflow, replay, mounting and fault injection. The tests include a displaced probe, lost latch and disconnected stops.
 
-Run `npm run audit:finish` for [the assembled sweep](../audit/finish.js) or `npm run audit:integrated` for [all eleven reports](rigging.md#recorded-coverage). The finish sweep checks 122 additional solids against installed neighbours. It measures the actual collar facets, shoulders, clamp positions, zero pins, stops and sign wheel registration. Six strokes use half-degree sampling plus the exact stroke events. The other sign and guard cases use five event poses each.
+Run `npm run audit:finish` for [the assembled sweep](../audit/finish.js) or `npm run audit:integrated` for [all seventeen reports](rigging.md#recorded-coverage). The finish sweep checks 122 additional solids against installed neighbours. It measures the actual collar facets, shoulders, clamp positions, zero pins, stops and sign wheel registration. Six strokes use half-degree sampling plus the exact stroke events. The other sign and guard cases use five event poses each.
 
 | Check | Recorded count |
 | --- | ---: |
@@ -54,4 +54,4 @@ The first fit check found 1 mm of overlap under the parked sign bolt. Lowering i
 
 ## Model limits
 
-The model constrains travel and contact. The differential that compares the two throws, reversal of J, retention of the zero indication, trip-to-bolt linkages, actuator forces and returns are idealised. The sequencer still starts each test and selects the next stroke. The [end catches and reset combs](reset.md) now operate on the wheel state. Local actuator links, the physical barrel drive and backing drive remain open. The audit samples motion and checks selected contact surfaces. It does not establish continuous clearance, real spring forces, clutch grip or manufacturing tolerances.
+The [rear camshaft](rear.md) drives approach, clamping, withdrawal and release. The [output linkages](outputs.md) connect the slides to the sign beam, opposed J tables, sixteen-toe decision bar and two cam-driven stops. The receiver internals, transmission losses and actuator forces remain idealised. The sequencer still starts each test and selects the next stroke. The [end catches and reset combs](reset.md) now operate on the wheel state. Local actuator links, the physical barrel drive and backing drive remain open. The audit samples motion and checks selected contact surfaces. It does not establish continuous clearance, real spring forces, clutch grip or manufacturing tolerances.

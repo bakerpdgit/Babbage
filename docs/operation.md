@@ -1,0 +1,46 @@
+# Operation-card reader and Mill selector
+
+**[CONCEIVED]** The operation prism has a dedicated ten-pin head. Six short pins check that the operation and [variable](variable.md) cards are in step. Four long pins can press the addition, subtraction, multiplication and division keys. The dimensions and coding describe this exhibit.
+
+## Try the mechanism
+
+1. Open **Note G → Operation card** and choose **Read card 04**. The left column reads the card number with weights 1, 2, 4, 8, 16 and 32 from the top. A single punch beneath ÷ selects division.
+2. Choose **Operation keys**. Scrub from 210° to 255°. Follow the long pin at the right. Its cap presses the little brass wing on the division slide. The other three pins stop at the paper.
+3. Continue to 270°. The red locking bar has descended behind the division dog. Choose **Withdraw** to inspect the selector at 330°. The pin has left the sheet. The selected key is still 2.80 mm forward.
+4. Switch between **Published** and **Corrected** and read again. Both versions divide. Only the two addresses on the variable card change.
+5. To test the other train, edit operation 4 in the table, choose ×, save and read it again. The punch and the selected slide move one place left. Reset the deck to restore Note G.
+
+The **Operation card** view hides the press to expose the perforations. **Operation keys** hides neighbouring sheets and upper guides and makes the press plates translucent. **Card prisms** shows the installed assembly.
+
+## From paper to arithmetic
+
+The [common press](../core/variable.js) solves pin travel against the same holes used to cut the [visible sheet](../geometry/variable.js). The two reader heads share the indexing interval. Each has its own detent, perforated prism, extraction plate, return springs, guides and interlocks.
+
+The operation head is centred on X = 221 mm. Its [four slides](../geometry/operation.js) run parallel to the long pins. The front of a long pin cap starts at Z = 63.50 mm relative to the upper spindle. The wing is at Z = 55 mm. A paper stop permits 7.87 mm of travel, leaving 0.63 mm of clearance. A hole permits 11.30 mm and drives the key through the last 2.80 mm. A dog on that key moves from Z = 60–61 mm to Z = 57.20–58.20 mm. The locking bar descends into the gap at Z = 58.20–59.60 mm.
+
+| Shaft phase | Selector action |
+| --- | --- |
+| 0–15° | Raise the locking bar clear of the previous dog |
+| 15–30° | Return the previously selected key with the common comb |
+| 30–55° | Withdraw the comb and locating pins |
+| 60–180° | Turn both prisms with the feelers clear |
+| 180–210° | Seat the locating pins |
+| 210–255° | Advance the sensing pins and prove that exactly one key has reached its stop |
+| 255–270° | Lower the locking bar and compare the card numbers |
+| 270–285° | Hold the reading |
+| 285–330° | Retract the feelers with the key still held |
+| 330–360° | Verify the output, then admit the first Store transfer |
+
+The [selector](../core/operation.js) reads the seated key from its displacement. The [machine](../core/machine.js) uses that output to select the sign treatment, arithmetic sequence and working registers to reset. It checks the held selection before each subsequent mechanical stop. The next index stroke releases the dog. A valid but wrongly punched operator executes the wrong arithmetic. A blank or double punch arrests the machine.
+
+## Verification
+
+Run `node --test test/operation.test.js`, `npm run audit:operation` or `npm run audit:integrated`. The [tests](../test/operation.test.js) keep the published division in the deck and change only the punch pattern on the fourth operation sheet. They check that V11 receives 16, 2, 63 or 1.2857142857143 for 9 and 7. Other cases cover card mismatch, blocked or trapped pins, loss of individual linkages, displaced meshes, loss of selection during a transfer and replay across withdrawal and reset.
+
+The [installed sweep](../audit/operation.js) checks all 84 published bootstrap reads and the first Store pose after each read. It samples the first turn for each operator and both types of backing move every half degree. Other turns use the 22 press events. It inspects 6,126 poses, 61,260 pin positions, 24,504 key positions and 1,716 locked contacts. The 84 readings comprise 23 additions, 28 subtractions, 16 multiplications and 17 divisions. The retained selection is also checked on 14,254 non-index strokes.
+
+The first sweep found the short card-number pins had been given the same reach as the operator pins. The fourth number pin fouled the front guide. Number pins now end at 26 mm and only the four operator pins extend to 38 mm. The sweep measures both lengths and checks the actual stems and caps against the selector solids. It also checks the installed head and chain envelopes against the neighbouring assemblies.
+
+## Limits
+
+The selected key is the input to the arithmetic sequencer. Its connection to the Mill is an ideal constraint. Physical transmission to a programme barrel, the cams that power the press, latch and reset comb, and conditional card backing remain open. The [number reader](number.md) now supplies the starting values. The eight visible links on each train represent a longer deck. The sampled checks cannot establish continuous clearance, tolerances, wear, spring forces or paper strength.

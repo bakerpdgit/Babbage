@@ -7,6 +7,10 @@ import {MechanicalFault} from './fault.js'
 
 export const drumRadius=16/Math.PI
 export const cuts={
+  milldraw:[30,60,105,120],
+  millreturn:[105,120,180,210],
+  millsource:[30,60,180,210],
+  bolt:[0,30,180,210],
   approach:[30,150,180,270],
   capture:[150,180,240,270],
   unclamp:[300,315,345,360],

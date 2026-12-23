@@ -48,7 +48,7 @@ I, J and the Store reuse their transfer catches. P draws two banks of sixteen in
 
 Run `node --test test/reset.test.js` for the [register and trip tests](../test/reset.test.js). They include both signs, carry and borrow past both banks, disconnected parts, loss of a latch, a support check at full draw, displaced parts, mid-stroke replay and recovery after a fault.
 
-Run `npm run audit:reset` for the [installed mechanism sweep](../audit/reset.js). Run `npm run audit:integrated` for [all eleven reports](rigging.md#recorded-coverage).
+Run `npm run audit:reset` for the [installed mechanism sweep](../audit/reset.js). Run `npm run audit:integrated` for [all seventeen reports](rigging.md#recorded-coverage).
 
 | Check | Coverage |
 | --- | ---: |
@@ -65,6 +65,6 @@ The first loaded pickup run found up to 0.01 mm of overlap between the Q guide a
 
 ## Boundaries
 
-The [crank control train](train.md) now supplies the reset combs, keeper and striker motions and the closing stroke of a separate steam stop. Q has a rigid post with links above its pins. The sequencer still selects the bank and closing profile. Sampling detents, cable forces and frictional slip remain idealised. The latch holds the displayed position until restart or rewind. There is no model of braking distance or manual mechanical rearming.
+The [crank control train](train.md) now supplies the reset combs, keeper and striker motions and the closing stroke of a separate steam stop. Q has a rigid post with links above its pins. The sequencer still selects the bank and closing profile. Sampling detents, cable forces and frictional slip remain idealised. A [spring pin](rear.md) holds the valve during manual barring. Braking distance remains unmodelled.
 
 These are sampled clearance and registration checks. They do not certify continuous clearance, guide stiffness, trip forces, inertia, tolerances or suitability for fabrication.

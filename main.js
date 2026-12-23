@@ -1,5 +1,6 @@
 import './style.css'
 import { icon } from './ui/icons.js'
+import {signPosition,stopDrive,zeroBar} from './core/outputs.js'
 import {catchFrame} from './core/limits.js'
 import { Machine, readout, limitTrials } from './core/machine.js'
 import { carriagePose } from './core/carriage.js'
@@ -26,7 +27,7 @@ function exhibit(programme){
   $('deck').hidden=$('telemetry').hidden=$('turbo').hidden=!note
   $('inspector').hidden=note
   document.body.classList.toggle('note',note)
-  $('camera').innerHTML=note?optionList({engine:'Full engine',steam:'Steam engine',shaft:'Main shaft',transfer:'Transfer cutaway',selector:'Fork & zero stop',returnDrive:'Return drive',mill:'The Mill',headDrive:'Reader camshaft',compare:'Magnitude comparator',feeler:'Wheel feelers',beam:'Balance beam',counter:'Zero & nine',countWheel:'Counter wheels',countKey:'One-tooth stop',rearDrive:'Probe camshaft',signs:'Sign selector',guard:'Rounding guard',resultSign:'Result sign',finishStops:'Output stops',resetGear:'Register reset',limits:'End catches',camTrain:'Crank cams',tripValve:'Steam trip',barring:'Barring wheel',accumulator:'Accumulator',millCarry:'Mill carriage',product:'Product & remainder',decade:'Decade selector',pickup:'Ingress pickup',controls:'Selector cams',coupling:'Drive clutch',takeup:'Cable tensioners',shuttle:'Ingress selector',store:'Store cutaway',barrel:'Barrel & comb',cards:'Card prisms',tape:'Output tape'}):original.camera
+  $('camera').innerHTML=note?optionList({engine:'Full engine',steam:'Steam engine',shaft:'Main shaft',transfer:'Transfer cutaway',selector:'Fork & zero stop',returnDrive:'Return drive',mill:'The Mill',routing:'Mill clutches',headDrive:'Reader camshaft',compare:'Magnitude comparator',feeler:'Wheel feelers',beam:'Balance beam',counter:'Zero & nine',countWheel:'Counter wheels',countKey:'One-tooth stop',rearDrive:'Probe camshaft',signs:'Sign selector',differential:'Sign differential',guard:'Rounding guard',resultSign:'Result sign',outputDrive:'Stop cams',finishStops:'Output stops',resetGear:'Register reset',limits:'End catches',camTrain:'Crank cams',tripValve:'Steam trip',barring:'Barring wheel',accumulator:'Accumulator',millCarry:'Mill carriage',product:'Product & remainder',decade:'Decade selector',pickup:'Ingress pickup',controls:'Selector cams',coupling:'Drive clutch',takeup:'Cable tensioners',shuttle:'Ingress selector',store:'Store cutaway',barrel:'Barrel & comb',number:'Number card',numberStops:'Number stops',operation:'Operation card',keys:'Operation keys',variable:'Variable card',pins:'Sensing pins',cards:'Card prisms',tape:'Output tape'}):original.camera
   $('transfer').hidden=true
   $('speed').innerHTML=note?optionList({'.25':'¼ rev/s',1:'1 rev/s',10:'10 rev/s',100:'100 rev/s',500:'500 rev/s'}):original.speed
   $('level').innerHTML=note?original.level+optionList({card:'Operation'}):original.level
@@ -97,7 +98,8 @@ $('place').add(new Option('Auto place','auto'))
 for(let i=signRow;i>=0;i--)$('place').add(new Option(i===signRow?'Sign':i===13?'Units':'10 ^ '+(i-13),i))
 $('place').onchange=redraw
 const watchingDecade=()=>['decade','pickup','controls','coupling','takeup','shuttle'].includes($('camera').value)
-const finishViews={rearDrive:['Read signs','Test zero'],signs:['Sign test','Opposed signs'],guard:['P guard','Q guard'],resultSign:['Zero test','Minus turn'],finishStops:['Round up','Minus stop']}
+const numberView=()=>['number','numberStops'].includes($('camera').value)
+const finishViews={number:['Read number','Set wheels'],numberStops:['Read number','Set wheels'],operation:['Read card 04','Withdraw'],keys:['Read card 04','Withdraw'],variable:['Read card 04','Withdraw'],pins:['Read card 04','Withdraw'],routing:['Add on return','Subtract on draw'],differential:['Direct J','Reverse J'],outputDrive:['Round cam','Minus cam'],rearDrive:['Read signs','Test zero'],signs:['Sign test','Opposed signs'],guard:['P guard','Q guard'],resultSign:['Zero test','Minus turn'],finishStops:['Round up','Minus stop']}
 const watchingFinish=()=>finishViews[$('camera').value]
 const watchingHeads=()=>$('camera').value==='headDrive'
 const watchingCounters=()=>['counter','countWheel','countKey'].includes($('camera').value)
@@ -130,6 +132,25 @@ function nextMovement(relay=false){guarded(()=>{
     return
   }
   if(m.done||m.fault)reset()
+  if(numberView()){
+    const p=m.stroke.numberPress
+    const example=m.config.bootstrap?3:5
+    const n=relay?(m.position===0?example:p?.number??example):p?.seats?p.number%m.numbers.length+1:
+      !p||m.position===0?example:p.number
+    seek(720*(n-1)+(relay?540:330))
+    $('level').value='tooth'
+    $('speed').value='.25'
+    return
+  }
+  if(['variable','pins','operation','keys'].includes($('camera').value)){
+    const points=[...m.checkpoints.values()].filter(c=>c.pc===4)
+    const point=points.find(c=>c.cycle>=m.cycle)??points.at(-1)
+    if(!point)throw Error('The deck stopped before card 04')
+    seek(point.cycle*360+(relay?330:270))
+    $('level').value='tooth'
+    $('speed').value='.25'
+    return
+  }
   const mill=watchingMill()
   const product=$('camera').value==='product'
   while(!m.done){
@@ -146,8 +167,14 @@ function nextMovement(relay=false){guarded(()=>{
     if(watchingFinish()){
       const {kind,reading:p,rounding}=m.stroke
       const view=$('camera').value
-      if(view==='rearDrive'&&kind===(relay?'zero':'signs')){
+      if(view==='routing'&&m.stroke.mill?.route.direct&&kind===(relay?'subtract':'add')){
+        m.advance(relay?75:135)
+        break
+      }else if(view==='rearDrive'&&kind===(relay?'zero':'signs')){
         m.advance(150)
+        break
+      }else if(view==='differential'&&kind==='signs'&&(p.op==='-')===relay){
+        m.advance(270)
         break
       }else if(view==='signs'&&kind==='signs'){
         m.advance(270)
@@ -158,7 +185,7 @@ function nextMovement(relay=false){guarded(()=>{
       }else if(view==='resultSign'&&kind===(relay?'stamp':'zero')){
         m.advance(relay?145:180)
         break
-      }else if(view==='finishStops'&&(relay?kind==='stamp':rounding)){
+      }else if(['finishStops','outputDrive'].includes(view)&&(relay?kind==='stamp':rounding)){
         m.advance(relay?85:65)
         break
       }
@@ -281,16 +308,63 @@ function transferPanel(){
     $('next-transfer').textContent=first
     $('next-relay').textContent=second
     const view=$('camera').value,p=s.reading,f=t.test
-    const live=view==='rearDrive'?s.kind==='signs'||s.kind==='zero':view==='finishStops'?s.stamp||s.rounding:view==='resultSign'?s.stamp||s.kind==='zero':s.kind===view
+    const operatorView=view==='operation'||view==='keys'
+    const cardView=operatorView||view==='variable'||view==='pins'
+    const live=numberView()?s.numberPress:cardView?s.reader:view==='routing'?s.mill||s.stamp:view==='differential'?s.kind==='signs':view==='outputDrive'?s.stamp||s.rounding:view==='rearDrive'?s.kind==='signs'||s.kind==='zero':view==='finishStops'?s.stamp||s.rounding:view==='resultSign'?s.stamp||s.kind==='zero':s.kind===view
     $('stroke').disabled=!live
     $('stroke').value=live?m.phi:0
     let title,detail
-    if(!live){
+    if(numberView()){
+      $('next-transfer').textContent=live?.seats?'Next number':!live||m.position===0?
+        m.config.bootstrap?'Read V3':'Read V22':'Read number'
+    }
+    const selection=op=>['Add +','Subtract −','Multiply ×','Divide ÷']['+-*/'.indexOf(op)]
+    if(operatorView&&!live&&m.operation){
+      title='Mill · '+selection(m.operation.locked)+' held'
+      detail='Pins clear · Selector locked for this operation'
+    }else if(!live){
       title='Choose a stroke to inspect'
       detail='The machine will pause at the selected contact'
     }else if(view==='rearDrive'){
       title=s.kind==='zero'?'Accumulator · 16 fingers':'I and J · Sign probes'
       detail=f.label+' · '+f.travel.toFixed(2)+' mm'
+    }else if(numberView()){
+      const p=s.numberPress,f=t.number
+      const fields=p.seats?.map(x=>(x-1)/2)
+      const value=fields?.slice(3).join('')
+      title=fields?'V'+(10*fields[0]+fields[1])+' · '+(fields[2]?'−':'+')+
+        value.slice(0,3)+'.'+value.slice(3):'Number '+p.number+' · '+f.label
+      detail=s.setting?'Store '+s.axis+' · '+f.label:
+        (f.locked?'Locked':'Released')+' · '+(fields?f.label:'Rail '+f.rail.toFixed(2)+' mm')
+    }else if(operatorView){
+      const r=s.operation,frame=t.operation
+      const phase=m.phi<15?'Lift latch':m.phi<55?'Reset keys':m.phi<255?frame.label:
+        m.phi<270?'Lock key':m.phi<285?'Latched':m.phi<330?'Withdraw pins':'Pins clear'
+      title='Card '+String(r.number).padStart(2,'0')+' · '+(r.locked?selection(r.locked)+' held':phase)
+      detail=phase+' · Key travel '+Math.max(...frame.keys).toFixed(2)+' mm'
+    }else if(cardView){
+      const r=s.reader.route,reader=t.reader
+      const code=v=>'V'+v.id+(v.restore?' R':' C')
+      title='Card '+String(s.reader.number).padStart(2,'0')+' · '+(r?
+        code(r.a)+' / '+code(r.b)+' → '+r.dest.map(id=>'V'+id).join(', '):reader.label)
+      detail=(reader.locked?'Locked':'Released')+' · '+reader.label+' · '+reader.drive.toFixed(2)+' mm'
+    }else if(view==='routing'){
+      const train=s.mill?.route.train
+      const draw=train?.face==='draw'
+      const gate=s.choice?.order??s.counter?.order
+      const order=gate?(s.choice?.order?'I':'P')+(gate.notch>0?' > ':gate.notch<0?' < ':' = ')+'J':''
+      const driver=s.driver??(s.stamp?'Minus':s.rounding?'Round':'Count')
+      title=(draw?'Draw':'Return')+' · '+driver+' → '+s.axis+(order?' · '+order:'')
+      detail='Receiver '+(t.targetPlate*.3).toFixed(2)+' mm · '+(t.targetPlate===1?'Seated':t.targetPlate?'Moving':'Open')
+    }else if(view==='differential'){
+      const d=signPosition(s,t,f)
+      title=(p.op==='-'?'Reverse J':'Direct J')+' · '+(d.seat===1?
+        Math.abs(d.difference)>.375?'Opposed signs':'Matching signs':'Shoes clear')
+      detail='J '+d.direct.toFixed(2)+' → '+(p.op==='-'?d.reverse:d.direct).toFixed(2)+' mm · Δ '+d.difference.toFixed(2)+' mm'
+    }else if(view==='outputDrive'){
+      const drive=stopDrive(s,t.phi,!!s.stamp)
+      title=(s.stamp?'Minus cam':'Round cam')+' · '+(drive.gate===1?'Coupled':drive.gate?'Releasing':'Clear')
+      detail='Cam '+drive.lift.toFixed(2)+' mm · Bolt '+drive.travel.toFixed(2)+' mm'
     }else if(view==='signs'){
       const symbol=d=>d?'−':'+'
       title='I '+symbol(p.start[0])+' · J '+symbol(p.start[1])+(p.op==='-'?' · Reverse J':'')
@@ -300,7 +374,7 @@ function transferPanel(){
       title=p.which+(p.which==='P'?'[12]':'[0]')+' · Guard digit '+p.start[0]
       detail=f.slides[0].toFixed(2)+' mm · '+(!p.read?f.label:p.raise?'Round up one place':'Keep magnitude')
     }else if(s.kind==='zero'){
-      title='Accumulator · 16 zero pins'
+      title='Accumulator · 16 zero pins · Bar '+zeroBar(f.slides).toFixed(2)+' mm'
       detail=p.read?p.empty?'Zero · Keep plus':s.signRequest<0?'Nonzero · Set minus':'Nonzero · Keep plus':f.label
     }else{
       title=s.stamp?'Set minus · '+(36*t.signSteps).toFixed(1)+'°':'Round up · One tooth'
@@ -542,7 +616,7 @@ function animate(now){
     dirty=false
     try{
       if(barring){
-        const amount=Math.min(barring,Math.min(dt,100)*(m.phi<360?.042:.018))
+        const amount=Math.min(barring,Math.min(dt,200)*(m.phi<360 ? .05 : .02))
         try{m.rearm(amount)}catch(e){barring=0;throw e}
         barring-=amount
         if(barring<1e-8)barring=0

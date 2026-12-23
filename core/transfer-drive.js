@@ -1,5 +1,6 @@
 // [CONCEIVED] Positive selector rods, captured thrust forks, unilateral
 // zero stops and a reversing pinion driving a common friction drawbar.
+import {drivenSeat} from './routing.js'
 import {combThrow} from './control-train.js'
 import {pitch,tooth} from './contact.js'
 import {MechanicalFault} from './fault.js'
@@ -35,17 +36,19 @@ function missing(phi,remove,part,mate){
 }
 export function controls(route,t){
   const {input,output,restore,remove}=route,{phi}=t
-  const direction=-input.bank.side
+  const direction=route.setting?output.bank.side:-input.bank.side
   const push=rise(phi,30,60)
   // Ingress and accumulator stand on the same side. The Mill drives a
   // difference on the draw stroke or a sum on the restoring stroke.
   const mill=route.mill,reverse=mill===-1
   const release=1-rise(phi,180,210)
-  const source=fork(D.clutchGap*push*(restore&&!mill?1-rise(phi,315,345):release))
-  const receiver=route.clearing?fork(0):fork(D.clutchGap*(reverse?push*(1-rise(phi,105,120)):
-    mill?rise(phi,105,120)*release:push*release))
+  const head=route.train?.source
+  const source=route.setting?fork(0):fork(D.clutchGap*(head?drivenSeat(route,head+'.source',phi):
+    push*(restore&&!mill?1-rise(phi,315,345):release)))
+  const receiver=route.clearing?fork(0):fork(D.clutchGap*(route.train?drivenSeat(route,route.train.id,phi):
+    mill?drivenSeat(route,output.id+(reverse?'.draw':'.return'),phi):push*release))
   const insertion=rise(phi,0,30)*(1-(mill?rise(phi,105,120):rise(phi,210,240)))
-  const tip=12.5-(route.clearing?combThrow(input.id,phi,remove):D.catchTravel*insertion)
+  const tip=route.setting?12.5:12.5-(route.clearing?combThrow(input.id,phi,remove):D.catchTravel*insertion)
   const jaw=D.jawTravel*(1-rise(phi,0,30)*(1-rise(phi,345,360)))
   const opening=side=>side===direction?D.jawTravel:jaw
   const jaws=[-1,1].map(side=>D.axis+side*(4.5+opening(side)))
@@ -56,19 +59,20 @@ export function controls(route,t){
   const x=angle*D.pitchRadius
   const forward=phi>=60&&phi<=end,back=phi>=returnStart&&phi<=returnEnd
   if(forward||back){
-    for(const port of [input,output]){
+    for(const port of route.setting?[output]:[input,output]){
       missing(phi,remove,'selector.'+port.id,'fork rail')
       missing(phi,remove,'rod.'+port.id,'fork rail')
     }
     missing(phi,remove,back?'returnDrive':'crosshead','drive pinion')
     missing(phi,remove,'drivePinion','crosshead')
     missing(phi,remove,'homeJaw','crossbar')
-    missing(phi,remove,'catchRail.'+input.id,'zero stops')
-    if(forward&&(source.gap||receiver.seat!==Number(!route.clearing&&(!mill||reverse))||t.clutch!==1||tip>=D.orbit)||
+    if(!route.setting)missing(phi,remove,'catchRail.'+input.id,'zero stops')
+    const sourceFault=route.setting?source.seat||tip<=D.orbit+D.pinRadius:source.gap||tip>=D.orbit
+    if(forward&&(sourceFault||receiver.seat!==Number(!route.clearing&&(!mill||reverse))||t.clutch!==1)||
        back&&(receiver.seat!==Number(!!mill&&!reverse)||source.seat!==Number(restore)||
          t.clutch!==Number(!!mill)||tip<=D.orbit+D.pinRadius)||
        contact!==0)
-      throw new MechanicalFault(phi,input.id,output.id,'Transfer clutch out of phase','interlock')
+      throw new MechanicalFault(phi,input?.id??'number',output.id,'Transfer clutch out of phase','interlock')
   }
   return {phi,source,receiver,direction,tip,jaws,contact,angle,x,returnStart,
     peak:outward*D.pitchRadius,forward,back}
@@ -79,20 +83,25 @@ export function slide(route,c,i,initial,hardStop){
   const {phi,direction,forward,back}=c
   if(forward||back){
     const bridge='bridge.'+i
-    for(const part of [bridge,'shoe.'+i,'drawbar.'+i,'catch.'+input.id+'.'+i,'zeroPin.'+input.id+'.'+i])
+    const parts=[bridge,'shoe.'+i,'drawbar.'+i]
+    if(!route.setting)parts.push('catch.'+input.id+'.'+i,'zeroPin.'+input.id+'.'+i)
+    for(const part of parts)
       missing(phi,remove,part,'crosshead')
-    for(const port of [input,output]){
+    for(const port of route.setting?[output]:[input,output]){
       const key=port.id+'.'+i
       for(const part of ['clutch.','fork.','groove.'])missing(phi,remove,part+key,bridge)
     }
   }
   // Compute the first tangent on the decreasing-angle path. At contact
   // the pin centre is one pin radius from the blade's leading face.
-  const pin=zeroPin(initial,input.bank.side)
-  let start=Math.atan2(direction*pin.x,direction*pin.z)
-  if(start<0)start+=2*Math.PI
-  const tangent=Math.asin((D.pinRadius-D.catchX)/D.orbit)
-  const limit=hardStop??(start-tangent)*D.pitchRadius
+  let limit=hardStop
+  if(limit==null){
+    const pin=zeroPin(initial,input.bank.side)
+    let start=Math.atan2(direction*pin.x,direction*pin.z)
+    if(start<0)start+=2*Math.PI
+    const tangent=Math.asin((D.pinRadius-D.catchX)/D.orbit)
+    limit=(start-tangent)*D.pitchRadius
+  }
   // Dry friction carries a free slide. At either hard stop the shoe slips
   // along the bar. On reversal take up travel from that row's own stop.
   const reach=direction*c.peak

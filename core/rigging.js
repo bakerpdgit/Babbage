@@ -1,5 +1,6 @@
 // [CONCEIVED] A sliding double-faced clutch drives one cam pack at a
 // time. The common input pauses while the fork changes faces.
+import {pilot} from './routing.js'
 import {MechanicalFault} from './fault.js'
 
 const ease=x=>x*x*(3-2*x)
@@ -22,9 +23,8 @@ export function power(shift,phi,port,remove){
   const u=(edge-1.5)/2.5
   const part=edge<=1.5?0:edge>=4?edge:4*ease(u)+2.5*u*u*(u-1)
   const phase=phi<=180?part:360-part
-  const fork=(shift?-1:1)*throwY*travel
+  const {fork,slide}=pilot(shift,port,travel,remove,phi)
   const lower=Math.abs(fork+throwY)<eps,upper=Math.abs(fork-throwY)<eps
-  const slide=(port==='I'?-3:port==='J'?3:0)*travel
   const branch=Math.abs(slide+3)<eps?'I':Math.abs(slide-3)<eps?'J':null
   if(edge>=1.5){
     for(const name of ['input','fork','collar',shift?'index':'pickup'])

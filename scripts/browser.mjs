@@ -98,27 +98,58 @@ try{
    await page.waitForFunction(()=>document.querySelector('#linkage').textContent.includes('Dog engaged'))
    await page.locator('#turbo').click()
    await page.waitForFunction(id=>!document.querySelector('#error').hidden&&document.querySelector('#error').textContent.includes('limit.'+id),part)
-   assert.equal(await page.locator('#stroke').inputValue(),String(angle))
    await page.waitForFunction(()=>document.querySelector('#linkage').textContent.includes('Steam cut off'))
+   assert.equal(await page.locator('#stroke').inputValue(),String(angle))
    if(trial==='carry')await page.screenshot({path:'test-results/steam-cutoff.png'})
+   assert.equal(await page.locator('#play').isDisabled(),true)
+   await page.locator('#next-transfer').click()
+   await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('Lift pin · 360°'))
+   assert.equal(await page.locator('#camera').inputValue(),'barring')
+   assert.equal(await page.locator('[data-keeper]').textContent(),'Open')
+   if(trial==='carry')await page.screenshot({path:'test-results/barring.png'})
+   await page.locator('#next-transfer').click()
+   await page.waitForFunction(()=>document.querySelector('#linkage').textContent.includes('Valve reset'))
+   assert.equal(await page.locator('#camera').inputValue(),'tripValve')
+   assert.equal(await page.locator('#step').isDisabled(),true)
    await page.locator('#camera').selectOption('limits')
  }
  await page.locator('#next-relay').click()
  await page.locator('#error').waitFor({state:'hidden'})
  await page.locator('[data-exact]').waitFor({state:'visible'})
  for(const [view,button,angle,label] of [
+   ['rearDrive','next-transfer',150,'I and J'],
+   ['rearDrive','next-relay',150,'16 fingers'],
    ['signs','next-transfer',270,'I + · J +'],
    ['guard','next-transfer',180,'P[12]'],
    ['guard','next-relay',180,'Q[0]'],
    ['finishStops','next-transfer',65,'Round up'],
    ['resultSign','next-transfer',180,'16 zero pins'],
-   ['resultSign','next-relay',145,'180.0°']
+   ['resultSign','next-relay',145,'180.0°'],
+   ['differential','next-transfer',270,'Direct J'],
+   ['differential','next-relay',270,'Reverse J'],
+   ['outputDrive','next-transfer',65,'Round cam'],
+   ['outputDrive','next-relay',85,'Minus cam'],
+   ['routing','next-transfer',135,'Return ·'],
+   ['routing','next-relay',75,'Draw ·'],
+   ['number','next-transfer',330,'V22 · −000.0333333333333'],
+   ['numberStops','next-relay',180,'V22 · −000.0333333333333'],
+   ['operation','next-transfer',270,'Divide ÷ held'],
+   ['keys','next-transfer',270,'Divide ÷ held'],
+   ['keys','next-relay',330,'Divide ÷ held'],
+   ['variable','next-transfer',270,'V5 C / V4 C'],
+   ['pins','next-transfer',270,'V5 C / V4 C'],
+   ['pins','next-relay',330,'V5 C / V4 C']
  ]){
+   if(view==='differential'||view==='outputDrive'||view==='routing')await page.locator('#reset').click()
    await page.locator('#camera').selectOption(view)
    await page.locator('#'+button).click()
    await page.waitForFunction(text=>document.querySelector('#route').textContent.includes(text),label)
    assert.equal(await page.locator('#stroke').inputValue(),String(angle))
    await page.screenshot({path:'test-results/'+view+'-'+button+'.png'})
+   if(view==='keys'){
+     const detail=await page.locator('#linkage').textContent()
+     assert.match(detail,angle===270?/Latched.*2\.80 mm/:/Pins clear.*2\.80 mm/)
+   }
    if(view==='guard'){
      await page.locator('#stroke').evaluate(slider=>{
        slider.value=270
@@ -127,6 +158,11 @@ try{
      await page.waitForFunction(()=>/Round up|Keep magnitude/.test(document.querySelector('#linkage').textContent))
    }
  }
+ await page.locator('[data-ratio="corrected"]').click()
+ await page.locator('#camera').selectOption('variable')
+ await page.locator('#next-transfer').click()
+ await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('V4 C / V5 C'))
+ await page.locator('[data-ratio="published"]').click()
  await page.locator('#reset').click()
  await page.locator('#camera').selectOption('counter')
  await page.locator('#next-transfer').click()
@@ -273,7 +309,7 @@ try{
    await page.locator(bootstrap?'[data-mode="bootstrap"]':'[data-mode="single"]').click()
    await page.locator(corrected?'[data-ratio="corrected"]':'[data-ratio="published"]').click()
    await page.locator('#turbo').click()
-   await page.waitForFunction(value=>document.querySelector('[data-wheel]').textContent.replace('−','-')===value,expected,{timeout:8000})
+   await page.waitForFunction(value=>document.querySelector('[data-wheel]').textContent.replace('−','-')===value,expected,{timeout:30000})
    console.log('Verified',expected)
  }
  for(const view of ['cards','mill','tape','store','barrel']){

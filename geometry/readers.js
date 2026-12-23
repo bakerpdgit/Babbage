@@ -1,14 +1,14 @@
 import * as T from 'three'
+import {buildPress,punchedSheet,readerSupports} from './variable.js'
+import {punchOperation} from '../core/operation.js'
+import {punchVariable} from '../core/variable.js'
 import { engraving } from './carriage.js'
-import { ramp } from '../core/kinematics.js'
-import { symbol } from '../core/program.js'
 import { readout } from '../core/machine.js'
 
 const pi=Math.PI, quarter=pi/2
 const mod=(i,n)=>(i%n+n)%n
 
-// [CONCEIVED] Reusable letterpress surfaces. Transparent punch-outs reveal
-// the dark prism underneath. Each column encodes one field, low bit first.
+// [CONCEIVED] Reusable letterpress surfaces on perforated stock.
 function sheet(width,height){
   const canvas=document.createElement('canvas')
   canvas.width=width
@@ -33,37 +33,6 @@ function sheet(width,height){
     draw(ctx)
     map.needsUpdate=true
   }}
-}
-
-function punch(surface,title,fields,active){
-  surface.print([title,...fields,active].join('|'),ctx=>{
-    if(active){
-      ctx.strokeStyle='#ae4725'
-      ctx.lineWidth=9
-      ctx.strokeRect(16,16,508,288)
-    }
-    ctx.font='bold 54px Georgia'
-    ctx.fillText(title,270,61,436)
-    ctx.fillRect(38,98,464,2)
-    for(const x of [32,508])for(const y of [44,276])
-      ctx.clearRect(x-6,y-6,12,12)
-    fields.forEach((field,i)=>{
-      const x=54+(i+.5)*432/fields.length
-      for(let b=0;b<6;b++){
-        const y=125+30*b
-        ctx.beginPath()
-        ctx.arc(x,y,9,0,2*pi)
-        ctx.strokeStyle='#c3a471'
-        ctx.lineWidth=1.6
-        ctx.stroke()
-        if(field&(1<<b)){
-          ctx.globalCompositeOperation='destination-out'
-          ctx.fill()
-          ctx.globalCompositeOperation='source-over'
-        }
-      }
-    })
-  })
 }
 
 export function buildReaders(){
@@ -160,22 +129,22 @@ export function buildReaders(){
   // [CONCEIVED] Eight visible links over two equal square prisms. The
   // straight runs translate with the corners so link pitch stays at 34.
   const decks=[]
+  const presses=[]
   for(const [i,name] of ['OPERATION','VARIABLE','NUMBER'].entries()){
     const frame=group(root,-32+i*70,0,-10)
     const drums=[66,134].map(y=>{
       const drum=group(frame,0,y,0)
-      box(drum,iron,0,0,0,58,33,33)
-      for(const x of [-28,28])box(drum,bronze,x,0,0,2,33.4,33.4)
+      if(y===134){
+        presses[i]=buildPress(frame,drum,{gold,steel,brass,iron,bronze,red},name.toLowerCase())
+        return drum
+      }
+      box(drum,iron,0,0,0,48,33,33)
       cyl(drum,steel,0,0,0,3,68,quarter)
       return drum
     })
+    presses[i].mounts=readerSupports(frame,drums[0],{iron,bronze,brass,gold})
     for(const x of [-31,31]){
-      box(frame,iron,x,81,0,4,162,9)
       box(frame,brass,x,81,4.7,2,162,.6)
-      for(const y of [66,134]){
-        cyl(frame,brass,x,y,0,8,5,quarter)
-        cyl(frame,gold,x,y,0,5,6,quarter)
-      }
       for(const y of [5,15,162,173])cyl(frame,gold,x,y,0,4,6)
     }
     box(frame,iron,0,166,0,66,12,9)
@@ -183,13 +152,14 @@ export function buildReaders(){
     const links=Array.from({length:8},()=>{
       const link=group(frame,0,0,0),paper=sheet(540,320)
       const card=place(link,new T.Mesh(plane,paper.material),0,0,.4)
-      card.scale.set(54,32,1)
+      card.position.z=.33
       for(const x of [-26,26]){
-        box(link,bronze,x,0,0,1.7,34,.66)
+        box(link,bronze,x,0,0,1.7,31.3,.66)
         cyl(link,gold,x,17,0,1.35,4,quarter)
       }
-      return {link,paper}
+      return {link,paper,card}
     })
+    Object.assign(presses[i],{frame,links,drums})
     decks.push((position,print)=>{
       const whole=Math.floor(position),a=(position-whole)*quarter
       for(const drum of drums)drum.rotation.x=a
@@ -199,25 +169,25 @@ export function buildReaders(){
       points.forEach(([u,v],j)=>{
         const [b,c]=points[(j+1)%8]
         const n=whole-(j>4?j-8:j)
-        const {link,paper}=links[mod(n,8)]
+        const {link,paper,card}=links[mod(n,8)]
         link.position.set(0,(u+b)/2,(v+c)/2)
         link.rotation.x=Math.atan2(v-c,u-b)
-        print(paper,n)
+        print(paper,n,card)
       })
     })
   }
 
   // [CONCEIVED] Flag driven by the latched zero test and a sloping
   // proof sheet showing the four result columns at machine precision.
-  box(root,iron,153,40,-10,8,80,12)
-  cyl(root,brass,153,6,-10,11,12)
-  part(root,rod,gold,153,77,0,7,18,7,quarter)
-  const flag=group(root,153,77,10)
+  box(root,iron,163,40,-10,8,80,12)
+  cyl(root,brass,163,6,-10,11,12)
+  part(root,rod,gold,163,77,0,7,18,7,quarter)
+  const flag=group(root,163,77,10)
   box(flag,brass,0,22,0,4,48,3)
   box(flag,red,0,46,0,15,12,5)
   label(flag,'0',0,46,2.6,10,10)
-  box(root,iron,153,54,0,35,12,9)
-  label(root,'RUN-UP',153,54,4.6,34,10)
+  box(root,iron,163,54,0,35,12,9)
+  label(root,'RUN-UP',163,54,4.6,34,10)
   const desk=group(root,38,31,53)
   desk.rotation.x=-.76
   box(desk,iron,0,0,0,132,68,7)
@@ -238,45 +208,47 @@ export function buildReaders(){
   }
   batches.clear()
 
-  const seed=[[1,'1'],[2,'2'],[3,'4'],[21,'0.1666666666667'],[22,'-0.0333333333333'],[23,'0.0238095238095']]
-  const bootstrap=[[1,'1'],[2,'2'],[3,'1']]
-  return {root,update(m){
+  const [operation,variable,number]=presses
+  return {root,operation,variable,number,update(m,view){
     const {cards}=m.config
     setStuds(cards)
     const active=m.card?.number??0
     const indexing=m.stroke.kind==='index'
     const prior=indexing?(m.trace.at(-1)?.number??0):active
     const t=m.view
-    const position=prior+(active-prior)*t.index
+    const position=t.reader?.position??prior+(active-prior)*t.index
+    variable.update(t.reader,view)
+    operation.update(t.operation,view,m.operation)
     barrel.rotation.y=-position*step
     const word=coding[mod(Math.round(position)-1,25)]
     levers.forEach((arm,i)=>{
       const stud=(word & (1<<i))!==0
       arm.rotation.y=-((1-t.comb)*.88+t.comb*(stud ? .56 : 0))
     })
-    flag.rotation.z=m.runUp?0:.55
-    for(let i=0;i<2;i++)decks[i](position,(paper,n)=>{
+    // Keep the entire flag arc outboard of the number chain.
+    flag.rotation.z=m.runUp?0:-.55
+    for(let i=0;i<2;i++)decks[i](position,(paper,n,mesh)=>{
       const template=cards[mod(n-1,25)]
       const c=template.number===active?m.card:template
       const selected=c.number===active
-      if(i===0){
-        const op='+-*/'.indexOf(c.op)
-        punch(paper,'Nº '+String(c.number).padStart(2,'0')+'    '+symbol(c.op),
-          [c.number,1<<op,...[0,1,2,3].map(k=>Number(k===op)*63)],selected)
-      }else{
-        const code=v=>v.id+(v.restore?32:0)
-        punch(paper,'V'+c.a.id+'   V'+c.b.id+'   →   '+c.dest.join(', '),
-          [c.number,code(c.a),code(c.b),...c.dest],selected)
-      }
+      // Looking down the selector would otherwise show the preceding
+      // sheet directly behind the keys with a contradictory operator.
+      mesh.visible=i!==0||view!=='keys'||selected
+      const station=i===0?m.stroke.operation:m.stroke.reader
+      const held=i===0?m.operation:m.variable
+      const strip=n===station?.number?station:n===held?.number?held:null
+      const holes=strip?.holes??(i===0?punchOperation(c):punchVariable(c))
+      punchedSheet(mesh,paper,holes,c.number,selected,i===0?'operation':'variable')
+      mesh.position.x=strip?.offset??0
     })
-    const numbers=m.config.bootstrap?bootstrap:seed
-    const loading=m.stroke.kind==='load'
-    const feed=loading?m.cycle+ramp(m.phi,60,180):numbers.length
-    decks[2](feed,(paper,n)=>{
-      const [id,value]=numbers[mod(n-1,numbers.length)]
-      const counts=loading&&n===m.cycle+1?m.stroke.counts:
-        value.replace(/[-.]/g,'').padEnd(14,'0').padStart(16,'0').split('').reverse().map(Number)
-      punch(paper,'V'+id+'   '+value,[id,value.startsWith('-')?1:0,...counts],loading&&n===m.cycle+1)
+    const p=m.stroke.numberPress
+    number.update(t.number,view)
+    decks[2](t.number?.position??m.numbers.length,(paper,n,mesh)=>{
+      const active=p?.number===n
+      const holes=active?p.holes:m.numbers[mod(n-1,m.numbers.length)]
+      mesh.visible=view!=='numberStops'||active
+      punchedSheet(mesh,paper,holes,n,active,'number')
+      mesh.position.x=active?p.offset:0
     })
     const values=[21,22,23,24].map(i=>readout(m.axes['V'+i]))
     tape.print(values.join('|'),ctx=>{

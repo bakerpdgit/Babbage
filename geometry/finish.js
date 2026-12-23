@@ -1,7 +1,8 @@
 // [CONCEIVED] Rear collar plungers, retained slides, zero comb and
 // withdrawable stops at the first and seventeenth crossbars.
 import {snail} from './comparator.js'
-import {probes,stops,stopLift,trip,retained} from '../core/finish.js'
+import {stopDrive} from '../core/outputs.js'
+import {probes,stops,trip,retained} from '../core/finish.js'
 import {height} from '../core/transmission.js'
 import {tooth} from '../core/contact.js'
 
@@ -67,8 +68,7 @@ export function buildFinish({instances,cube,iron,brass,rim,steel,copper,amber}){
       for(const side of [-1,1])cheeks(-270,y+.5*side,63.5,1.5,.5,1)
     }
     for(const [i,key] of ['round','minus'].entries()){
-      const engaged=i?s.stamp:s.rounding
-      const lift=engaged?stopLift(t.phi):0
+      const lift=stopDrive(s,t.phi,!!i).travel/3
       const x=stops[key]+.75,y=height(i*16)
       bolt(x,y-5+3*lift,-60,1.5,6,1.5,0,lift===1)
       for(const side of [-1,1])guide(x+side*1.25,y-(i?5.5:5),-60,1,i?5:4,2)

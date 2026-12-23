@@ -93,3 +93,28 @@ export function transferFrame(s,t){
   return {...t,label,rows,drive,sourcePlate,targetPlate,offset:s.offset,active,load:active,
     rack:digits.map(r=>Math.abs(r.dx)),dest:digits.map(r=>r.forward),source:digits.map(r=>r.source)}
 }
+
+// [CONCEIVED] The card stops limit the common drawbars instead of
+// arresting a source wheel. Two millimetres at the press give one pitch.
+export function settingRoute(axis,remove=[]){
+  const output=ports.get(axis)
+  if(output?.bank!==store)throw new MechanicalFault(0,'number',axis,'Invalid number receiver')
+  return {setting:true,output,remove,restore:false}
+}
+export function settingFrame(s,t){
+  const route=s.setting,port=route.output
+  const drive=controls(route,t)
+  const rows=[]
+  for(let i=0;i<=signRow;i++){
+    const lane=i===signRow?2:18-i
+    const stop=i===signRow&&s.sign>0?0:(s.numberPress.seats[lane]-1)/2
+    const r=slide(route,drive,i,stop,pitch*stop)
+    const forward=nearInteger((pinionAngle(port,r.outward)-pinionAngle(port,0))/tooth)
+    if(forward<0||forward>stop||!Number.isFinite(forward)||port.id!==s.axis)
+      throw new MechanicalFault(t.phi,'number',s.axis,'Invalid setting travel')
+    rows.push({...r,forward})
+  }
+  const active=rows.filter(r=>drive.forward&&!r.stopped||drive.back&&!r.home).length
+  return {...t,drive,rows,offset:s.offset,active,load:active,targetPlate:drive.receiver.seat,
+    dest:rows.slice(0,signRow).map(r=>r.forward),signSteps:rows[signRow].forward,rack:rows.map(r=>r.dx)}
+}

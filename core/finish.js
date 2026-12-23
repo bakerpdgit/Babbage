@@ -1,6 +1,7 @@
 // [CONCEIVED] Back-facing probes read the stepped collars. At the rear,
 // digit 0 presents land 5 and digit 5 presents land 0. The trip lies
 // midway between lands 4 and 5. The same reversed sense reads ± wheels.
+import {registerDecision,guardEdge,checkDecision,signGate,stopDrive,boltSeat,socketFor} from './outputs.js'
 import {probeDrive} from './rear.js'
 import {land,comb} from './comparator.js'
 import {drive,zeroPin,controls,slide} from './transfer-drive.js'
@@ -14,11 +15,7 @@ export const probes=[
 ]
 export const readPhases=[0,30,60,90,120,150,180,210,240,270,300,315,330,345,360]
 export const stops={round:-303+pitch,minus:-303+5*pitch}
-export const trip=comb.rest-(land(4)+land(5))/2
-const ramp=(phi,a,b)=>{
-  const x=Math.max(0,Math.min(1,(phi-a)/(b-a)))
-  return x*x*(3-2*x)
-}
+export const trip=guardEdge
 function jam(phi,id,reason){
   throw new MechanicalFault(phi,'finish.'+id,'Mill selector',reason,'interlock')
 }
@@ -61,7 +58,7 @@ function verify(p,phi){
   if(!p.held||p.held.length!==p.start.length||p.held.some((v,i)=>
       !(Math.abs(v-limit(p.start[i],p.which==='zero'))<1e-8)))jam(phi,p.which,'Lost selector reading')
 }
-export function readStop(p,phi,axes){
+export function readStop(p,phi,axes,choice,swap=false){
   const f=readFrame(p,phi)
   const sign=p.which==='signs',zero=p.which==='zero'
   need(p.remove,phi,'drive','clamp','return',p.which)
@@ -78,20 +75,16 @@ export function readStop(p,phi,axes){
   if(phi===270){
     verify(p,phi)
     if(f.lock!==1||f.travel)jam(phi,'return','Feeler still engaged')
-    if(sign){
-      const [a,b]=p.held
-      // Reversing the second slide reflects its throw about mid-stroke.
-      const right=p.op==='-'?2*comb.rest-land(0)-land(5)-b:b
-      p.opposed=Math.abs(a-right)>(land(5)-land(0))/2
-      p.left=a>trip?-1:1
-      p.right=right>trip?-1:1
-    }else if(zero)p.empty=p.held.every(x=>x<12.675)
-    else p.raise=p.held[0]>trip
+    Object.assign(p,registerDecision(p,f.slides,phi))
+    const socket=socketFor(p,choice,swap,phi)
+    if(socket)p.socket=socket
     p.read=true
   }
   if(phi===360){
     verify(p,phi)
     if(!p.read||f.lock!==Number(p.which==='signs'||!!p.raise)||f.travel)jam(phi,p.which,'Incomplete selector cycle')
+    checkDecision(p,phi)
+    if(p.socket!==socketFor(p,choice,swap,phi))jam(phi,p.which,'Stop latch slipped during withdrawal')
     p.ready=true
   }
 }
@@ -108,20 +101,18 @@ export function checkSelection(s,phi){
   if(s.rounding){
     verify(s.rounding,phi)
     retained(s,phi,false)
-    if(!s.rounding.raise||s.rounding.held[0]<=trip)jam(phi,'round','Rounding trip lost')
+    if(!checkDecision(s.rounding,phi).raise)jam(phi,'round','Rounding trip lost')
   }
   if(s.stamp){
     verify(s.result,phi)
+    if(checkDecision(s.result,phi).empty||signGate(s.choice,s.swap,phi)>0)jam(phi,'minus','Sign veto lost')
     if(s.start.some((d,i)=>d!==s.result.start[i]))jam(phi,'zero','Accumulator moved after test')
   }
 }
 export function selectSign(p,swap=false){
   verify(p,360)
   if(!p.ready||p.which!=='signs')jam(360,'signs','Missing sign selection')
-  return p.op==='*'||p.op==='/'?(p.opposed?-1:1):swap?p.right:p.left
-}
-export function stopLift(phi){
-  return ramp(phi,0,30)*(1-ramp(phi,180,210))
+  return signGate(p,swap,360)
 }
 export function stopTravel(p,minus=false){
   verify(p,0)
@@ -129,6 +120,8 @@ export function stopTravel(p,minus=false){
   if(!p.ready||p.used||(minus?p.which!=='zero'||p.empty:!p.raise||p.held[0]<=trip))
     jam(0,id,'Unarmed output stop')
   need(p.remove,0,id,'stop')
+  checkDecision(p,0)
+  boltSeat(p,minus,0)
   return stops[id]-(drive.axis+3)
 }
 export function stampStroke(s,remove){
@@ -143,7 +136,7 @@ export function stampFrame(s,t,commit=false){
   const r=rows[signRow]
   const angle=pinionAngle(route.output,r.dx)-pinionAngle(route.output,r.outward)
   const steps=angle/tooth
-  if(t.phi>=60&&t.phi<=165&&stopLift(t.phi)!==1)jam(t.phi,'minus','Sign bolt absent')
+  if(t.phi>=60&&t.phi<=165&&stopDrive(s,t.phi,true).travel!==3)jam(t.phi,'minus','Sign bolt absent')
   if(t.phi>=145&&Math.abs(steps-5)>1e-8)jam(t.phi,'minus','Missed sign detent')
   if(commit&&t.phi===145)s.result.used=true
   return {...t,drive,rows,signSteps:steps,targetPlate:drive.receiver.seat,clutch:drive.receiver.seat,

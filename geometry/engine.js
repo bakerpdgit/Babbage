@@ -4,6 +4,8 @@ import { rackGeometry, gearGeometry, rackPreload, rackContact } from './gears.js
 import { stations, store, mill, crossbars, guides, height, signRow, pinionAngle, footWidth, guideWidth } from '../core/transmission.js'
 import { tooth } from '../core/kinematics.js'
 import { buildHeads } from './heads.js'
+import { buildRouting } from './routing.js'
+import { buildOutputs } from './outputs.js'
 import { buildRear } from './rear.js'
 import { buildTrain } from './train.js'
 import { buildReset } from './reset.js'
@@ -175,13 +177,17 @@ export function buildEngine(){
   root.add(heads.root)
   const rear=buildRear({brass,steel,rim,copper,iron,amber})
   root.add(rear.root)
+  const outputs=buildOutputs({brass,steel,rim,copper,iron,amber})
+  root.add(outputs.root)
+  const routing=buildRouting({brass,steel,rim,copper,iron,amber})
+  root.add(routing.root)
   const masked=[]
-  return {root,steam,train,heads,rear,update(m,near,view,row){
+  return {root,steam,train,heads,rear,outputs,routing,readers,update(m,near,view,row){
     for(const p of masked)p.visible=true
     masked.length=0
     const clearing=view==='resetGear',limits=view==='limits'
     const rearView=view==='rearDrive'
-    const finishing=['signs','guard','resultSign','finishStops'].includes(view)
+    const finishing=['signs','guard','resultSign','finishStops','differential','outputDrive'].includes(view)
     const overhead=view==='headDrive'
     const counting=['counter','countWheel','countKey'].includes(view)
     const comparing=['compare','beam','feeler'].includes(view)
@@ -198,7 +204,7 @@ export function buildEngine(){
     pinions.batch.geometry=near?fine:coarse
     const s=m.stroke,t=m.view
     const guardId=(s.reading?.which??s.rounding?.which)==='Q'?'Q':'P'
-    const showAxis=id=>view==='signs'?id==='I'||id==='J':view==='guard'?id===guardId:id==='A'
+    const showAxis=id=>['signs','differential'].includes(view)?id==='I'||id==='J':view==='guard'?id===guardId:id==='A'
     const drive=s.direction*(s.axis.startsWith('V')?1:-1)
     const travel=i=>t.rows?.[i]?.dx??(t.rack[i]||0)*drive
     const displacement=i=>s.axis==='P'&&i===16?0:travel(i)
@@ -228,7 +234,7 @@ export function buildEngine(){
     const sleeves={A:[],P:[],I:[],J:[],Q:[]}
     for(const [a,axis] of axes.entries()){
       const {x,z,id,offset=0,wheels}=axis
-      if(overhead&&!['J','I','P','Q'].includes(id)||counting&&id!=='J'&&id!=='Q'||comparing&&!['I','J','P'].includes(id)||isolated&&id!==only||probing&&id!=='I'&&id!=='J')continue
+      if(rearView&&!['I','J','A','P','Q'].includes(id)||overhead&&!['J','I','P','Q'].includes(id)||counting&&id!=='J'&&id!=='Q'||comparing&&!['I','J','P'].includes(id)||isolated&&id!==only||probing&&id!=='I'&&id!=='J')continue
       const active=id===s.axis,source=id===s.from||t.phi<36&&id===t.bank?.probe.port,driver=id===s.driver
       const wheel=m.axes[id],front=z>0
       axis.lamp.material=active||source||driver?amber:brass
@@ -237,7 +243,7 @@ export function buildEngine(){
       const selection=s.route||s.mill?(source?t.sourcePlate:active?t.targetPlate:0):active?t.clutch:0
       const exposed=s.route?(active||source):view==='selector'&&id==='V2'
       const tip=linked&&(!cut||exposed)?linkage.station(axis,selection,source||active&&!!s.reset):0
-      const signSteps=(s.reset||s.stamp)&&active?t.signSteps:signed&&active?signed.forward:signed&&source?signed.source:wheel.sign<0?5:0
+      const signSteps=(s.reset||s.stamp||s.kind==='load')&&active?t.signSteps:signed&&active?signed.forward:signed&&source?signed.source:wheel.sign<0?5:0
       signs[id]=signSteps
       axis.sign.rotation.y=signSteps*tooth
       for(const {y,i} of wheels){
@@ -292,7 +298,7 @@ export function buildEngine(){
     resetGear(s,t,sleeves,view==='engine'||clearing||limits)
     finish(s,t,signs,sleeves,view==='engine'||finishing||rearView)
     counters(s,t,sleeves.Q,!overhead&&!counting&&!clearing&&view!=='engine',view==='counter'?(s.counter?.row??0):16)
-    comparator(s,t,sleeves,!overhead&&!comparing&&view!=='engine'&&view!=='guard',view==='guard')
+    comparator(s,t,sleeves,!rearView&&!overhead&&!comparing&&view!=='engine'&&view!=='guard',view==='guard')
     controls(s,t,cut||isolated)
     pickup(s,t,displacement,cut||isolated)
     decade(t,s,cut||isolated)
@@ -306,12 +312,16 @@ export function buildEngine(){
     }
     heads.update(s,t,view)
     rear.update(m,t,view)
-    readers.update(m)
+    outputs.update(m,t,view)
+    routing.update(m,t,view)
+    readers.update(m,view)
     const controlView=['controls','coupling','takeup','shuttle'].includes(view)
     const powerView=['steam','shaft','camTrain','tripValve','barring'].includes(view)
-    if(view==='decade'||probing||controlView||powerView||rearView||overhead||comparing||counting||finishing||clearing||limits){
+    if(view==='routing'||view==='decade'||probing||controlView||powerView||rearView||overhead||comparing||counting||finishing||clearing||limits){
       for(const p of root.children){
-        const visible=p===rear.root||p===heads.root||p===train.root|| (rearView?p.name.startsWith('Finish ')||p===headRail:overhead?/^(Compare |Counter )/.test(p.name)||['Figures','Collars','Zero pins','Split pinions','Clutch faces','Sliding hubs'].includes(p.name)||
+        const visible=p===routing.root||p===outputs.root||p===rear.root||p===heads.root||p===train.root|| (view==='routing'?false:rearView?p.name.startsWith('Finish ')&&p.name!=='Finish stops'||p===headRail||
+          ['Figures','Collars','Zero pins','Split pinions','Clutch faces','Sliding hubs','Compare snails'].includes(p.name)||
+          axes.some(a=>['I','J','A','P','Q'].includes(a.id)&&(p===a.axle||p===a.foot||p===a.sign)):overhead?/^(Compare |Counter )/.test(p.name)||['Figures','Collars','Zero pins','Split pinions','Clutch faces','Sliding hubs'].includes(p.name)||
           axes.some(a=>['I','J','P','Q'].includes(a.id)&&(p===a.axle||p===a.foot||p===a.sign)):
           limits?p.name.startsWith('Reset ')||['Mill wires','Mill uprights','Mill lifting pieces','Mill bridges','Mill guides'].includes(p.name):
           clearing?p.name.startsWith('Reset ')||['Figures','Collars','Zero pins','Zero catches','Catch rails',
@@ -319,6 +329,7 @@ export function buildEngine(){
             'Thrust necks','Thrust lips','Selector forks','Fork backs','Selector rods'].includes(p.name)||
             axes.some(a=>p===a.axle||p===a.foot||p===a.sign):
           view==='finishStops'?['Finish stops','Finish standards','Finish guides','Crossbars'].includes(p.name):
+          view==='outputDrive'?false:
           finishing?view==='signs'&&p===headRail||p.name.startsWith('Finish ')&&
             (view==='resultSign'?['Finish zero fingers','Finish flags','Finish cheeks','Finish standards'].includes(p.name):
               !['Finish zero fingers','Finish flags','Finish cheeks','Finish stops'].includes(p.name))||
@@ -345,6 +356,10 @@ export function buildEngine(){
         if(!visible&&p.visible){masked.push(p);p.visible=false}
       }
     }
-    return {gap:Math.max(0,gap),active:t.active,load:t.load}
+    // In the clutch cutaway include the coupled control paths even
+    // when every rack has already reached its individual stop.
+    const paths=view==='routing'&&t.phi>=24&&t.phi<=216?
+      (s.mill?1+Number(s.mill.route.direct):Number(!!s.stamp)):0
+    return {gap:Math.max(0,gap),active:t.active+paths,load:t.load}
   }}
 }

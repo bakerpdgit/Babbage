@@ -124,7 +124,7 @@ export function inventory(engine){
   for(const child of engine.root.children){
     // The crank extension crosses both beds. Its dedicated audit uses
     // this inventory together with the steam parts and guided lines.
-    if(child.userData.steamPlant||child.userData.controlTrain||child.userData.headDrive||child.userData.rearDrive)continue
+    if(child.userData.steamPlant||child.userData.controlTrain||child.userData.headDrive||child.userData.rearDrive||child.userData.outputs||child.userData.routing)continue
     child.traverseVisible(o=>{
       if(!o.isMesh)return
       for(let k=0;k<(o.isInstancedMesh?o.count:1);k++){
@@ -301,7 +301,7 @@ export function verifyMates(parts){
 // Verify that the rendering obeys the assumptions behind the swept boxes.
 // No actuator may change its body assignment or disappear partway through.
 export function verifyPose(home,now,m){
-  const t=m.view,{input,output}=m.stroke.route
+  const t=m.view,{input,output}=m.stroke.route??m.stroke.setting
   const hubs=new Map()
   for(const p of now)if(p.hex==='shaft')hubs.set([p.x,p.z,Math.round(p.y/16)].join(),p)
   if(home.length!==now.length)throw Error('Assembly cardinality changed')
@@ -336,12 +336,12 @@ export function verifyPose(home,now,m){
       case 'jaw':x=t.drive.jaws[p.k];break
       case 'crosshead':x+=t.drive.x;break
       case 'catch':
-        if(Math.abs(x-input.x)<4&&Math.sign(z)===Math.sign(input.z))
+        if(input&&Math.abs(x-input.x)<4&&Math.sign(z)===Math.sign(input.z))
           z+=input.bank.side*(12.5-t.drive.tip)
         break
       case 'selector':{
         const local=port=>Math.abs(x-port.x)<7&&Math.abs(z-port.z)<17
-        if(local(input))y-=t.drive.source.drop
+        if(input&&local(input))y-=t.drive.source.drop
         if(local(output))y-=t.drive.receiver.drop
         break
       }

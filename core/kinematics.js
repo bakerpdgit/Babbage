@@ -1,11 +1,14 @@
 // [CONCEIVED] Master-shaft timing in degrees. Nine separate rack pitches, then
 // a sensing interval, withdrawal, and one common stroke of the carry sectors.
+import {numberFrame} from './number.js'
+import {operationFrame} from './operation.js'
+import {readerFrame,advanceFraction} from './variable.js'
 import {resetFrame} from './reset.js'
 import {readFrame,stampFrame} from './finish.js'
 import {counterFrame} from './counter.js'
 import {balance} from './comparator.js'
 import {pitch} from './contact.js'
-import {transferFrame} from './transmission.js'
+import {transferFrame,settingFrame} from './transmission.js'
 import {millFrame} from './mill.js'
 import {shiftFrame,selector} from './decade.js'
 export {pitch,tooth} from './contact.js'
@@ -40,7 +43,7 @@ export function timing(phi, kind) {
     restored:Math.floor(back)+ramp(back%1,0,1),
     returnClutch:transfer?lift(phi,210,255,315,345):0,
     reset:ramp(phi,330,360),
-    index:indexing?ramp(phi,60,180):0,
+    index:indexing?advanceFraction(phi):0,
     comb:indexing?1-lift(phi,0,30,210,255):1
   }
 }
@@ -68,6 +71,19 @@ export function interlock(t) {
 export function pose(s,phi) {
   const t=timing(phi,s.kind)
   interlock(t)
+  if(s.numberPress){
+    t.number=numberFrame(s.numberPress,s.kind==='load',phi)
+    t.label=t.number.label
+    if(s.setting)return settingFrame(s,t)
+    if(s.kind==='number')return {...t,travel:0,clutch:0,engaged:false,dest:s.start,rack:s.counts,
+      offset:s.offset,active:t.number.drive?t.number.tips.length:2,load:t.number.drive?2:0}
+  }
+  if(s.reader){
+    const reader=readerFrame(s.reader,phi)
+    const operation=operationFrame(s.operation,phi)
+    return {...t,reader,operation,label:reader.label,travel:0,dest:s.start,rack:s.counts,offset:s.offset,
+      active:reader.drive?reader.tips.length+operation.tips.length:reader.locked?0:4,load:reader.drive?2:0}
+  }
   if(s.reset)return resetFrame(s,t)
   if(s.reading){
     const test=readFrame(s.reading,phi)
@@ -86,6 +102,10 @@ export function pose(s,phi) {
   if(s.route)return transferFrame(s,t)
   if(s.mill)return millFrame(s,t)
   const rack=s.counts.map(d=>Math.min(d,t.travel))
+  if(s.kind==='load'){
+    t.signSteps=s.sign<0?Math.min(5,t.travel):0
+    rack[16]=t.signSteps
+  }
   const sector=s.sectors.map(x=>x?t.carry:0)
   const dest=s.start.map((d,i)=>d+s.direction*(rack[i]+sector[i]))
   const index=s.kind==='shift'?shiftFrame(s,phi):null
