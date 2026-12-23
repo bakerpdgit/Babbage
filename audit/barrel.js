@@ -244,7 +244,7 @@ export function auditBarrel(step=.5){
     poses:0,contacts:0,turns:0,cards:0,edges:[],entries:{}}
   const {count,adjacent,segments,pairs}=setup.drive
   Object.assign(stats,{driveParts:count,driveNeighbours:adjacent,conduitSegments:segments,
-    drivePairs:pairs.length,drivePoses:0,fenceReadings:0,bankContacts:0,retainedReadings:0,camContacts:0,rollerContacts:0})
+    drivePairs:pairs.length,drivePoses:0,profileContacts:0,selectedContacts:0,fenceReadings:0,bankContacts:0,retainedReadings:0,camContacts:0,rollerContacts:0})
   function drive(f,phi){
     // The other rear probes have their own audits. Park their followers
     // while checking shaft registration through every transmitted angle.
@@ -257,6 +257,10 @@ export function auditBarrel(step=.5){
   const m=new Machine({bootstrap:true}),seen=new Set(),paths=new Set(),changes=new Set()
   const angles=new Set([...cardStops,0,30,60,180,210,240,255,270,273,330,345,355,356,357,357.125,357.5,359,359.25,360])
   for(let a=0;a<360;a+=step)angles.add(a)
+  // Include selector travel and each profile edge in the short
+  // clamp and lifting strokes, including intermediate flank contacts.
+  for(const a of [5.25,5.5,250.5,251,270.125,270.25,270.375,354.5,354.75])angles.add(a)
+  for(let a=356;a<=360;a+=1/16)angles.add(a)
   const dense=[...angles].sort((a,b)=>a-b)
   while(!m.done){
     const p=m.stroke.barrel
@@ -301,7 +305,7 @@ export function auditBarrel(step=.5){
       }
     }
   }
-  if(!stats.rollerContacts||stats.drivePoses!==stats.poses||stats.cards!==84||!Array.from(operators).every(op=>stats.entries[op])||
+  if(!stats.selectedContacts||stats.profileContacts!==5*stats.poses||!stats.rollerContacts||stats.drivePoses!==stats.poses||stats.cards!==84||!Array.from(operators).every(op=>stats.entries[op])||
     seen.size!==48||!stats.contacts||m.barrel.address)throw Error('Incomplete barrel sweep')
   stats.keyedPaths=paths.size
   stats.keyChanges=changes.size

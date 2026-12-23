@@ -1,3 +1,4 @@
+import {latchGate} from './decoder-power.js'
 // [CONCEIVED] A two-millimetre wire lift lets the keeper slip under
 // the cap. It must retain the cap after the wire has fallen away.
 import {MechanicalFault} from './fault.js'
@@ -79,7 +80,7 @@ export function rearm(m,travel){
   // A width trip can interrupt the decision at 270 degrees. Manual
   // barring selects the retained flat on both scales, keeping the
   // roller on centre. Never manufacture a powered branch decision.
-  if(s.barrel?.late&&s.barrel.to===null)s.barrel.to=s.barrel.word.command
+  if(s.barrel?.late&&s.barrel.to===null)latchGate(s.barrel,0,phi)
   s.recovery=recovery
   m.phi=phi
   if(position===recovery.total){

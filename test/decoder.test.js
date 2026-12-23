@@ -9,7 +9,7 @@ import {inspectDrive} from '../audit/barrel-drive.js'
 
 function plan(id=15){
   const p=barrelTurn(readComb(id,studs[id]),[0,0,0,2.8],id===0)
-  if(p.late)p.to=p.word.next
+  if(p.late){p.gate=1;p.to=p.word.next}
   return p
 }
 

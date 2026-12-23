@@ -42,7 +42,7 @@ The regression tests break individual cables, pulleys, return springs and select
 
 | Report in `test-results/` | Coverage |
 | --- | --- |
-| [`barrel.json`](barrel.md) | 410 barrel and 1,590 drive and decoder parts, 48 transitions, 53,556 poses, 4,098 lug contacts, 428,448 cam readings and 7,140 roller contacts |
+| [`barrel.json`](barrel.md) | 410 barrel and 1,836 drive and decoder parts, 48 transitions, 57,804 poses, 4,348 lug contacts, 462,432 main cam readings, 289,020 decoder cam readings and 7,140 roller contacts |
 | [`number.json`](number.md) | 26 reads and settings, 11,261 poses, 2,049,502 pin positions, 213,959 stop positions and 286 transmission checks |
 | [`operation.json`](operation.md) | 84 reads, 6,126 poses, 61,260 pin inspections, 24,504 key checks and 1,716 latch seats |
 | [`variable.json`](variable.md) | 85 card reads, 4,666 poses, 559,920 pin inspections and 10,200 individual latch readings |

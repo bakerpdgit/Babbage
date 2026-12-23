@@ -1,5 +1,6 @@
 // [CONCEIVED] Overhead shaft, paired cams, push-pull lines and face drive.
 // Dimensions are installed millimetres. The observer looks along -Z.
+import {buildPower} from './decoder-power.js'
 import {buildDecoder} from './decoder.js'
 import {buildLever} from './lever.js'
 import * as T from 'three'
@@ -40,7 +41,7 @@ export function buildBarrelDrive({iron,brass,steel,copper,rim,amber}){
     return o
   }
   // Tangent to both shafts. The rear shaft ends at X = -66.
-  conduit('shaft','Takeoff',[[-66,311,16],[-28,311,16],[-28,311,55],[27,311,55]],1.5,16)
+  conduit('shaft','Takeoff',[[-66,311,16],[-28,311,16],[-28,311,55],[-9,311,55]],1.5,16)
   const axle=rod('shaft','Camshaft',steel,79.5,311,55,1.5,105,0)
   for(const x of [31,108]){
     box('Tower '+x,iron,x,134,9,4,268,4)
@@ -170,6 +171,7 @@ export function buildBarrelDrive({iron,brass,steel,copper,rim,amber}){
   box('Upper tie',iron,138,348,49.25,3,4,3.5)
   box('Upper post',iron,161,348,50.25,3,4,5.5)
   box('Guide web',iron,152.4,353.5,55,9.2,5,4)
+  const power=buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,copper,rim,amber})
   const decoder=buildDecoder({block,rod},{brass,copper,iron,rim,steel,amber})
   const lever=buildLever({block,rod},{brass,copper,iron,rim,steel,amber})
   for(const side of [-1,1])box('Slot '+side,brass,146.8,354,55+side*1.9,2,8,2.2)
@@ -205,6 +207,7 @@ export function buildBarrelDrive({iron,brass,steel,copper,rim,amber}){
     ram.position.y=359.5-d.outputs.fork
     lever(d)
     decoder(f)
+    power(f)
     plunger.scale.y=3+d.outputs.fork
     plunger.position.y=362.5-d.outputs.fork/2
   }

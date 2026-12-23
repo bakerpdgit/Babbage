@@ -323,7 +323,7 @@ export function buildEngine(){
     if(barrelDrive.root.visible)barrelDrive.update(t.barrel)
     const controlView=['controls','coupling','takeup','shuttle'].includes(view)
     const powerView=['steam','shaft','camTrain','tripValve','barring'].includes(view)
-    const barrelView=['barrelCams','faceDrive','barrelRods','ratioLever','decoder','bankLever'].includes(view)
+    const barrelView=['barrelCams','faceDrive','barrelRods','ratioLever','decoder','bankLever','decoderCams','gauge','reels'].includes(view)
     if(barrelView||view==='routing'||view==='decade'||probing||controlView||powerView||rearView||overhead||comparing||counting||finishing||clearing||limits){
       for(const p of root.children){
         const visible=barrelView?p===barrelDrive.root||p===readers.barrel.root||p===readers.root||p===rear.root:p===routing.root||p===outputs.root||p===rear.root||p===heads.root||p===train.root|| (view==='routing'?false:rearView?p.name.startsWith('Finish ')&&p.name!=='Finish stops'||p===headRail||

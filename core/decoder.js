@@ -52,48 +52,30 @@ export function proveDecoder(p,phi){
 // The reading carriage follows the comb away from the drum before the
 // old word is released. At changeover the spring-loaded slides first
 // return to zero, then meet the already seated tails on the way in.
-export function registerFrame(p,phi,held,bits,seat,select){
+export function registerFrame(p,phi,held,bits,seat,gear){
   const exchange=p&&phi>=356
-  const back=p?5*rise(phi,0,5)*(1-rise(phi,357.5,359)):0
+  const {back,open,depth}=gear
+  if(p){
+    if(seat<1&&back!==5)jam(phi,'trayLink','Comb withdrawal against tray')
+    if(phi>=357.125&&phi<=359&&(open!==1||depth!==0))
+      jam(phi,'clampLink','Slide change against closed clamp or fence')
+    if(phi>=359.25&&(back!==0||open!==0))jam(phi,'bailLink','Fence drop before registration')
+  }
   const word=p?.word??held
-  const depth=exchange?2*(1-rise(phi,356,357)+rise(phi,359.25,360)):2+2*select
   let slides=word.slides,drops=word.drops
   if(exchange&&phi>=357){
     if(seat!==1)jam(phi,'retainer','Attempted pickup before comb seating')
     slides=slides.map((v,i)=>Math.max(v*(1-rise(phi,357.125,357.5)),(bits&(1<<i)?pitch:0)-back))
     drops=phi>=359?decode(slides,phi):[-1,-1,-1]
   }
-  const open=exchange?rise(phi,357,357.125)*(1-rise(phi,359,359.25)):0
   return {back,slides,drops,depth,open}
 }
 
-// The first carriage shifts the scale datum under the retained command.
-// The second runs to a successor stop measured from that moving datum.
-// During a scanning hold the same stop is used for both carriages.
-export function settingFrame(p,phi,bank){
-  if(!p)return {datum:0,pickup:0,setting:0,lock:0}
-  const [id,a,b]=p.word.drops
-  const target=p.entry?p.lane:p.to
-  if(target!=null&&!p.entry&&target!==a&&target!==b&&target!==id)
-    jam(phi,'scale','No selected successor stop')
-  if(target==null&&phi>270)jam(phi,'scale','No branch stop')
-  const [start,arrive,engage,release,clear,home]=bank
-    ?[270,272.5,273,345,345.5,355]:[5,13,15,230,232,250]
-  const factor=rise(phi,start,arrive)*(1-rise(phi,clear,home))
-  const lock=rise(phi,arrive,engage)*(1-rise(phi,release,clear))
-  const origin=lanes[id].stops[bank],end=lanes[target??id].stops[bank]
-  const datum=-origin*factor
-  const pickup=datum+end*factor
-  if(lock&&(datum+origin!==0||pickup-datum!==end))jam(phi,'scale','Unregistered scale locks')
-  return {datum,pickup,setting:end-origin,lock}
-}
-
-export function bankFrame(p,phi){
+export function bankFrame(p,depth){
   const bank=p?lanes[p.word.drops[0]].bank:-1
   // A 2 mm proving drop brings the toe to its rail. A further 2 mm
   // operates the 2:1 pull. The other bank remains against its stop.
-  const depth=p?2+2*rise(phi,0,5)*(1-rise(phi,355,356)):2
-  const rails=[0,1].map(i=>i===bank?2*(depth-2):0)
+  const rails=[0,1].map(i=>i===bank?2*Math.max(0,depth-2):0)
   return {bank,rails,select:Math.max(...rails)/4}
 }
 

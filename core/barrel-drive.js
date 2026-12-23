@@ -1,6 +1,7 @@
 // [CONCEIVED] The common crank turns the reader shaft and its returning
 // rear shaft. A second flexible coupling continues that shaft in +X.
-import {bankFrame,settingFrame,forkPose,proveDecoder} from './decoder.js'
+import {timingGear,transmission,provePower} from './decoder-power.js'
+import {bankFrame,forkPose,proveDecoder} from './decoder.js'
 import {crankAngle} from './steam.js'
 import {needDrive} from './heads.js'
 import {rise} from './control-train.js'
@@ -23,7 +24,7 @@ export const cams=tracks.flatMap(([id,x,h,early,late])=>[early,late].map((timing
   id,name:id+(k?'.late':'.early'),x:x+(k?3:-3),h,late:!!k,timing,radii:cut(h,timing)
 })))
 export const driveStops=[false,true].map(late=>[...new Set([
-  5,...(late?[270,272.5,345.5]:[13,232,250]),355,356,357,357.125,357.5,359,359.25,360,...cams.filter(c=>c.late===late).flatMap(c=>c.timing)
+  5,...(late?[270,270.375,272.5,345.5,354.5]:[5.5,13,232,250,251]),355,356,357,357.125,357.5,359,359.25,360,...cams.filter(c=>c.late===late).flatMap(c=>c.timing)
 ])].sort((a,b)=>a-b))
 function jam(phi,id,why){
   throw new MechanicalFault(phi,'barrel.'+id,'barrel drive',why,'interlock')
@@ -58,9 +59,11 @@ export function barrelDrive(p,phi){
   if(p){
     checkLinks(p,phi)
     proveDecoder(p,phi)
+    provePower(p,phi)
   }
   const angle=crankAngle(phi)
-  const {bank,rails,select}=bankFrame(p,phi)
+  const gear=timingGear(p,phi)
+  const {bank,rails,select}=bankFrame(p,gear.depth)
   const lifts=cams.map(c=>throwAt(c,angle))
   const outputs={}
   for(let i=0;i<cams.length;i+=2){
@@ -70,9 +73,10 @@ export function barrelDrive(p,phi){
   }
   const cam=cams[6+Math.max(0,bank)]
   const [,on,off]=cam.timing
-  const {datum,pickup,setting,lock}=settingFrame(p,phi,bank)
+  const train=transmission(p,phi,gear,bank)
+  const {pickup,lock}=train
   const {radius,reach,tilt}=forkPose(outputs.fork,pickup)
-  if(outputs.fork&&(lock!==1||pickup!==setting))jam(phi,'pickup','Moving pickup on inclined beam')
+  if(outputs.fork&&lock!==1)jam(phi,'pickup','Moving pickup on inclined beam')
   const pressed=outputs.clutch===1
   if(pressed&&(outputs.bolt!==4||outputs.comb!==5||outputs.fork!==2))
     jam(phi,'clutch','Contact before release or ratio setting')
@@ -87,11 +91,11 @@ export function barrelDrive(p,phi){
   if(p&&phi>off){
     const release=crankAngle(off)
     if(throwAt(cam,release)!==1)jam(phi,'clutch','Short driving arc')
-    driveRadius=forkPose(throwAt(cams[bank],release),settingFrame(p,off,bank).pickup).radius
+    driveRadius=forkPose(throwAt(cams[bank],release),transmission(p,off,timingGear(p,off),bank).pickup).radius
   }
   const transmitted=arc*driveRadius/rollerRadius/flatAngle
   // Remove roundoff at exact half-pitch and full-pitch readings.
   const half=Math.round(2*transmitted)/2
   const steps=Math.abs(half-transmitted)<1e-12?half:transmitted
-  return {angle,bank,select,rails,lock,datum,pickup,reach,tilt,lifts,outputs,radius,setting,pressed,steps}
+  return {angle,bank,select,rails,gear,...train,reach,tilt,lifts,outputs,radius,pressed,steps}
 }

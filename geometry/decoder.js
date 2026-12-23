@@ -33,7 +33,7 @@ export function buildDecoder({block,rod},{brass,copper,iron,rim,steel,amber}){
     const bar=box('Bail '+j,brass,154,y+10,126.5,31,1,2)
     bails.push(bar)
   }
-  const spine=box('Bail back',steel,154,74,128,2,62,1)
+  const spine=box('Bail back',steel,139.25,74,128,.5,62,1)
   for(const y of [42,112]){
     part(tray,'Runner '+y,brass,170.75,y,125,2.5,2,9)
     for(const k of [-1,1])box('Runner stop '+y+' '+k,iron,171,y+k*2,125,2,2,10)

@@ -2,6 +2,7 @@
 // [CONCEIVED] 32 flats, four entry lugs and a sixteen-finger reading head.
 // Positive positions are reached only by running up to a selected lug.
 // All arithmetic flats lie on the return side of the home position.
+import {latchGate} from './decoder-power.js'
 import {decode,registerFrame,pitch,lanes,proveDecoder} from './decoder.js'
 import {MechanicalFault} from './fault.js'
 import {operators,keyTravel} from './operation.js'
@@ -69,24 +70,28 @@ export function barrelTurn(word,keys,entry,remove=[]){
   const lane=keyStops(keys)
   if(entry&&word.command!==0||!entry&&!word.command)jam(0,'home','Barrel out of register')
   const late=!!lanes[word.drops[0]].bank
-  return {word,keys,entry,remove,lane,late,to:entry?lane:late?null:word.next}
+  const p={word,keys,entry,remove,lane,late,to:null,gate:null}
+  if(!late)latchGate(p,entry?3:1,0)
+  return p
 }
 
 // Only a completed mechanical reading can release a conditional index.
 // Repeating the same track advances a scanning head, not the cards.
-function destination(s,p){
-  const {command:id,next,alternate}=p.word
-  const hold=()=>id
+function branchField(s,p){
+  const id=p.word.drops[0]
+  // The selected dog is a channel, independent of the number on its
+  // fence. A hold uses the command fence even if two addresses agree.
+  const hold=0,next=1,alternate=2
   switch(id){
     case 1:case 2:return opposition(s.reading,270)?alternate:next
-    case 5:return scanComplete(s.probe)?next:hold()
+    case 5:return scanComplete(s.probe)?next:hold
     case 8:return s.counter.blocked?alternate:next
     case 11:case 18:return s.shift===0?alternate:next
-    case 12:return s.probe.last?next:hold()
+    case 12:return s.probe.last?next:hold
     case 14:case 24:return s.reading.socket==='round'?alternate:next
-    case 15:return s.counter.blocked?hold():next
+    case 15:return s.counter.blocked?hold:next
     case 19:case 28:
-      if(!scanComplete(s.probe))return hold()
+      if(!scanComplete(s.probe))return hold
       return orderOf(s.probe.order,270)<0?alternate:next
     case 22:return s.offset===0?alternate:next
     case 26:return s.reading.socket==='minus'?alternate:next
@@ -117,7 +122,7 @@ export function barrelFrame(p,phi,held){
     if(p.remove.includes('barrel.stud.'+address+'.'+i))bits&=~(1<<i)
   // The 5 mm approach closes the 2.5 mm stud gap before raising a pin.
   const travel=Math.max(0,5*seat-2.5)
-  const register=registerFrame(p,phi,held??p?.word??home(),bits,seat,drive.select)
+  const register=registerFrame(p,phi,held??p?.word??home(),bits,seat,drive.gear)
   const frame={drive,register,position:angle,seat,bolt,address,moving,bits,travel,lane:p?.lane??4,
     label:moving?'Index':seat===1?'Comb seated':seat?'Move comb':bolt?'Move detent':'Comb clear'}
   checkBarrel(frame,phi)
@@ -130,8 +135,8 @@ export function barrelStop(m,s,phi){
   if(p.late&&phi>=270){
     if(p.to===null){
       if(phi!==270)jam(phi,'branch','Missed branch latch')
-      p.to=destination(s,p)
-    }else if(phi===360&&p.to!==destination(s,p))jam(phi,'branch','Slipped branch latch')
+      latchGate(p,branchField(s,p),phi)
+    }else if(phi===360&&p.gate!==branchField(s,p))jam(phi,'branch','Slipped branch latch')
   }
   const f=barrelFrame(p,phi)
   if(phi!==360)return

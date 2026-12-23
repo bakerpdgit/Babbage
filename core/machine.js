@@ -330,14 +330,16 @@ export class Machine {
     const b=f.barrel
     // Both sets of knives follow the shaft, even when the spacers
     // leave their crossheads parked.
-    const lifted=b.drive.lifts.filter(h=>h>0).length
+    const lifted=b.drive.lifts.filter(h=>h>0).length+b.drive.gear.throws.filter(h=>h>0).length
     f.active+=lifted+Number(b.drive.pressed)
     f.load+=lifted+Number(b.drive.pressed)
     if(this.stroke.barrel){
       const springs=b.travel?b.bits.toString(2).replaceAll('0','').length:0
       const moving=Number(b.moving||b.seat>0&&b.seat<1||b.bolt>0&&b.bolt<1)
-      f.active+=springs+moving
-      f.load+=springs+moving*(b.moving?3:1)
+      const gauges=b.drive.drive>0?4:0
+      const register=Number(b.register.back>0)+Number(b.register.open>0)+Number(b.drive.engage>0)
+      f.active+=springs+moving+gauges+register
+      f.load+=springs+moving*(b.moving?3:1)+gauges+register
     }
     return f
   }

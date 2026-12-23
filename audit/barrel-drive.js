@@ -1,5 +1,6 @@
 // [CONCEIVED] Drive checks use installed matrices. A radial profile,
 // journal or spring is checked against its mating surface separately.
+import {installPower,inspectPower} from './decoder-power.js'
 import {installDecoder,inspectDecoder} from './decoder.js'
 import {ratioFixture} from './ratio-fixture.js'
 import {Box3,Vector3} from 'three'
@@ -13,6 +14,8 @@ const around=(p,x,y,z)=>new Box3(new Vector3(p.x-x,p.y-y,p.z-z),new Vector3(p.x+
 function shape(o){
   const n=o.name,p=o.position,axis=o.userData.axis
   // Full rotary envelopes, independent of tessellation angle.
+  if(n.startsWith('Winder mark '))return around(new Vector3(p.x,311,90),.1,2,2)
+  if(n.startsWith('Timing '))return around(p,1,25.5,25.5)
   if(n.startsWith('Cam ')){
     const c=cams.find(c=>'Cam '+c.name===n)
     return around(p,1,25+c.h,25+c.h)
@@ -27,6 +30,11 @@ function shape(o){
 }
 function mated(a,b){
   const n=a.name,s=b.name
+  if(s==='Extension axle'&&(n.startsWith('Timing ')||n==='Auxiliary journal'))return true
+  if(n.startsWith('Timing ')&&s==='Stylus '+n.slice(7))return true
+  if(n.startsWith('Mount ')&&s===({tray:'Tray core',lift:'Bail core',clamp:'Clamp core'})[n.slice(6)])return true
+  if(n.startsWith('Search socket ')&&s==='Search core '+n.slice(14))return true
+  if(n.startsWith('Gauge bearing ')&&s==='Input wire '+n.slice(14))return true
   if(s==='Camshaft'&&n==='Plate witness')return true
   if(s==='Plate'&&n==='Face plug')return true
   if(s==='Camshaft'&&(n.startsWith('Cam ')||n.startsWith('Journal ')||n==='Plate'))return true
@@ -94,8 +102,9 @@ export function installedDrive(engine,barrelSolids,neighbours){
   const rear=engine.rear.parts.get('Rear shaft')
   const points=get('Takeoff').userData.points
   near(rear.position.x+rear.scale.y/2,points[0][0],'Takeoff input')
-  near(get('Camshaft').position.x-get('Camshaft').scale.y/2,points.at(-1)[0],'Takeoff output')
-  for(const [o,p] of [[rear,points[0]],[get('Camshaft'),points.at(-1)]]){
+  near(get('Camshaft').position.x-get('Camshaft').scale.y/2,get('Extension axle').position.x+18,'Shaft joint')
+  near(get('Extension axle').position.x-18,points.at(-1)[0],'Takeoff output')
+  for(const [o,p] of [[rear,points[0]],[get('Extension axle'),points.at(-1)]]){
     near(o.position.y,p[1],'Shaft centre')
     near(o.position.z,p[2],'Shaft centre')
   }
@@ -163,7 +172,7 @@ export function installedDrive(engine,barrelSolids,neighbours){
   v.root.updateMatrixWorld(true)
   for(const o of all){
     const n=o.name
-    if(/^(Fence|Crook|Tooth|Lug|Shank|Toe|Dog) /.test(n)){
+    if(/^(Address|Fence|Crook|Tooth|Lug|Shank|Toe|Dog) /.test(n)){
       const lane=Number(n.split(' ')[1].split('.')[1]??n.split(' ')[1])
       const dy=lane===0?2:0
       extend(o,dy,0)
@@ -172,10 +181,18 @@ export function installedDrive(engine,barrelSolids,neighbours){
       const z0=n.startsWith('Code')?120:115
       extend(o,0,z0-o.position.z)
       extend(o,0,z0+7.5-o.position.z)
-    }else if(/^Bail /.test(n)){
+    }else if(/^Bail (back|\d)$/.test(n)){
       extend(o,2,0)
       extend(o,-2,5)
-    }else if(n==='Retainer')byPart.get(o).min.x-=1
+    }else if(/^Signal (rail )?\d$/.test(n)||n.startsWith('Dog socket ')){
+      const region=byPart.get(o)
+      region.min.x=Math.min(179,region.min.x)
+      if(n.startsWith('Dog socket '))region.min.z=171
+    }else if(n.startsWith('Spring button ')||n.startsWith('Gauge ')&&/^Gauge (rod |return )?\d/.test(n)||n.startsWith('Branch ')){
+      const region=byPart.get(o)
+      region.min.z=Math.min(region.min.z,170)
+      if(n.startsWith('Branch finger'))region.min.x=178.5
+    }else if(n==='Retainer'||n==='Clamp shoe')byPart.get(o).min.x-=1
     if(/^(Scale |Moving datum)/.test(n)){
       byPart.get(o).min.x-=2
       byPart.get(o).max.x+=3
@@ -205,7 +222,7 @@ export function installedDrive(engine,barrelSolids,neighbours){
   }
   v.update(initial)
   v.root.updateMatrixWorld(true)
-  return {decoder:installDecoder(v),pairs,adjacent,count:all.length,segments:solids.filter(s=>s.o.userData.points).length}
+  return {power:installPower(v),decoder:installDecoder(v),pairs,adjacent,count:all.length,segments:solids.filter(s=>s.o.userData.points).length}
 }
 
 // Read back contacts independently of the animation setters. The
@@ -228,6 +245,7 @@ export function inspectDrive(engine,f,setup,stats){
       throw Error(a.name+' strikes '+c.name+' at '+(-d.angle*180/pi)+' degrees')
   }
   inspectDecoder(engine,f,setup.decoder,stats)
+  inspectPower(v,f,setup.power,stats)
   near(get('Camshaft').rotation.y,d.angle,'Shaft registration')
   near(at('Plate').y,311,'Disc centre')
   near(at('Plate').z,55,'Disc centre')

@@ -152,7 +152,7 @@ Choose **Barrel selector → Seat key 04** to follow the selected rod to its lug
 
 Choose **Barrel cams → Index 04** to watch the ordinary bank take power from the rear shaft. Switch to **Index roller → Late index** for a conditional move with the roller on the opposite side of the centre. **Comb & bolt drive** shows the two pull rods and their return springs.
 
-In **Instruction decoder**, choose **Late index** to see command 15 retained during the move to 16. Compare the early and late positions in **Bank rockers**. In **Signed ratio lever**, follow the gold pickup from one side of the pivot to the other. The [barrel guide](docs/barrel.md#retained-instruction-and-signed-ratio) explains the two scales and the remaining ideal connections.
+In **Instruction decoder**, choose **Late index** to see command 15 retained during the move to 16. Compare the early and late positions in **Bank rockers**. In **Signed ratio lever**, follow the gold pickup from one side of the pivot to the other. Choose **Decoder cams → Change word** for the clamp release, **Address gauges → Late index** for the divisor test and **Setting reels → Index 04** for the division setting. The [barrel guide](docs/barrel.md#common-shaft-decoder-drive) explains the two scales and the remaining ideal connections.
 
 Choose **Variable card → Read card 04** to see the punched addresses. Switch to **Sensing pins** at 270° and choose **Withdraw** to see the pins retract while the reading stays latched. Compare **Published** with **Corrected** using the [variable reader guide](docs/variable.md).
 

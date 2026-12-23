@@ -52,7 +52,8 @@ export function buildLever({block,rod},{brass,copper,iron,rim,steel,amber}){
     }
   })
   box('Transom',iron,165,398,66.75,122,2,2.5)
-  box('Case standard',iron,224,381.5,66.75,3,31,2.5)
+  box('Case standard',iron,224,381.5,62.5,3,31,2.5)
+  box('Case head',iron,224,398,63.5,3,2,4)
   box('Case return',iron,224,365,61,3,2,14)
   box('Case brace',iron,193,365,55,59,2,2)
   const bridge=box('Lift bridge',copper,127,y,70,2,4,2)
