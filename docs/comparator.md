@@ -42,7 +42,7 @@ The [comparison scan](../core/machine.js#L17) stops at the first unequal pair. A
 
 Run `node --test test/comparator.test.js` for the decision, timing, fault and replay tests. All 100 single-place pairs and every P position at all 17 offsets are exercised. The independent reference for the shifted test lives in the test file. A separate division test checks the transition from equality to subtraction, count, a fresh comparison and shift.
 
-Run `npm run audit:comparator` for the [assembled sweep](../audit/comparator.js). Run `npm run audit:integrated` for all seventeen subsystems.
+Run `npm run audit:comparator` for the [assembled sweep](../audit/comparator.js). Run `npm run audit:integrated` for all eighteen subsystems.
 
 | Check | Recorded coverage |
 | --- | ---: |
@@ -59,4 +59,4 @@ The first integrated run found the upper crosshead spine crossing a stationary l
 
 ## Boundaries
 
-The selector position, cam stops, bail travel, beam geometry, retention and withdrawal constrain each decision. The [reader camshaft](heads.md) now drives the winding drums, bails, pin fork and clamp. Row selection, internal gearing and the centring return remain idealised. The sequencer still chooses the start of a scan and acts on its exit. The [counter heads](counters.md) now test the multiplier, divisor and quotient. The [rear probes and zero fingers](finish.md) handle sign selection, rounding and the accumulator zero test. The [end catches](reset.md) retain overflows. The [crank control train](train.md) operates their strikers and keepers. Physical programme branching remains open. The tests measure sampled interference and contacts. They do not establish continuous clearance, dynamic loads or manufacturing tolerances.
+The selector position, cam stops, bail travel, beam geometry, retention and withdrawal constrain each decision. The [reader camshaft](heads.md) now drives the winding drums, bails, pin fork and clamp. Row selection, internal gearing and the centring return remain idealised. The [programme barrel](barrel.md) starts the scan and holds its track until the comparator releases it. The [counter heads](counters.md) now test the multiplier, divisor and quotient. The [rear probes and zero fingers](finish.md) handle sign selection, rounding and the accumulator zero test. The [end catches](reset.md) retain overflows. The [crank control train](train.md) operates their strikers and keepers. Physical programme branching remains open. The tests measure sampled interference and contacts. They do not establish continuous clearance, dynamic loads or manufacturing tolerances.

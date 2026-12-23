@@ -13,6 +13,7 @@ import { buildFinish } from './finish.js'
 import { buildCounters } from './counter.js'
 import { buildComparator } from './comparator.js'
 import { buildSteam } from './steam.js'
+import {buildBarrelDrive} from './barrel-drive.js'
 import { buildReaders } from './readers.js'
 import { buildTransferDrive } from './transfer-drive.js'
 import { buildControl } from './selector-drive.js'
@@ -177,12 +178,14 @@ export function buildEngine(){
   root.add(heads.root)
   const rear=buildRear({brass,steel,rim,copper,iron,amber})
   root.add(rear.root)
+  const barrelDrive=buildBarrelDrive({brass,steel,rim,copper,iron,amber})
+  root.add(barrelDrive.root)
   const outputs=buildOutputs({brass,steel,rim,copper,iron,amber})
   root.add(outputs.root)
   const routing=buildRouting({brass,steel,rim,copper,iron,amber})
   root.add(routing.root)
   const masked=[]
-  return {root,steam,train,heads,rear,outputs,routing,readers,update(m,near,view,row){
+  return {root,steam,train,heads,rear,barrelDrive,outputs,routing,readers,update(m,near,view,row){
     for(const p of masked)p.visible=true
     masked.length=0
     const clearing=view==='resetGear',limits=view==='limits'
@@ -316,11 +319,14 @@ export function buildEngine(){
     routing.update(m,t,view)
     readers.barrel.root.visible=readers.root.visible
     readers.update(m,view)
+    barrelDrive.root.visible=readers.barrel.root.visible
+    if(barrelDrive.root.visible)barrelDrive.update(t.barrel)
     const controlView=['controls','coupling','takeup','shuttle'].includes(view)
     const powerView=['steam','shaft','camTrain','tripValve','barring'].includes(view)
-    if(view==='routing'||view==='decade'||probing||controlView||powerView||rearView||overhead||comparing||counting||finishing||clearing||limits){
+    const barrelView=['barrelCams','faceDrive','barrelRods','ratioLever','decoder','bankLever'].includes(view)
+    if(barrelView||view==='routing'||view==='decade'||probing||controlView||powerView||rearView||overhead||comparing||counting||finishing||clearing||limits){
       for(const p of root.children){
-        const visible=p===routing.root||p===outputs.root||p===rear.root||p===heads.root||p===train.root|| (view==='routing'?false:rearView?p.name.startsWith('Finish ')&&p.name!=='Finish stops'||p===headRail||
+        const visible=barrelView?p===barrelDrive.root||p===readers.barrel.root||p===readers.root||p===rear.root:p===routing.root||p===outputs.root||p===rear.root||p===heads.root||p===train.root|| (view==='routing'?false:rearView?p.name.startsWith('Finish ')&&p.name!=='Finish stops'||p===headRail||
           ['Figures','Collars','Zero pins','Split pinions','Clutch faces','Sliding hubs','Compare snails'].includes(p.name)||
           axes.some(a=>['I','J','A','P','Q'].includes(a.id)&&(p===a.axle||p===a.foot||p===a.sign)):overhead?/^(Compare |Counter )/.test(p.name)||['Figures','Collars','Zero pins','Split pinions','Clutch faces','Sliding hubs'].includes(p.name)||
           axes.some(a=>['I','J','P','Q'].includes(a.id)&&(p===a.axle||p===a.foot||p===a.sign)):

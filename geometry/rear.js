@@ -168,13 +168,13 @@ export function buildRear({brass,steel,iron,copper,amber,rim}){
   }
   const drives=stations.map(bank)
   function update(m,t,view){
-    root.visible=['engine','steam','shaft','camTrain','tripValve','barring','signs','guard','resultSign','rearDrive','differential','outputDrive','finishStops'].includes(view)
+    root.visible=['barrelCams','faceDrive','engine','steam','shaft','camTrain','tripValve','barring','signs','guard','resultSign','rearDrive','differential','outputDrive','finishStops'].includes(view)
     if(!root.visible)return
     for(const o of parts.values()){
       const id=o.userData.group
       if(view==='tripValve'&&['Release post 1','Release ear 1'].includes(o.name)){o.visible=false;continue}
       o.visible=view==='engine'||(id==='trip'?['steam','shaft','camTrain','tripValve','barring'].includes(view):
-        view==='rearDrive'||['outputDrive','finishStops'].includes(view)&&id==='drive'||['signs','differential','guard','resultSign'].includes(view)&&(id==='drive'||
+        view==='rearDrive'||['barrelCams','faceDrive','outputDrive','finishStops'].includes(view)&&id==='drive'||['signs','differential','guard','resultSign'].includes(view)&&(id==='drive'||
         (['signs','differential'].includes(view)?id==='I'||id==='J':view==='guard'?id===(m.stroke.reading?.which??'P'):id==='A')))
     }
     trip(m,t)

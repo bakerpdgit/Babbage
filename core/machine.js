@@ -1,5 +1,6 @@
 // [CONCEIVED] Ideal mechanical linkages. Only pitch and sector events below
 // change a digit. All programme arithmetic is built out of these strokes.
+import {driveStops} from './barrel-drive.js'
 import {home,barrelTurn,proveBarrel,barrelStop,barrelFrame} from './barrel.js'
 import {prepareNumber,numberDeck,numberStop,readNumber} from './number.js'
 import {operators,keyTravel,prepareOperation,operationStop,readOperation} from './operation.js'
@@ -327,6 +328,11 @@ export class Machine {
     // Count the driving members and loaded springs in the same relative
     // units as the rack indicator. These values are not shaft torque.
     const b=f.barrel
+    // Both sets of knives follow the shaft, even when the spacers
+    // leave their crossheads parked.
+    const lifted=b.drive.lifts.filter(h=>h>0).length
+    f.active+=lifted+Number(b.drive.pressed)
+    f.load+=lifted+Number(b.drive.pressed)
     if(this.stroke.barrel){
       const springs=b.travel?b.bits.toString(2).replaceAll('0','').length:0
       const moving=Number(b.moving||b.seat>0&&b.seat<1||b.bolt>0&&b.bolt<1)
@@ -335,7 +341,12 @@ export class Machine {
     }
     return f
   }
-  get nextStop(){return (this.bench?.stops??(this.stroke.reader||this.stroke.kind==='number'?cardStops:this.stroke.reading?readPhases:this.stroke.stamp?millStops:this.stroke.kind==='sense'?testStops:this.stroke.probe?compareStops:this.stroke.kind==='shift'?shiftStops:this.stroke.mill?millStops:this.stroke.route||this.stroke.reset?readStops:stops)).find(p=>p>this.phi)}
+  get nextStop(){
+    const ordinary=(this.bench?.stops??(this.stroke.reader||this.stroke.kind==='number'?cardStops:this.stroke.reading?readPhases:this.stroke.stamp?millStops:this.stroke.kind==='sense'?testStops:this.stroke.probe?compareStops:this.stroke.kind==='shift'?shiftStops:this.stroke.mill?millStops:this.stroke.route||this.stroke.reset?readStops:stops)).find(p=>p>this.phi)
+    const plan=this.stroke.barrel
+    if(!plan||this.phi>=360)return ordinary
+    return Math.min(ordinary,driveStops[Number(plan.late)].find(p=>p>this.phi))
+  }
   tick(phi){
     const s=this.stroke,t=timing(phi,s.kind),axis=this.axes[s.axis]
     interlock(t)
@@ -414,7 +425,7 @@ export class Machine {
     }
     else if(s.kind==='load'&&t.travel&&phi<=180){
       if(s.sign&&t.travel>=5-1e-9)axis.sign=s.sign
-      const moved=Math.round(t.travel)
+      const moved=Math.floor(t.travel+1e-9)
       for(let i=0;i<s.counts.length;i++){
         if(s.counts[i]<moved || s.transferred[i]>=moved) continue
         if(!t.clutch) throw Error('Uncoupled rack')

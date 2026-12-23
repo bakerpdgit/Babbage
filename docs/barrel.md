@@ -1,0 +1,97 @@
+# Programme barrel and entry stops
+
+**[HISTORICAL]** A studded barrel presents successive control positions to a bank of levers. **[CONCEIVED]** The layout, encoding, interlock, timing and connections described here belong to this reconstruction. The [operation press](operation.md) decides which sequence to enter. The barrel stays the same when the deck is edited.
+
+## Follow the division on card 04
+
+1. Choose **Note G → Operation keys → Withdraw**. The division key remains forward after the pins leave the sheet.
+2. Choose **Barrel selector → Seat key 04**. Follow the highlighted rod from the end of the key to the red lug at the top of the drum. Drag the slider back to watch the approach. The first Store transfer overlaps this index.
+3. Switch to **Barrel & comb**. At 168° the selected lug meets its stop. At 180° the drive disc is clear. The lower bolt enters a notch by 210°. Choose **Read studs** for the seated comb at 255°. This cutaway hides the near guide and its support. The full view and audit retain them.
+4. Step by cycle. The selected track stays under the comb during the second transfer. The next turn tests the operand signs. Later turns scan the divisor, align the dividend, compare, subtract and count. Watch for the same comparison track being read again as the head descends.
+5. Try **Corrected**. The division lug is unchanged because the correction exchanges two variable addresses. Edit the operator on card 04 to multiplication to move the stop to a different lug. Reset the deck afterwards.
+
+## From a key to a stroke
+
+Each retained key translates a steel extension, riser, bridge and stop by 2.8 mm. The four bridges have separate heights. The tips normally stand 36.5 mm from the drum axis. A seated key brings its tip to 33.7 mm, overlapping the 35 mm lug radius by 1.3 mm. The approaching lug meets the side of this stop. The solver rejects a partial setting, multiple stops or a lost key.
+
+There are 32 flats at 11.25° intervals. Home occupies flat 0. The four entry lugs select +, −, × and ÷ at positive offsets 1 through 4. Addresses 5 through 28 occupy offsets −1 through −24. Returning through home lets the drum leave the selected stop without running into it from the other side. There are three unused flats. The mechanism uses signed travel even when the shorter path around the cylinder would cross the stop.
+
+The [fixed stud table](../core/barrel.js) supplies three five-bit fields and odd parity. Read the binary display from the right, starting with the bottom finger. Bits 0–4 select the current stroke, 5–9 give the ordinary successor and 10–14 give the alternate. Bit 15 checks parity. A seated home track raises only that top finger. The latch rejects disagreement with the index, an unused address or a parity error. Odd parity detects every single-bit change. It cannot detect every multiple-bit error.
+
+| Tracks | Function |
+| --- | --- |
+| 1–4 | Sense the signs and set the operation |
+| 5–7 | Compare opposed operands if needed and take the two arithmetic strokes |
+| 8–14 | Test, accumulate, count down, shift, check product width, transfer and read the guard |
+| 15–22 | Check the divisor, load the remainder, shift, compare, test quotient capacity, subtract and count up |
+| 23–24, 28 | Complete the comparison at the guard place, transfer the quotient and test its guard |
+| 25–27 | Round when admitted, sense zero and admit the minus stamp when needed |
+
+The [Mill stroke dispatcher](../core/machine.js) accepts one retained reading per revolution. The old reading remains latched while the comb withdraws and fetches its successor. A comparison at equal leading digits repeats the same track until a difference or the final digit. Other decisions use the counter, sign differential, selected decade and guard or minus sockets. The barrel must return home before the next operation. Off-deck limit demonstrations use manually set entry keys.
+
+## Power from the common crank
+
+Choose **Barrel cams → Index 04** to see the early bank at 120°. Choose **Index roller → Late index** to find a conditional move at 300°. The amber roller marks face contact. Follow **Comb & bolt drive → Pull bolt** at 45° and **Seat comb** at 232.5°. The near guide and the right bolt cheek are lifted out of the latter inspection view. Scrubbing and cog stepping use the same transmission as Play and Turbo.
+
+The [crank extension](train.md) drives the reader shaft. Its return drives the [rear shaft](rear.md). A flexible coupling continues from its right end to the [barrel camshaft](../geometry/barrel-drive.js) on two bearings. All eight cams rotate at crank speed, including during a card change. Each pair has a common crosshead. At the base circle a spacer can enter the 6 mm gap behind one of the two spring-loaded followers. With both spacers withdrawn, even a full 5 mm lift falls short of the crosshead.
+
+* Two pull lines end at the comb yoke and under the tail of the detent bolt. Their separate return springs seat the bolt before the comb can advance.
+* A push-pull line moves a fork straddling the drive disc rim. It brings the disc face 1 mm towards the keyed roller, holds it there and then withdraws it.
+* A second push-pull line supplies 2 mm of input to a signed ratio mechanism. The output slide moves the roller along the barrel spindle while the disc is clear. Moving the roller to the other side of the centre reverses the rotation. A zero radius holds the current flat. The disc has a blind socket so the working face stays solid across the centre.
+
+The [drive solver](../core/barrel-drive.js) intersects the follower ray with each half-degree cam profile. During contact the tangential travel of the disc at the selected radius equals the travel of the 4 mm roller rim. If the shaft turns through an angle θ, the barrel advances through θ times the signed contact radius divided by 4 mm. A drag bearing holds the displacement during disengagement until the bolt seats.
+
+For an ordinary index the driving arc is 96°, giving 0.46875 mm of radius per flat. A conditional move waits for the decision at 270° and uses a 36° arc, giving 1.25 mm per flat. On the supplied division card, entering track 4 uses +1.875 mm. Moving from the divisor test on track 15 to alignment on track 16 uses −1.25 mm. These are signed settings along the disc face.
+
+## Retained instruction and signed ratio
+
+**[CONCEIVED]** Choose **Instruction decoder → Late index** on card 04. At 300° the highlighted fences still show 15, 16 and 16. Track 15 is testing the divisor. It has a late foot even though its two successor fields agree, because it may need to hold its position. Follow the vertical rods in **Bank rockers**. Compare **Index 04** with **Late index** in **Signed ratio lever**.
+
+The [register](../geometry/decoder.js) has sixteen slides. Each is either flush or 2.5 mm back. A retaining cheek clamps their ends. The tray pulls 5 mm clear before the comb retracts, so the pins can relax while the instruction remains available. The three groups of five rows each face 29 independently moving fences. Each fence has five bent teeth. A tooth occupies the position that would block a mismatching slide. Only a complete match can follow the lifting bail down. Adjacent fields use offset teeth so that a dropped fence can pass its neighbour. The parity slide remains separate.
+
+The [decoder](../core/decoder.js) uses the admitted fences for the command and two addresses. A 2 mm proving drop brings the command dog to one of two rails. During an active turn a further 2 mm of movement operates the rail. Its rod acts 10 mm from a rocker pivot. A second pin 20 mm from the pivot drives the bank beam through 4 mm. Each beam carries four slotted jaws. Their sliding tees keep the chosen spacers inserted while allowing the independent follower strokes. During the second operand transfer the register keeps its proving drop and neither rail moves.
+
+The [open fork](../geometry/lever.js) carries two pitch scales on a sliding web. The fixed blade registers the present flat and the travelling blade registers the selected successor on the same scale. Both must seat before the lever moves. Their separation is the signed horizontal distance of the pickup from the trunnion. The two scales allow the long and short driving arcs to move through the same angle per flat.
+
+The input wrist sits 2 mm left of the trunnion. A 2 mm downward stroke brings the beam to 45°. The pickup lies at the intersection of the inclined slot and a vertical guide. Its horizontal lift slot transmits only the vertical component to the roller fork. The two faces of the lever separate the input pin and trunnion from the pickup. When a comparison repeats a flat the pickup is directly over the pivot. The lever moves but the roller stays on centre.
+
+At the end of a turn the spacers withdraw by 356°. The bail lifts the fences by 357°. The clamp opens by 357.125°, and the slides return to zero by 357.5°. The tray then advances against the seated tails until 359°. The cheek closes by 359.25° before the fences test the new reading. The new command is admitted at 360°. Step by cog to visit the fractional stops.
+
+A product width trip can interrupt a branch at 270°. During isolated manual barring the selector then holds the retained flat. The roller stays centred. A missing branch during powered operation remains a fault.
+
+## Timing and clearances
+
+| Motion | Ordinary successor | Successor awaiting a decision |
+| --- | --- | --- |
+| Insert selected spacers | 0–5° | 0–5° |
+| Withdraw comb | 5–30° | 210–240° |
+| Withdraw bolt | 30–60° | 240–270° |
+| Position the two scales | 5–13° | 270–272.5° |
+| Seat scale locks | 13–15° | 272.5–273° |
+| Set roller radius | 15–54° | 273–281° |
+| Approach the roller | 60–72° | 272–282° |
+| Drive or hold | 72–168° | 282–318° |
+| Withdraw disc | 168–180° | 318–328° |
+| Seat bolt | 180–210° | 330–345° |
+| Centre roller | 186–230° | 321–345° |
+| Advance comb | 210–255° | 345–355° |
+| Clear scale locks | 230–232° | 345–345.5° |
+| Centre the slides | 232–250° | 345.5–355° |
+| Withdraw spacers | 355–356° | 355–356° |
+| Exchange the retained word | 356–360° | 356–360° |
+
+All angles in the table refer to the input shaft. The bolt retreats 4 mm before rotation. A tongue on the comb slide occupies the space behind the seated bolt and prevents its withdrawal. With the fingers clear the drum can turn. The 5 mm approach first closes a 2.5 mm gap to the stud. A sprung finger then lifts relative to its guide, reaching 2.5 mm at full contact. A finger over an empty position finishes 0.5 mm clear of the drum flat.
+
+## Verification and remaining work
+
+Run `node --test test/barrel.test.js test/barrel-drive.test.js test/decoder.test.js`, `npm run audit:barrel` or `npm run audit:integrated`. The [installed audit](../audit/barrel.js) measures the [rendered hardware](../geometry/barrel.js) in engine coordinates. It bounds rotor sweeps, checks potential box contacts on separating axes, checks the stud and lug locations, measures key and finger contacts and compares the installed word with the emulator. Neighbour checks use the assembled inventory, the other drive groups and control tubes bounded between successive rings. The transmission inventory excludes the moving barrel, which has its own sweep.
+
+The published bootstrap run exercised 84 operations and 13,848 barrel-controlled turns. The audit sampled all 48 distinct transitions under each key that used them, giving 60 combinations. It also sampled 12 changes of key including the first selection from rest. The first instance of each combination was sampled every 0.5° plus event angles. Other card changes used event angles. The sweep checked 410 barrel parts against 15,388 neighbouring solids or tube segments, with 432 candidate pairs within the mechanism, 53,556 sampled poses and 4,098 observations of a lug seated against its stop. Counts include repeated configurations.
+
+The [drive audit](../audit/barrel-drive.js) checks 1,590 more parts at the same poses. The report records 258 segments of the flexible coupling and four line casings, 4,711 candidate pairs, 428,448 cam readings and 7,140 observations of disc contact. It checks the rear shaft phase, machined profiles, knife contacts, spacers, spring seats and winding clearance, cable travel at both ends, clutch gap, closed face socket, fork position and rolling ratio. The [installed decoder checks](../audit/decoder.js) compare 4,659,372 individual fence readings with their slide positions, follow 42,060 full bank engagements and measure the two blade seats, inclined beam, pickup and fork. The collision checks bound the translating teeth and use planar separation tests for the tilted slots. These checks share the barrel sample count.
+
+In addition to the sampled checks, each index uses the outer corner radii of the teeth, studs and lugs to check clearance between samples. The withdrawn bolt has at least 0.976 mm clearance, the fingers 2.479 mm and the unselected stops 1.479 mm. The selected stop intentionally meets its lug. The sweep checks that the lug stays on the permitted side of the stop face or behind its tip throughout the turn. A regression shortens the bolt pull by 1 mm. It fits the starting notch but fails the sweep.
+
+The isolated [output fixtures](../audit/output-fixture.js) hand-set a key and the appropriate barrel position when exercising a single sign, guard, rounding, zero or minus stroke. They then use the same comb and index interlock as a normal operation.
+
+The operation key, stop geometry, sensed stud displacements and retained word participate in execution. The flexible shafts, keyed sleeves and guided cables use ideal constraints. The disc assumes rolling without slip during contact, instantaneous pickup and stopping, and a holding drag between release and bolt seating. The comb slides, matching fences, two rails, bank rockers, pitch locks and slotted lever are modelled. The timed drives for the reading tray, clamp and bail, the fence return forces, the remote transmission from the address fences and branch signals to the two setting slides, and the distribution of commands to the Mill still use ideal constraints. The solver selects the admitted branch from the sensed decisions. The scale teeth prove the resulting setting once positioned. The model does not include the power train that positions those scales. Card feed, repeated address changes, Store routing, reset selection, conditional backing and printing remain separate work. The numerical checks cover nominal kinematics at sampled poses and the installed neighbour envelopes. They do not establish continuous clearance, tooth strength, indexing torque, spring force or feasibility at speed.

@@ -7,12 +7,13 @@ import { rackPreload } from '../core/contact.js'
 import { stations,height,crossbars } from '../core/transmission.js'
 import { buildEngine } from '../geometry/engine.js'
 
-// Only texture lettering needs a browser. Retain the actual meshes, transforms
+// Texture lettering and the index disc divisions need a canvas. Retain the actual meshes, transforms
 // and machine update, including the half-turn of both front rack banks.
 function buildFixture(){
   const noop=()=>{}
   const context={fillRect:noop,strokeRect:noop,clearRect:noop,fillText:noop,
-    beginPath:noop,arc:noop,stroke:noop,fill:noop}
+    beginPath:noop,arc:noop,stroke:noop,fill:noop,
+    translate:noop,rotate:noop,moveTo:noop,lineTo:noop}
   const previous=globalThis.document
   globalThis.document={createElement:()=>({getContext:()=>context})}
   try{

@@ -30,7 +30,7 @@ On the accumulator, a zero pin limits a slide to 12.35 mm. Each of sixteen toes 
 
 ## Verification
 
-Run `node --test test/outputs.test.js test/finish.test.js` for sign combinations, the zero veto, all guard digits, stroke timing, deliberately broken links and displaced meshes. Run `npm run audit:outputs` for the [installed sweep](../audit/outputs.js), or `npm run audit:integrated` for [all seventeen reports](rigging.md#recorded-coverage).
+Run `node --test test/outputs.test.js test/finish.test.js` for sign combinations, the zero veto, all guard digits, stroke timing, deliberately broken links and displaced meshes. Run `npm run audit:outputs` for the [installed sweep](../audit/outputs.js), or `npm run audit:integrated` for [all eighteen reports](rigging.md#recorded-coverage).
 
 The dedicated sweep adds 117 parts and checks 6,099 poses. Seven strokes use half-degree sampling. A further 26 use 22 event positions each. The audit also takes twelve samples from each of 40 service cases encountered during a published single pass. There were 196 observations of a crossbar seated at its stop. The counts include repeated configurations.
 
@@ -38,6 +38,6 @@ Checks cover interference against installed neighbours, full rack travel envelop
 
 ## Model limits
 
-The slide contacts and cam profiles constrain the motion. The mechanism assumes rigid guides and lossless transmission through the sheaths. Receiver internals, including the guard trip, sign selection, zero veto, latch returns and two-to-one levers, are ideal constraints. The selector command and the timing of release still come from the sequencer. The card reader and barrel have yet to supply those commands.
+The slide contacts and cam profiles constrain the motion. The mechanism assumes rigid guides and lossless transmission through the sheaths. Receiver internals, including the guard trip, sign selection, zero veto, latch returns and two-to-one levers, are ideal constraints. The [programme barrel](barrel.md) supplies the selector command and timing of release. Its connection to the receiver is ideal.
 
 The collision checks use sampled contacts and geometric envelopes. A contact path does not establish load-bearing support. Free play, elastic deflection, spring forces, continuous clearance between samples and fabrication tolerances remain unverified.

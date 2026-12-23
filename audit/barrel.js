@@ -1,6 +1,7 @@
 // [CONCEIVED] Installed barrel audit. Rotor hardware has circular swept
 // bounds. A candidate inside a sweep gets a four-axis XZ separating test.
 import {Box3,Matrix4,Vector3} from 'three'
+import {installedDrive,inspectDrive} from './barrel-drive.js'
 import {Machine} from '../core/machine.js'
 import {keyTravel,operators} from '../core/operation.js'
 import {cardStops} from '../core/variable.js'
@@ -136,7 +137,7 @@ export function installedBarrel(engine){
     near(r-o.scale.z/2,32,o.name+' root')
     if(o.parent!==b.rotor)throw Error('Detached '+o.name)
   }
-  return {pairs,adjacent,parts:solids.length}
+  return {pairs,adjacent,parts:solids.length,drive:installedDrive(engine,solids,neighbours)}
 }
 
 export function inspectBarrel(engine,f,keys,setup=installedBarrel(engine),stats={poses:0,contacts:0}){
@@ -204,25 +205,73 @@ export function inspectBarrel(engine,f,keys,setup=installedBarrel(engine),stats=
   stats.poses++
 }
 
+// The bolt and fingers are stationary during an index. Bound every
+// intervening orientation, including an entire tooth between samples.
+export function checkIndexSweep(b,pairs,p){
+  const from=position(p.word.address),to=position(p.to)
+  const margins={bolt:Infinity,finger:Infinity,idleStop:Infinity}
+  for(const pair of pairs){
+    const rotor=pair.find(o=>o.parent===b.rotor)
+    if(!rotor)continue
+    const fixed=pair[0]===rotor?pair[1]:pair[0]
+    const box=bounds(fixed)
+    const reach=box.min.z-55
+    const outer=Math.hypot(rotor.position.x,rotor.position.z)+rotor.scale.z/2
+    const half=rotor.scale.x/2
+    const gap=reach-Math.hypot(outer,half)
+    if(fixed.name==='Stop '+(p.lane-1)){
+      // From 0 to 180 degrees the lug cannot reach to the left of
+      // its seated face. Beyond 180 degrees bound Z up to the farthest
+      // return angle. Even the longest permitted stroke stops short.
+      const a=(p.lane-Math.max(from,to))*pitchAngle
+      const z=(p.lane-Math.min(from,to))*pitchAngle
+      if(a<0||z>=2*Math.PI||box.max.x>138-half+eps||
+        z>Math.PI&&reach<=Math.max(0,outer*Math.cos(z))+half)
+        throw Error('Lug crosses selected stop during index')
+    }else{
+      if(gap<=eps)throw Error(fixed.name+' inside sweep of '+rotor.name)
+      const k=fixed.name==='Bolt'?'bolt':fixed.name.startsWith('Finger ')?'finger':'idleStop'
+      margins[k]=Math.min(margins[k],gap)
+    }
+  }
+  return margins
+}
+
 export function auditBarrel(step=.5){
   if(!(step>0&&step<=30))throw RangeError('Invalid barrel sample interval')
   const {engine}=fixture(),setup=installedBarrel(engine)
   const stats={step,parts:setup.parts,neighbours:setup.adjacent,candidates:setup.pairs.length,
     poses:0,contacts:0,turns:0,cards:0,edges:[],entries:{}}
-  const m=new Machine({bootstrap:true}),seen=new Set()
-  const angles=new Set([...cardStops,0,30,60,180,210,240,255,270,330,345,360])
+  const {count,adjacent,segments,pairs}=setup.drive
+  Object.assign(stats,{driveParts:count,driveNeighbours:adjacent,conduitSegments:segments,
+    drivePairs:pairs.length,drivePoses:0,fenceReadings:0,bankContacts:0,retainedReadings:0,camContacts:0,rollerContacts:0})
+  function drive(f,phi){
+    // The other rear probes have their own audits. Park their followers
+    // while checking shaft registration through every transmitted angle.
+    engine.rear.update({stroke:{},steam:m.steam},{phi},'barrelCams')
+    engine.barrelDrive.update(f)
+    near(engine.rear.parts.get('Rear shaft').rotation.y,
+      engine.barrelDrive.parts.get('Camshaft').rotation.y,'Common shaft phase')
+    inspectDrive(engine,f,setup.drive,stats)
+  }
+  const m=new Machine({bootstrap:true}),seen=new Set(),paths=new Set(),changes=new Set()
+  const angles=new Set([...cardStops,0,30,60,180,210,240,255,270,273,330,345,355,356,357,357.125,357.5,359,359.25,360])
   for(let a=0;a<360;a+=step)angles.add(a)
   const dense=[...angles].sort((a,b)=>a-b)
   while(!m.done){
     const p=m.stroke.barrel
     if(m.stroke.operation){
       const op=m.card.op
-      for(const phi of stats.entries[op]?cardStops:dense){
+      const handoff=(m.operation?.locked??'home')+'>'+op
+      const sample=changes.has(handoff)?cardStops:dense
+      changes.add(handoff)
+      for(const phi of sample){
         if(phi===360)break
         m.advance(phi-m.phi)
         engine.readers.update(m,'engine')
         const view=m.view
         inspectBarrel(engine,view.barrel,view.operation.keys,setup,stats)
+        drive(view.barrel,phi)
       }
       stats.cards++
       stats.entries[op]=(stats.entries[op]??0)+1
@@ -232,9 +281,11 @@ export function auditBarrel(step=.5){
     stats.turns++
     if(m.barrel.command!==p.to)throw Error('Barrel lost stroke')
     const edge=p.word.command+'>'+p.to
-    if(seen.has(edge))continue
+    const path=operators[p.lane-1]+':'+edge
+    if(paths.has(path))continue
+    paths.add(path)
+    if(!seen.has(edge))stats.edges.push(edge)
     seen.add(edge)
-    stats.edges.push(edge)
     // Replay the actual captured stroke with its retained key. Before
     // the branch is latched, the conditional cam has zero displacement.
     engine.readers.operation.selector.update(null,{keys:p.keys},'engine')
@@ -242,9 +293,17 @@ export function auditBarrel(step=.5){
       const f=barrelFrame(p,phi)
       engine.readers.barrel.update(f,p.keys)
       inspectBarrel(engine,f,p.keys,setup,stats)
+      drive(f,phi)
+      if(phi===(p.late?270:60)&&p.word.address!==p.to){
+        const gaps=checkIndexSweep(engine.readers.barrel,setup.pairs,p)
+        stats.indexClearance??={...gaps}
+        for(const k in gaps)stats.indexClearance[k]=Math.min(stats.indexClearance[k],gaps[k])
+      }
     }
   }
-  if(stats.cards!==84||!Array.from(operators).every(op=>stats.entries[op])||
+  if(!stats.rollerContacts||stats.drivePoses!==stats.poses||stats.cards!==84||!Array.from(operators).every(op=>stats.entries[op])||
     seen.size!==48||!stats.contacts||m.barrel.address)throw Error('Incomplete barrel sweep')
+  stats.keyedPaths=paths.size
+  stats.keyChanges=changes.size
   return stats
 }

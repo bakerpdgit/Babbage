@@ -138,6 +138,12 @@ try{
    ['keys','next-relay',330,'Divide ÷ held'],
    ['entry','next-transfer',180,'Divide ÷ key → Divide signs'],
    ['barrel','next-relay',255,'Divide ÷ key → Divide signs'],
+   ['barrelCams','next-transfer',120,'Divide ÷ key'],
+   ['faceDrive','next-relay',300,'Test divisor'],
+   ['ratioLever','next-transfer',120,'Divide ÷ key'],
+   ['decoder','next-relay',300,'Test divisor'],
+   ['bankLever','next-transfer',120,'Divide ÷ key'],
+   ['barrelRods','next-transfer',45,'Divide ÷ key'],
    ['variable','next-transfer',270,'V5 C / V4 C'],
    ['pins','next-transfer',270,'V5 C / V4 C'],
    ['pins','next-relay',330,'V5 C / V4 C']
@@ -145,8 +151,17 @@ try{
    if(view==='differential'||view==='outputDrive'||view==='routing')await page.locator('#reset').click()
    await page.locator('#camera').selectOption(view)
    await page.locator('#'+button).click()
-   await page.waitForFunction(text=>document.querySelector('#route').textContent.includes(text),label)
+   // Adjacent views can keep the same command label during a seek.
+   // Wait for the stroke control to reflect the new frame as well.
+   await page.waitForFunction(([text,phi])=>document.querySelector('#route').textContent.includes(text)&&
+     document.querySelector('#stroke').value===String(phi),[label,angle])
    assert.equal(await page.locator('#stroke').inputValue(),String(angle))
+   if(view==='barrelCams')assert.match(await page.locator('#linkage').textContent(),/Early · Driving · Radius 1\.875 mm/)
+   if(view==='ratioLever')assert.match(await page.locator('#linkage').textContent(),/Pickup 1\.875 mm · Beam 45\.0° · Radius 1\.875 mm/)
+   if(view==='decoder')assert.match(await page.locator('#linkage').textContent(),/Command 15 · Next 16 · Alternate 16/)
+   if(view==='bankLever')assert.match(await page.locator('#linkage').textContent(),/Early 4\.00 mm · Late 0\.00 mm/)
+   if(view==='faceDrive')assert.match(await page.locator('#linkage').textContent(),/Late · Driving · Radius -1\.250 mm/)
+   if(view==='barrelRods')assert.match(await page.locator('#linkage').textContent(),/Comb 5\.00 mm · Bolt 2\.00 mm/)
    await page.screenshot({path:'test-results/'+view+'-'+button+'.png'})
    if(view==='keys'){
      const detail=await page.locator('#linkage').textContent()

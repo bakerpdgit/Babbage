@@ -31,7 +31,7 @@ The operation head is centred on X = 221 mm. Its [four slides](../geometry/opera
 | 285–330° | Retract the feelers with the key still held |
 | 330–360° | Verify the output, then admit the first Store transfer |
 
-The [selector](../core/operation.js) reads the seated key from its displacement. The [machine](../core/machine.js) uses that output to select the sign treatment, arithmetic sequence and working registers to reset. It checks the held selection before each subsequent mechanical stop. The next index stroke releases the dog. A valid but wrongly punched operator executes the wrong arithmetic. A blank or double punch arrests the machine.
+The [selector](../core/operation.js) reads the seated key from its displacement. The output rod meets an entry lug on the [programme barrel](barrel.md). Its seated comb selects the sign treatment and arithmetic sequence. The [machine](../core/machine.js) also uses the selected track to choose the working registers to reset. It checks the held selection before each subsequent mechanical stop. The next index stroke releases the dog. A valid but wrongly punched operator executes the wrong arithmetic. A blank or double punch arrests the machine.
 
 ## Verification
 
@@ -43,4 +43,4 @@ The first sweep found the short card-number pins had been given the same reach a
 
 ## Limits
 
-The selected key is the input to the arithmetic sequencer. Its connection to the Mill is an ideal constraint. Physical transmission to a programme barrel, the cams that power the press, latch and reset comb, and conditional card backing remain open. The [number reader](number.md) now supplies the starting values. The eight visible links on each train represent a longer deck. The sampled checks cannot establish continuous clearance, tolerances, wear, spring forces or paper strength.
+Four cranked rods transmit the key settings to the drum. The internal decoder and remote Mill drives use ideal constraints. The [rear shaft takeoff](barrel.md#power-from-the-common-crank) drives the drum. The cams for the press, latch and reset comb and the conditional card backing remain open. The [number reader](number.md) now supplies the starting values. The eight visible links on each train represent a longer deck. The sampled checks cannot establish continuous clearance, tolerances, wear, spring forces or paper strength.

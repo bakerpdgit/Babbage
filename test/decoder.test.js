@@ -1,0 +1,133 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Machine} from '../core/machine.js'
+import {studs,position,barrelTurn,barrelFrame,readComb} from '../core/barrel.js'
+import {lanes,decode} from '../core/decoder.js'
+import {fixture} from '../audit/transmission.js'
+import {installedBarrel} from '../audit/barrel.js'
+import {inspectDrive} from '../audit/barrel-drive.js'
+
+function plan(id=15){
+  const p=barrelTurn(readComb(id,studs[id]),[0,0,0,2.8],id===0)
+  if(p.late)p.to=p.word.next
+  return p
+}
+
+test('each of the three fence banks admits exactly one of the 29 occupied codes',()=>{
+  for(let i=0;i<32;i++){
+    const slides=Array.from({length:16},(_,j)=>i&(1<<(j%5))?2.5:0)
+    if(i>28)assert.throws(()=>decode(slides,360),/no fence admitted/)
+    else assert.deepEqual(decode(slides,360),[i,i,i])
+  }
+  for(const [i,bits] of studs.entries()){
+    const w=readComb(i,bits)
+    assert.deepEqual(w.drops,[i,bits>>5&31,bits>>10&31])
+    assert.equal(w.slides.length,16)
+    assert.ok(Object.isFrozen(w.slides))
+    for(const [k,unit] of [.46875,1.25].entries())assert.equal(lanes[i].stops[k],position(i)*unit)
+  }
+  assert.throws(()=>decode([.4,...Array(15).fill(0)],360),/slide travel/)
+})
+
+test('fences stay on the old word until both banks release, then read the seated tails',()=>{
+  for(const id of [0,4,15,26]){
+    const p=plan(id),next=readComb(p.to,studs[p.to])
+    let last
+    for(let i=0;i<=5760;i++){
+      const phi=i/16,f=barrelFrame(p,phi),r=f.register,d=f.drive
+      if(phi<=356)assert.deepEqual(r.drops,p.word.drops)
+      if(phi>=359.25)assert.deepEqual(r.drops,next.drops)
+      if(r.open>0)assert.equal(r.depth,0)
+      if(last&&r.slides.some((v,k)=>v!==last.slides[k])){
+        assert.equal(r.depth,0)
+        assert.equal(r.open,1)
+        assert.deepEqual(d.rails,[0,0])
+        assert.equal(f.seat,1)
+      }
+      if(r.depth>2)assert.equal(d.rails[lanes[id].bank],2*(r.depth-2))
+      if(d.tilt)assert.equal(d.lock,1)
+      last=r
+    }
+    assert.deepEqual(last.slides,next.slides)
+  }
+})
+
+test('the real branch can move the shoe only after sensing and before the beam inclines',()=>{
+  const p=plan(26)
+  const f=a=>barrelFrame(p,a).drive
+  assert.equal(f(270).pickup,0)
+  assert.ok(f(271).pickup>0&&f(271).pickup<27.5)
+  assert.equal(f(272.5).pickup,27.5)
+  assert.equal(f(272.5).lock,0)
+  assert.equal(f(273).lock,1)
+  assert.equal(f(273).tilt,0)
+  assert.equal(f(282).tilt,Math.PI/4)
+  assert.ok(Math.abs(f(300).radius-27.5)<1e-8)
+  assert.equal(f(345).tilt,0)
+  assert.equal(f(355).pickup,0)
+  p.to=null
+  assert.throws(()=>f(271),/branch stop/)
+  p.to=7
+  assert.throws(()=>f(280),/successor stop/)
+})
+
+test('broken retention, selected rail or fork blocks the first Store movement',()=>{
+  const m=new Machine()
+  while(!m.stroke.barrel)m.step('cycle')
+  const initial=m.snapshot()
+  for(const part of ['retainer','bail','bank.0','slide.0','slide.15','fence.0.0','fence.1.0','fence.2.0',
+    'scale','datum','crossSlide','trunnion','inputPin','pickup','beam','crosshead']){
+    m.restore(initial)
+    const axes=structuredClone(m.axes)
+    m.stroke.barrel.remove=['barrel.'+part]
+    assert.throws(()=>m.step('cycle'),e=>e.part==='barrel.'+part,part)
+    assert.deepEqual(m.axes,axes)
+  }
+  const p=plan()
+  p.remove=['barrel.bank.1']
+  assert.throws(()=>barrelFrame(p,1),/bank.1/)
+  p.remove=[]
+  p.late=false
+  assert.throws(()=>barrelFrame(p,1),/instruction fence/)
+  p.late=true
+  p.word=structuredClone(p.word)
+  p.word.slides[0]=0
+  assert.throws(()=>barrelFrame(p,1),/slide retention/)
+})
+
+test('installed audit catches moved teeth, selector contacts, locks and fork joints',()=>{
+  const {engine}=fixture(),v=engine.barrelDrive,setup=installedBarrel(engine).drive
+  const p=plan(),f=barrelFrame(p,300)
+  v.update(f)
+  engine.readers.barrel.update(f,p.keys)
+  const inspect=()=>inspectDrive(engine,f,setup)
+  inspect()
+  for(const [name,k] of [['Code slide 1','z'],['Retainer','x'],['Tooth 0.15.2','z'],['Fence 0.15','y'],
+    ['Bail 0','y'],['Dog 15','y'],['Selector rail late','y'],['Bank input late','y'],['Bank lift late','y'],
+    ['Gate stem 43','y'],['Trunnion','x'],['Input pin','x'],['Lock 1 -1','x'],['Moving datum','x'],
+    ['Pickup','x'],['Lift bridge','y'],['Lift heel','y']]){
+    const o=v.parts.get(name)
+    o.position[k]+=.15
+    assert.throws(inspect,Error,name)
+    o.position[k]-=.15
+  }
+})
+
+test('manual product-trip recovery holds the old track with no powered decision',()=>{
+  const m=new Machine({limitTrial:'product'})
+  assert.throws(()=>m.run(),{kind:'limit'})
+  const axes=structuredClone(m.axes),id=m.barrel.command
+  assert.equal(m.stroke.barrel.to,null)
+  assert.throws(()=>barrelFrame(m.stroke.barrel,270.5),/branch stop/)
+  for(let i=0;i<180;i++){
+    m.rearm(.5)
+    const f=m.view.barrel
+    assert.equal(f.drive.radius,0)
+    assert.equal(f.position,position(id))
+    assert.equal(m.barrel.command,id)
+  }
+  assert.deepEqual(m.axes,axes)
+  assert.equal(m.view.barrel.bolt,1)
+  assert.equal(m.view.barrel.seat,1)
+  assert.deepEqual(new Machine().restore(m.snapshot()).view.barrel,m.view.barrel)
+})

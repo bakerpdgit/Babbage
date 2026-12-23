@@ -36,7 +36,12 @@ export function buildBarrel({gold,brass,bronze,iron,steel,red}){
     return o
   }
   box(root,'Foot',iron,0,3,11,94,6,98)
-  box(root,'Crown',iron,0,179,0,94,6,12)
+  const crown=new T.Shape(),bore=new T.Path()
+  crown.moveTo(-47,-6);crown.lineTo(47,-6);crown.lineTo(47,6);crown.lineTo(-47,6);crown.closePath()
+  bore.absarc(0,0,1.5,0,2*Math.PI,true)
+  crown.holes.push(bore)
+  add(root,'Crown',new T.ExtrudeGeometry(crown,{depth:6,bevelEnabled:false,curveSegments:40})
+    .translate(0,0,-3).rotateX(-Math.PI/2),iron,0,179,0)
   for(const x of [-43,43]){
     add(root,'Column '+x,new T.CylinderGeometry(2.9,2.9,154,20),brass,x,91,0)
     for(const y of [10,172])add(root,'Shoe '+x+' '+y,new T.CylinderGeometry(4,4,8,20),bronze,x,y,0)
@@ -113,7 +118,8 @@ export function buildBarrel({gold,brass,bronze,iron,steel,red}){
   })
   const cutaway=[...parts].filter(([name])=>/^(Stanchion|Slide|Way|Tab) 1/.test(name))
   function update(f,keys,view){
-    for(const [,o] of cutaway)o.visible=view!=='barrel'
+    for(const [,o] of cutaway)o.visible=view!=='barrel'&&view!=='barrelRods'
+    parts.get('Cheek 2.2').visible=view!=='barrelRods'
     rotor.rotation.y=-pitchAngle*f.position
     bolt.position.z=44-4*f.bolt
     slide.position.z=-5*f.seat

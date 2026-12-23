@@ -2,12 +2,13 @@
 // [CONCEIVED] 32 flats, four entry lugs and a sixteen-finger reading head.
 // Positive positions are reached only by running up to a selected lug.
 // All arithmetic flats lie on the return side of the home position.
+import {decode,registerFrame,pitch,lanes,proveDecoder} from './decoder.js'
 import {MechanicalFault} from './fault.js'
 import {operators,keyTravel} from './operation.js'
 import {opposition,scanComplete,orderOf} from './routing.js'
-import {rise} from './control-train.js'
+import {barrelDrive,flatAngle,checkLinks} from './barrel-drive.js'
 
-export const pitchAngle=Math.PI/16
+export const pitchAngle=flatAngle
 export const position=id=>id<=4?id:4-id
 export const rowY=i=>34+6*i
 export const lugY=i=>138+6*i
@@ -40,10 +41,14 @@ function need(p,phi,id){
   if(p.remove.includes('barrel.'+id))jam(phi,id,'Disconnected barrel linkage')
 }
 export function readComb(address,bits,phi=360){
-  const command=bits&31,next=(bits>>5)&31,alternate=(bits>>10)&31
-  if(!parity(bits)||!instructions[command]||command!==address||!instructions[next]||!instructions[alternate])
-    jam(phi,'comb','Invalid stud reading')
-  return Object.freeze({address,command,next,alternate,bits})
+  return latch(address,Array.from({length:16},(_,i)=>bits&(1<<i)?pitch:0),phi)
+}
+function latch(address,slides,phi){
+  const drops=decode(slides,phi)
+  const [command,next,alternate]=drops
+  const bits=slides.reduce((v,u,i)=>u===pitch?v|(1<<i):v,0)
+  if(!parity(bits)||command!==address)jam(phi,'comb','Invalid stud reading')
+  return Object.freeze({address,command,next,alternate,bits,drops,slides:Object.freeze(slides)})
 }
 export const home=()=>readComb(0,studs[0])
 export function keyStops(keys,phi=0){
@@ -63,7 +68,7 @@ export function keyStops(keys,phi=0){
 export function barrelTurn(word,keys,entry,remove=[]){
   const lane=keyStops(keys)
   if(entry&&word.command!==0||!entry&&!word.command)jam(0,'home','Barrel out of register')
-  const late=!entry&&(word.next!==word.alternate||[5,12,15].includes(word.command))
+  const late=!!lanes[word.drops[0]].bank
   return {word,keys,entry,remove,lane,late,to:entry?lane:late?null:word.next}
 }
 
@@ -100,20 +105,20 @@ export function checkBarrel(f,phi){
 export function barrelFrame(p,phi,held){
   const from=p?.word.address??held?.address??0
   const dest=p?.to??from
-  // Known successors use the long index. Tests must wait until 270°.
-  const [a,b,c,d,e,g]=p?.late?[210,240,270,330,345,360]:[0,30,60,180,210,255]
-  const seat=p?1-rise(phi,a,b)+rise(phi,e,g):1
-  const bolt=p?1-rise(phi,b,c)+rise(phi,d,e):1
-  const fraction=p?rise(phi,c,d):0
-  const angle=position(from)+(position(dest)-position(from))*fraction
-  const address=fraction===1?dest:from
-  const moving=from!==dest&&fraction>0&&fraction<1
+  const delta=position(dest)-position(from)
+  const drive=barrelDrive(p,phi)
+  const seat=1-drive.outputs.comb/5
+  const bolt=1-drive.outputs.bolt/4
+  const angle=position(from)+drive.steps
+  const address=drive.steps===delta?dest:from
+  const moving=drive.steps!==0&&drive.steps!==delta
   let bits=studs[address]
   if(p?.remove.length)for(let i=0;i<16;i++)
     if(p.remove.includes('barrel.stud.'+address+'.'+i))bits&=~(1<<i)
   // The 5 mm approach closes the 2.5 mm stud gap before raising a pin.
   const travel=Math.max(0,5*seat-2.5)
-  const frame={position:angle,seat,bolt,address,moving,bits,travel,lane:p?.lane??4,
+  const register=registerFrame(p,phi,held??p?.word??home(),bits,seat,drive.select)
+  const frame={drive,register,position:angle,seat,bolt,address,moving,bits,travel,lane:p?.lane??4,
     label:moving?'Index':seat===1?'Comb seated':seat?'Move comb':bolt?'Move detent':'Comb clear'}
   checkBarrel(frame,phi)
   return frame
@@ -133,12 +138,13 @@ export function barrelStop(m,s,phi){
   if(p.to==null||p.lane!==keyStops(p.keys,phi)||p.entry&&p.to!==p.lane)
     jam(phi,'selector','Lost entry selection')
   if(f.bolt!==1||f.seat!==1||f.position!==position(p.to))jam(phi,'comb','Incomplete index')
-  let reading=0
+  const {slides,depth,back}=f.register
+  if(depth!==2||back)jam(phi,'retainer','Unseated decoder')
   for(let i=0;i<16;i++){
     if(p.remove.length)need(p,phi,'finger.'+i)
-    if(fingerLift(f,i)>1.25)reading|=1<<i
+    if(fingerLift(f,i)!==slides[i])jam(phi,'retainer','Lost tail contact')
   }
-  m.barrel=readComb(f.address,reading)
+  m.barrel=latch(f.address,slides,phi)
 }
 export function proveBarrel(s,word,phi){
   const p=s.barrel
@@ -147,6 +153,7 @@ export function proveBarrel(s,word,phi){
       jam(phi,'comb','Missing barrel drive')
     return
   }
+  proveDecoder(p,phi)
   if(word!==p.word)jam(phi,'comb','Lost retained command')
   if(p.entry&&p.to!==p.lane)jam(phi,'selector','Wrong entry stop')
   if(p.late&&phi<=270&&p.to!==null)jam(phi,'branch','Premature branch selection')
@@ -154,6 +161,7 @@ export function proveBarrel(s,word,phi){
     for(const id of ['shaft','drive','comb','keeper','bolt','index','return','key.'+(p.lane-1),'lug.'+(p.lane-1)])
       need(p,phi,id)
     if(p.late)need(p,phi,'branch')
+    checkLinks(p,phi)
   }
   if(p.word.command&&p.word.command<=4&&operators[p.word.command-1]!==operators[p.lane-1])
     jam(phi,'lug','Wrong arithmetic track')

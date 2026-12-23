@@ -4,7 +4,7 @@ import {Machine} from '../core/machine.js'
 import {operators,punchOperation,keyTravel} from '../core/operation.js'
 import {studs,readComb,position,checkBarrel,keyStops} from '../core/barrel.js'
 import {fixture} from '../audit/transmission.js'
-import {installedBarrel,inspectBarrel} from '../audit/barrel.js'
+import {installedBarrel,inspectBarrel,checkIndexSweep} from '../audit/barrel.js'
 
 function first(op='*'){
   const m=new Machine()
@@ -133,4 +133,20 @@ test('installed sweep rejects displaced stops, pins, seats and an obstructing bo
     assert.throws(inspect,Error,name)
     o.position[axis]-=delta
   }
+})
+
+test('a retracted bolt must clear the tooth corners between index positions',()=>{
+  const {engine,m}=fixture()
+  const b=engine.readers.barrel,setup=installedBarrel(engine)
+  m.advance(60)
+  engine.update(m,true,'engine')
+  const inspect=()=>inspectBarrel(engine,m.view.barrel,m.operation.keys,setup)
+  inspect()
+  const sweep=()=>checkIndexSweep(b,setup.pairs,m.stroke.barrel)
+  assert.ok(sweep().bolt>.97)
+  // Shorten the pull by 1 mm. The bolt still fits in the current
+  // notch, but the corner of the next tooth will catch the nose.
+  b.parts.get('Bolt').position.z-=1
+  b.root.updateMatrixWorld(true)
+  assert.throws(sweep,/Bolt inside sweep/)
 })

@@ -1,4 +1,5 @@
 // [CONCEIVED] Inspect the decision gear in installed coordinates.
+import {setOutputStroke} from './output-fixture.js'
 import {fixture} from './transmission.js'
 import {gather} from './rear.js'
 import {measureHead} from './heads.js'
@@ -223,7 +224,7 @@ export function auditOutputs(step=.5){
   inspectTravel(engine)
   const stats={step,solids:engine.outputs.parts.size,poses:0,seats:0,strokes:0}
   function run(m,stroke,full){
-    m.sequence=[stroke].values();m.done=false;m.next()
+    setOutputStroke(m,stroke)
     const angles=new Set([0,15,30,60,65,85,105,120,150,180,195,210,225,240,270,285,300,315,330,345,355,360])
     if(full)for(let i=0;i<360;i+=step)angles.add(i)
     for(const phi of [...angles].sort((a,b)=>a-b)){

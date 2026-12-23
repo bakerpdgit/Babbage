@@ -34,7 +34,7 @@ The return margin is the follower force less cable tension. The minimum is 1.38 
 
 ## Verification
 
-Run `npm run audit:integrated` to regenerate the seventeen assembled reports. The [rigging checks](../audit/rigging.js) use actual instance matrices to check pulley rotation, pin bores, cord endpoints, wrap placement, total line length, clutch gaps, moving spring seats and selected plungers. The flanges extend beyond the cord radius. An overlap of the flange envelope with an adjacent tangent run is accepted only on that sheave's own route. The overhead gantry is modelled as a rigid casting.
+Run `npm run audit:integrated` to regenerate the eighteen assembled reports. The [rigging checks](../audit/rigging.js) use actual instance matrices to check pulley rotation, pin bores, cord endpoints, wrap placement, total line length, clutch gaps, moving spring seats and selected plungers. The flanges extend beyond the cord radius. An overlap of the flange envelope with an adjacent tangent run is accepted only on that sheave's own route. The overhead gantry is modelled as a rigid casting.
 
 The regression tests break individual cables, pulleys, return springs and selector parts. They also displace a rendered sheave and rescale a wire. The packed collision search is compared with an exhaustive box-pair search on the control hardware and a sample of its neighbours.
 
@@ -42,6 +42,7 @@ The regression tests break individual cables, pulleys, return springs and select
 
 | Report in `test-results/` | Coverage |
 | --- | --- |
+| [`barrel.json`](barrel.md) | 410 barrel and 1,590 drive and decoder parts, 48 transitions, 53,556 poses, 4,098 lug contacts, 428,448 cam readings and 7,140 roller contacts |
 | [`number.json`](number.md) | 26 reads and settings, 11,261 poses, 2,049,502 pin positions, 213,959 stop positions and 286 transmission checks |
 | [`operation.json`](operation.md) | 84 reads, 6,126 poses, 61,260 pin inspections, 24,504 key checks and 1,716 latch seats |
 | [`variable.json`](variable.md) | 85 card reads, 4,666 poses, 559,920 pin inspections and 10,200 individual latch readings |
@@ -55,7 +56,7 @@ The regression tests break individual cables, pulleys, return springs and select
 | [`counter.json`](counters.md) | 3,236 poses across 35 sensing and 33 count strokes |
 | [`steam.json`](steam.md) | 721 poses and 1,442 joint checks |
 | [`comparator.json`](comparator.md) | 4,165 poses and 1,937 measured plunger contacts |
-| `transmission.json` | 13,211 upper assembly solids, 102 routes, 74,766 kinematic samples and 1,428 rendered poses |
+| `transmission.json` | 12,931 upper assembly solids excluding the separately audited drum, 102 routes, 74,766 kinematic samples and 1,428 rendered poses |
 | `mill.json` | 7,370 rendered poses over ten addition and subtraction cases, including a carry and a borrow across the split between banks |
 | `decade.json` | 289 start and end combinations, 208,369 kinematic samples and 4,605 rendered poses |
 | `pickup.json` | 20 strokes, 4,450 rendered poses, 44,500 cam contacts and 267,000 sheave checks |
@@ -64,6 +65,6 @@ The pickup pass sweeps both full-range shifts, three loaded settings (0, 7 and 1
 
 ## Model boundary
 
-The [steam drive](steam.md) supplies the master input. The [Mill clutch controls](routing.md) transmit the requested pack and ingress selections. The sequencer requests the stroke type and target decade. The fork, collar and shuttle transmit the chosen motion through ideal rigid guides and seated contacts. The draw, index and bail reductions use fixed or selected winding ratios. Internal reduction gearing, cable layering on drums and a physical programme-barrel linkage to the selection commands remain unresolved.
+The [steam drive](steam.md) supplies the master input. The [Mill clutch controls](routing.md) transmit the requested pack and ingress selections. The [barrel](barrel.md) selects the stroke and the dispatcher requests its target decade. The fork, collar and shuttle transmit the chosen motion through ideal rigid guides and seated contacts. The draw, index and bail reductions use fixed or selected winding ratios. Internal reduction gearing, cable layering on drums and a physical programme-barrel linkage to the selection commands remain unresolved.
 
 The force model assumes frictionless bearings, an inextensible cord, no slip and linear springs. Coil clearance is checked against solid height and radial envelopes. Individual turns are a visual approximation. This is a sampled kinematic audit. Continuous surface clearance, fatigue, inertial loads, spring sizing and fabrication tolerances remain open.

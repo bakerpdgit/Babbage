@@ -76,6 +76,10 @@ export function rearm(m,travel){
   if(pull>0&&(phi!==360||c.lift||c.keeper||c.ram||c.wire||c.auxiliary))fail('Barring train still loaded')
   if(c.cutoff<2&&c.cutoff>0&&c.pin<.2)fail('Stop pin fouls stem')
   if(position===recovery.total&&(c.cutoff||c.pin!==.2))fail('Valve failed to return')
+  // A width trip can interrupt the decision at 270 degrees. Manual
+  // barring selects the retained flat on both scales, keeping the
+  // roller on centre. Never manufacture a powered branch decision.
+  if(s.barrel?.late&&s.barrel.to===null)s.barrel.to=s.barrel.word.command
   s.recovery=recovery
   m.phi=phi
   if(position===recovery.total){

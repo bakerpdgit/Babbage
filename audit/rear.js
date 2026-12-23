@@ -3,6 +3,7 @@ import {collect,measureHead} from './heads.js'
 import {guides,inspectTrain} from './train.js'
 import {gap,candidates} from './scene.js'
 import {fixture} from './transmission.js'
+import {setOutputStroke} from './output-fixture.js'
 import {Machine} from '../core/machine.js'
 import {stations,tracks} from '../core/rear.js'
 import {catchFrame} from '../core/limits.js'
@@ -204,8 +205,7 @@ export function auditRear(step=.5){
     else if(id==='signs')m.axes.J.sign=-1
     else m.axes[axis].digits[id==='P'?12:0]=d
     const readingPlan=reading(m.axes,id,[],'*')
-    m.sequence=[{kind:id===axis?'guard':id,axis,direction:1,reading:readingPlan,counts:m.axes[axis].digits.map(()=>0)}].values()
-    m.next()
+    setOutputStroke(m,{kind:id===axis?'guard':id,axis,direction:1,reading:readingPlan,counts:m.axes[axis].digits.map(()=>0)})
     const phases=new Set([0,30,60,90,120,150,180,210,240,270,300,315,330,345,351,360])
     if(full)for(let phi=0;phi<360;phi+=step)phases.add(phi)
     for(const phi of [...phases].sort((a,b)=>a-b)){

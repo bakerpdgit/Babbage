@@ -32,6 +32,7 @@ npm run audit:train
 npm run audit:heads
 npm run audit:rear
 npm run audit:outputs
+npm run audit:barrel
 npm run audit:number
 npm run audit:operation
 npm run audit:variable
@@ -44,7 +45,7 @@ npm run build
 npm run preview
 ```
 
-Run `npm run audit:integrated` to execute the number reader, operation reader, variable reader, Mill clutch controls, output linkages, rear drive and recovery, reader camshaft, crank control train, reset and overflow, sign and rounding, counter, comparator, steam drive, transmission, Mill, decade selector and pickup audits in sequence. Each writes a report under `test-results/`.
+Run `npm run audit:integrated` to execute the programme barrel, number reader, operation reader, variable reader, Mill clutch controls, output linkages, rear drive and recovery, reader camshaft, crank control train, reset and overflow, sign and rounding, counter, comparator, steam drive, transmission, Mill, decade selector and pickup audits in sequence. Each writes a report under `test-results/`.
 
 For the end-to-end checks, run `npx playwright install chromium` once, or set `CHROME` to a compatible Chromium executable. Then run `npm run test:browser`. It starts its own local server and saves desktop and phone images in `test-results/`.
 
@@ -75,7 +76,7 @@ Run `npm run trace` for the published division with the sign correction. The CLI
 ## How the mechanism works
 
 - **[HISTORICAL]** Decimal figure wheels, a Store and a Mill, anticipating carry, a studded barrel, operation and variable cards, and conditional repetition follow documented principles. See [Lovelace's Notes D and G](https://www.gutenberg.org/cache/epub/75107/pg75107-images.html), [the engraved table](https://www.cs.ox.ac.uk/RIMC-Y9-2021/LovelaceProgramme/FirstComputerProgram.pdf) and [Bromley's account, especially figures 5–8](https://bhaven.org/uploads/3/4/0/3/34038663/bromleybabbage.pdf).
-- **[CONCEIVED]** The frame, compact axis count, pinion profiles, drive schedule, wire actuator, reversing transmissions, punched encoding, exact linkage dimensions, sign handling and output tape are proposed reconstructions. The 25-position barrel in the model visualises the operation selector. The programme sequencer supplies its finer microcycles.
+- **[CONCEIVED]** The frame, compact axis count, pinion profiles, drive schedule, wire actuator, reversing transmissions, punched encoding, exact linkage dimensions, sign handling and output tape are proposed reconstructions. The [programme barrel](docs/barrel.md) presents a fixed set of arithmetic instructions to a sixteen-finger comb. The retained operation key selects the entry lug. The sequencer still controls the cards, transfers and resets.
 - **[CONCEIVED]** Each Store axis has a sign and 16 digits, least significant first internally. Three places precede the decimal point. I and J receive operands. A returns the result. P holds the 32-digit product or scaled remainder across two stacks. Q includes a guard digit. The inspector shows P as an unscaled string. Multiplication consumes a digit at a time by repeated shifted addition. The [counter heads](docs/counters.md) sense J at zero and Q at nine before permitting the corresponding arithmetic and count. Division uses the [mechanical comparator](docs/comparator.md) to test the shifted magnitudes, subtracts shifted divisors and advances quotient wheels. The [sign and guard probes](docs/finish.md) select the sign and trigger a separate rounding stroke, with ties away from zero. The [end catches](docs/reset.md) retain overflow trips and the reset combs clear the working banks. Division by zero also stops the mechanism.
 - **[CONCEIVED]** The headless `Machine` accepts `{bootstrap, corrected, negate, cards}` or `{mode:'carry', left, right, op}`. Use `advance(degrees)`, `step('tooth'|'cycle'|'card')`, `seek(absoluteDegrees)`, `snapshot()`, `restore(snapshot)` and `run()`. The renderer reads `view`, `stroke`, `axes` and `trace`. The browser measures the programme timeline by running the same mechanical sequencer once and returning to zero. Play and Turbo execute the sequencer again. No rational reference value enters the mechanism.
 - **[CONCEIVED]** `core/reference.js` uses independent BigInt fractions. The panel shows the preset reference, even before the wheels have finished. The tape retains all 13 fractional digits, including accumulated fixed-point error.
@@ -146,6 +147,12 @@ Choose **Sign selector → Opposed signs** in Note G to see how the input signs 
 Choose **Number card → Read V22** in single pass or **Read V3** in bootstrap. Switch to **Number stops** and scrub from 255° to 330° to watch nineteen slides settle. Choose **Set wheels** to inspect the second stroke. See the [number reader guide](docs/number.md).
 
 Choose **Operation card → Read card 04** and switch to **Operation keys**. At 270° the division pin has pressed its selector. Choose **Withdraw** to watch the red locking bar hold the key while the pins retract. See the [operation reader guide](docs/operation.md).
+
+Choose **Barrel selector → Seat key 04** to follow the selected rod to its lug. In **Barrel & comb**, choose **Read studs** and drag the slider back to inspect withdrawal, indexing and locking. Step by cycle to follow the division. See the [barrel guide](docs/barrel.md).
+
+Choose **Barrel cams → Index 04** to watch the ordinary bank take power from the rear shaft. Switch to **Index roller → Late index** for a conditional move with the roller on the opposite side of the centre. **Comb & bolt drive** shows the two pull rods and their return springs.
+
+In **Instruction decoder**, choose **Late index** to see command 15 retained during the move to 16. Compare the early and late positions in **Bank rockers**. In **Signed ratio lever**, follow the gold pickup from one side of the pivot to the other. The [barrel guide](docs/barrel.md#retained-instruction-and-signed-ratio) explains the two scales and the remaining ideal connections.
 
 Choose **Variable card → Read card 04** to see the punched addresses. Switch to **Sensing pins** at 270° and choose **Withdraw** to see the pins retract while the reading stays latched. Compare **Published** with **Corrected** using the [variable reader guide](docs/variable.md).
 

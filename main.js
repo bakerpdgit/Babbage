@@ -28,7 +28,7 @@ function exhibit(programme){
   $('deck').hidden=$('telemetry').hidden=$('turbo').hidden=!note
   $('inspector').hidden=note
   document.body.classList.toggle('note',note)
-  $('camera').innerHTML=note?optionList({engine:'Full engine',steam:'Steam engine',shaft:'Main shaft',transfer:'Transfer cutaway',selector:'Fork & zero stop',returnDrive:'Return drive',mill:'The Mill',routing:'Mill clutches',headDrive:'Reader camshaft',compare:'Magnitude comparator',feeler:'Wheel feelers',beam:'Balance beam',counter:'Zero & nine',countWheel:'Counter wheels',countKey:'One-tooth stop',rearDrive:'Probe camshaft',signs:'Sign selector',differential:'Sign differential',guard:'Rounding guard',resultSign:'Result sign',outputDrive:'Stop cams',finishStops:'Output stops',resetGear:'Register reset',limits:'End catches',camTrain:'Crank cams',tripValve:'Steam trip',barring:'Barring wheel',accumulator:'Accumulator',millCarry:'Mill carriage',product:'Product & remainder',decade:'Decade selector',pickup:'Ingress pickup',controls:'Selector cams',coupling:'Drive clutch',takeup:'Cable tensioners',shuttle:'Ingress selector',store:'Store cutaway',barrel:'Barrel & comb',entry:'Barrel selector',number:'Number card',numberStops:'Number stops',operation:'Operation card',keys:'Operation keys',variable:'Variable card',pins:'Sensing pins',cards:'Card prisms',tape:'Output tape'}):original.camera
+  $('camera').innerHTML=note?optionList({engine:'Full engine',steam:'Steam engine',shaft:'Main shaft',transfer:'Transfer cutaway',selector:'Fork & zero stop',returnDrive:'Return drive',mill:'The Mill',routing:'Mill clutches',headDrive:'Reader camshaft',compare:'Magnitude comparator',feeler:'Wheel feelers',beam:'Balance beam',counter:'Zero & nine',countWheel:'Counter wheels',countKey:'One-tooth stop',rearDrive:'Probe camshaft',signs:'Sign selector',differential:'Sign differential',guard:'Rounding guard',resultSign:'Result sign',outputDrive:'Stop cams',finishStops:'Output stops',resetGear:'Register reset',limits:'End catches',camTrain:'Crank cams',tripValve:'Steam trip',barring:'Barring wheel',accumulator:'Accumulator',millCarry:'Mill carriage',product:'Product & remainder',decade:'Decade selector',pickup:'Ingress pickup',controls:'Selector cams',coupling:'Drive clutch',takeup:'Cable tensioners',shuttle:'Ingress selector',store:'Store cutaway',barrel:'Barrel & comb',entry:'Barrel selector',barrelCams:'Barrel cams',faceDrive:'Index roller',ratioLever:'Signed ratio lever',decoder:'Instruction decoder',bankLever:'Bank rockers',barrelRods:'Comb & bolt drive',number:'Number card',numberStops:'Number stops',operation:'Operation card',keys:'Operation keys',variable:'Variable card',pins:'Sensing pins',cards:'Card prisms',tape:'Output tape'}):original.camera
   $('transfer').hidden=true
   $('speed').innerHTML=note?optionList({'.25':'¼ rev/s',1:'1 rev/s',10:'10 rev/s',100:'100 rev/s',500:'500 rev/s'}):original.speed
   $('level').innerHTML=note?original.level+optionList({card:'Operation'}):original.level
@@ -100,9 +100,11 @@ for(let i=signRow;i>=0;i--)$('place').add(new Option(i===signRow?'Sign':i===13?'
 $('place').onchange=redraw
 const watchingDecade=()=>['decade','pickup','controls','coupling','takeup','shuttle'].includes($('camera').value)
 const numberView=()=>['number','numberStops'].includes($('camera').value)
-const barrelView=()=>['barrel','entry'].includes($('camera').value)
+const driveView=()=>['barrelCams','faceDrive','barrelRods','ratioLever','decoder','bankLever'].includes($('camera').value)
+const barrelView=()=>driveView()||['barrel','entry'].includes($('camera').value)
 const barrelButtons=['Seat key 04','Read studs']
-const finishViews={barrel:barrelButtons,entry:barrelButtons,number:['Read number','Set wheels'],numberStops:['Read number','Set wheels'],operation:['Read card 04','Withdraw'],keys:['Read card 04','Withdraw'],variable:['Read card 04','Withdraw'],pins:['Read card 04','Withdraw'],routing:['Add on return','Subtract on draw'],differential:['Direct J','Reverse J'],outputDrive:['Round cam','Minus cam'],rearDrive:['Read signs','Test zero'],signs:['Sign test','Opposed signs'],guard:['P guard','Q guard'],resultSign:['Zero test','Minus turn'],finishStops:['Round up','Minus stop']}
+const indexButtons=['Index 04','Late index']
+const finishViews={ratioLever:indexButtons,decoder:indexButtons,bankLever:indexButtons,barrelCams:indexButtons,faceDrive:indexButtons,barrelRods:['Pull bolt','Seat comb'],barrel:barrelButtons,entry:barrelButtons,number:['Read number','Set wheels'],numberStops:['Read number','Set wheels'],operation:['Read card 04','Withdraw'],keys:['Read card 04','Withdraw'],variable:['Read card 04','Withdraw'],pins:['Read card 04','Withdraw'],routing:['Add on return','Subtract on draw'],differential:['Direct J','Reverse J'],outputDrive:['Round cam','Minus cam'],rearDrive:['Read signs','Test zero'],signs:['Sign test','Opposed signs'],guard:['P guard','Q guard'],resultSign:['Zero test','Minus turn'],finishStops:['Round up','Minus stop']}
 const watchingFinish=()=>finishViews[$('camera').value]
 const watchingHeads=()=>$('camera').value==='headDrive'
 const watchingCounters=()=>['counter','countWheel','countKey'].includes($('camera').value)
@@ -149,7 +151,26 @@ function nextMovement(relay=false){guarded(()=>{
     const points=[...m.checkpoints.values()].filter(c=>c.pc===4)
     const point=points.find(c=>c.cycle+(barrelView()?1:0)>=m.cycle)??points.at(-1)
     if(!point)throw Error('The deck stopped before card 04')
-    seek(point.cycle*360+(barrelView()?360+(relay?255:180):relay?330:270))
+    if(driveView()){
+      const rods=$('camera').value==='barrelRods'
+      const active=m.card?.number===4?points.findLast(c=>c.cycle<=m.cycle):null
+      const start=((active??point).cycle+1)*360
+      if(rods||!relay)seek(start+(rods?relay?232.5:45:120))
+      else{
+        // Stop on a genuine decision stroke. An equal leading digit
+        // holds the same address and therefore has no roller travel.
+        m.seek(start+720)
+        while(!m.done&&m.card.number===4){
+          if(m.stroke.barrel?.late){
+            m.advance(300)
+            if(m.view.barrel.moving)break
+          }
+          m.step('cycle')
+        }
+        if(!m.view.barrel.moving)throw Error('No late index on this card')
+        redraw()
+      }
+    }else seek(point.cycle*360+(barrelView()?360+(relay?255:180):relay?330:270))
     $('level').value='tooth'
     $('speed').value='.25'
     return
@@ -331,6 +352,18 @@ function transferPanel(){
       detail=turn?b.label+' · '+(b.seat===1?b.bits.toString(2).padStart(16,'0'):
         'Bolt '+(4*b.bolt).toFixed(1)+' mm · '+(b.position*11.25).toFixed(1)+'°'):
         m.barrel.command?'Waiting for the second operand':'Choose Seat key 04 to follow the selector'
+      if(driveView()){
+        const d=b.drive
+        if(!turn)detail='Choose '+first+' to follow the drive'
+        else if(view==='decoder'){
+          const r=b.register
+          detail=r.depth===0?'Fences lifted · Changing slides':
+            'Command '+r.drops[0]+' · Next '+r.drops[1]+' · Alternate '+r.drops[2]
+        }else if(view==='ratioLever')detail='Pickup '+d.pickup.toFixed(3)+' mm · Beam '+(d.tilt*180/Math.PI).toFixed(1)+'° · Radius '+d.radius.toFixed(3)+' mm'
+        else if(view==='bankLever')detail='Early '+d.rails[0].toFixed(2)+' mm · Late '+d.rails[1].toFixed(2)+' mm'
+        else if(view==='barrelRods')detail='Comb '+d.outputs.comb.toFixed(2)+' mm · Bolt '+d.outputs.bolt.toFixed(2)+' mm'
+        else detail=(turn.late?'Late':'Early')+' · '+(d.pressed?'Driving':'Open')+' · Radius '+d.radius.toFixed(3)+' mm'
+      }
     }else if(operatorView&&!live&&m.operation){
       title='Mill · '+selection(m.operation.locked)+' held'
       detail='Pins clear · Selector locked for this operation'

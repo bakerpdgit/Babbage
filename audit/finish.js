@@ -1,5 +1,7 @@
 // [CONCEIVED] Check the actual rear land, tip, shoulder and slide, plus
 // the two stop faces on the common rack. All measurements in mm.
+import {setOutputStroke} from './output-fixture.js'
+import {Machine} from '../core/machine.js'
 import {fixture,inventory} from './transmission.js'
 import {candidates,gap} from './scene.js'
 import {radii} from './comparator.js'
@@ -105,13 +107,11 @@ export function inspectFinish(engine,m,stats,lands=radii(engine,'Finish collars'
 
 export function auditFinish(step=.5){
   if(!Number.isFinite(step)||step<=0||step>30)throw RangeError('Invalid finish step')
-  const {engine,m}=fixture()
+  const {engine}=fixture(),m=new Machine()
   const lands=radii(engine,'Finish collars')
   const stats={step,poses:0,contacts:0,pins:0,stops:0,strokes:0}
   function run(stroke,full=false){
-    m.sequence=[stroke].values()
-    m.done=false
-    m.next()
+    setOutputStroke(m,stroke)
     const stops=stroke.reading?readPhases:millStops
     const phases=new Set(stops)
     if(full)for(let i=0;i<360;i+=step)phases.add(i)
