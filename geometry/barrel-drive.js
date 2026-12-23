@@ -181,9 +181,10 @@ export function buildBarrelDrive({iron,brass,steel,copper,rim,amber}){
   box('Socket post',iron,161,361,55,3,6,3)
   const plunger=rod('fork','Core fork',steel,155,0,55,.5,1)
   const ram=block('fork','Command',rim,155,0,55,3,1,3)
-  let frame
-  function update(f){
+  let frame,connections
+  function update(f,inputs){
     frame=f
+    connections=inputs
     const d=f.drive
     axle.rotation.y=d.angle
     knives.forEach((move,i)=>move(d,i))
@@ -207,9 +208,9 @@ export function buildBarrelDrive({iron,brass,steel,copper,rim,amber}){
     ram.position.y=359.5-d.outputs.fork
     lever(d)
     decoder(f)
-    power(f)
+    power(f,inputs)
     plunger.scale.y=3+d.outputs.fork
     plunger.position.y=362.5-d.outputs.fork/2
   }
-  return {root,parts,update,get frame(){return frame}}
+  return {root,parts,update,get frame(){return frame},get connections(){return connections}}
 }

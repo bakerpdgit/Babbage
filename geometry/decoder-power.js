@@ -1,7 +1,10 @@
+import {decisionGear} from './decision.js'
 // [CONCEIVED] Encoder drive and gauging gear. All dimensions are in mm.
 // A closed bore and two faces share the exact solver's profile stations.
 import * as T from 'three'
 import {profiles,baseCircle,gaugeY,nose,park} from '../core/decoder-power.js'
+import {winder,differentialCase} from './gearing.js'
+import {reelY} from '../core/gearing.js'
 import {lanes} from '../core/decoder.js'
 
 function annularCam(c){
@@ -25,6 +28,7 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
   const box=(...args)=>block('power',...args)
   const pin=(...args)=>rod('power',...args)
   const tube=(n,path)=>conduit('power','Cord '+n,path,.35,3)
+  const tools={box,pin,piece,collar,conduit},metals={iron,brass,steel,copper,rim,amber}
   const shaft=pin('Extension axle',steel,9,311,55,1.5,36,0)
   collar('power','Auxiliary journal',brass,-7,311,55,3,1.5,2,0)
   box('Auxiliary foot',iron,-7,288,55,2,40,3)
@@ -45,22 +49,14 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
     const knife=piece('power','Stylus '+id,new T.ConeGeometry(.3,3,12),steel,x,311,0)
     knife.rotation.x=-Math.PI/2
     const push=pin('Plunger '+id,steel,x,311,0,.25,1,2)
-    const drum=pin('Winder '+id,copper,x+2.7,311,90,2,1.4,0)
-    box('Winder block '+id,iron,x,310,90,4,8,6)
-    const witness=box('Winder mark '+id,rim,x+3.5,311,90,.2,.28,1.55)
-    const sleeve=pin('Sleeve '+id,brass,x,311,94,.7,2,2)
-    tube(id,[[x,311,95],...routes[i]])
+    const wind=winder(tools,metals,c,i,routes[i])
     return d=>{
       cam.rotation.x=d.angle
       const z=55+baseCircle+d.gear.throws[i]/c.gain
       knife.position.z=z+1.5
-      push.position.z=(z+3+87)/2
-      push.scale.y=87-z-3
-      drum.rotation.y=-d.gear.throws[i]/2
-      witness.position.y=311-Math.sin(drum.rotation.y)
-      witness.position.z=90+Math.cos(drum.rotation.y)
-      witness.rotation.x=drum.rotation.y
-      sleeve.material=d.bank>=0&&(i<3||i===3+d.bank)?amber:brass
+      const end=wind(d)
+      push.position.z=(z+3+end)/2
+      push.scale.y=end-z-3
     }
   })
   // Slides in the two slotted end fittings allow the clamp and bail
@@ -115,7 +111,6 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
   }
   box('Gauge cap',iron,188,155,208,2,2,92)
   box('Gauge bed',iron,188,48,208,2,2,88)
-  box('Pin support',iron,173,146,163,28,1,1)
   box('Search rail',iron,181,100,253,12,2,2)
   box('Search web',iron,174,100,253,2,6,2)
   box('Gauge spine',iron,177,101,165,1,94,2)
@@ -138,9 +133,7 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
     const rail=box('Signal rail '+j,brass,0,y,186,1,1,46)
     return {rod,rail}
   })
-  const entry=box('Entry gauge stop',rim,158,146,0,2,1,1)
-  const entryRam=box('Entry ram',steel,158,146,0,1,1,1)
-  box('Entry socket',iron,158,146,163,2,2,4)
+  const decisions=decisionGear(tools,metals)
   const cross=box('Search crossbar',iron,174,101,0,2,94,1)
   const pushers=[96,104].map(y=>pin('Search core '+y,steel,174,y,0,.35,1,2))
   for(const y of [96,104])collar('power','Search socket '+y,brass,174,y,253,1,.35,2)
@@ -157,38 +150,27 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
   box('Origin tie',iron,178.95,56,270,16.1,1,1)
   box('Zero tie',iron,178.45,67,274,17.1,1,1)
   box('Bearing plate',iron,187.5,62,272,1,14,4)
-  const outputs=[['origin',170,56,270,394,240],['selected',183,101,233,396,246],['zero',169,67,274,398,252]]
-    .map(([name,x,y,z,h,end],i)=>{
+  const outputs=[['origin',170,56,270],['selected',183,101,233],['zero',169,67,274]]
+    .map(([name,x,y,z],i)=>{
       const line=pin('Input wire '+name,steel,x,y,0,.27,1,2)
       collar('power','Gauge bearing '+name,brass,x,y,z,.9,.27,2)
-      tube(name,[[x,y,z],[x,y,z+12],[end,y,z+12],[end,h,z+12],[end,h,78]])
-      const reel=pin('Reel '+name,i===1?copper:brass,end,h,76,1.8,4,2)
-      // Split a single sector out of the cap as a flush witness.
-      // A rod's local +Y is its spindle irrespective of installation.
-      reel.geometry=reel.geometry.clone()
-      const face=reel.geometry.groups[1]
-      reel.geometry.clearGroups()
-      reel.geometry.addGroup(0,face.start,0)
-      reel.geometry.addGroup(face.start,6,1)
-      reel.geometry.addGroup(face.start+6,reel.geometry.index.count-face.start-6,0)
-      reel.material=[reel.material,iron]
-      box('Reel foot '+name,iron,end,h,72,4,4,4)
+      const end=250+(i?1.8:-1.8),h=reelY[i]
+      const lane=236+i*6
+      conduit('power','Cord '+name,[[x,y,z],[x,y,z+12],[lane,y,z+12],[lane,h+7,z+12],
+        [lane,h+7,89],[end,h+7,89],[end,h,89]],.25,1)
       return d=>{
         const a=[d.gauges[0]+1,d.target+2,d.reference+2][i]
         line.position.z=(a+z)/2
         line.scale.y=z-a
-        reel.rotation.y=(park-[d.gauges[0],d.target,d.reference][i])/1.8
       }
     })
-  box('Differential',iron,244,396,67.5,22,7,5)
-  box('Case extension',iron,229.5,398,66.75,7,2,2.5)
-  const ratio=pin('Pitch sleeve',copper,244,396,64,2,2,2)
+  const gearbox=differentialCase(tools,metals)
   const slides=[396,394].map((y,i)=>pin('Output wire '+i,steel,0,y,66.75,.36,1,0))
   function length(o,start,end,axis='z'){
     o.position[axis]=(start+end)/2
     o.scale.y=end-start
   }
-  return f=>{
+  return (f,inputs)=>{
     const d=f.drive,r=f.register
     shaft.rotation.y=d.angle
     for(const move of wheels)move(d)
@@ -225,17 +207,13 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
       finger.material=u===1?amber:copper
       socket.position.set(rail.position.x,gaugeY(j)+1,d.target+1.5)
     })
-    const keyEnd=nose(f.lane)
-    entry.position.z=keyEnd-.5
-    entryRam.position.z=(165+keyEnd-1)/2
-    entryRam.scale.z=keyEnd-166
+    decisions(f,inputs)
     reference.position.z=d.reference+.5
     refTie.position.z=d.reference+1.5
     refSpring.position.z=d.reference+2
     refSpring.scale.z=rear-d.reference-2
     for(const move of outputs)move(d)
-    ratio.material=d.ratio===1?amber:copper
-    ratio.rotation.y=d.datum/2
+    gearbox(d)
     length(slides[0],190+d.datum,233,'x')
     length(slides[1],159+d.pickup,233,'x')
   }

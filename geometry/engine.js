@@ -1,3 +1,4 @@
+import {decisionInputs} from './decision.js'
 import * as T from 'three'
 import { engraving } from './carriage.js'
 import { rackGeometry, gearGeometry, rackPreload, rackContact } from './gears.js'
@@ -320,7 +321,7 @@ export function buildEngine(){
     readers.barrel.root.visible=readers.root.visible
     readers.update(m,view)
     barrelDrive.root.visible=readers.barrel.root.visible
-    if(barrelDrive.root.visible)barrelDrive.update(t.barrel)
+    if(barrelDrive.root.visible)barrelDrive.update(t.barrel,decisionInputs(s,t))
     const controlView=['controls','coupling','takeup','shuttle'].includes(view)
     const powerView=['steam','shaft','camTrain','tripValve','barring'].includes(view)
     const barrelView=['barrelCams','faceDrive','barrelRods','ratioLever','decoder','bankLever','decoderCams','gauge','reels'].includes(view)

@@ -25,9 +25,9 @@ export function installPower(v){
         throw Error('Stylus strikes cam flank')
     }
     const path=get('Cord '+id).userData.points
-    near(path[0][0],c.x,'Winder line')
-    near(path[0][1],311,'Cable seat')
-    near(path[0][2],95,'Winder socket')
+    near(path[0][0],c.x+3.45,'Winder line')
+    near(path[0][1],get('Winder '+id).position.y+1,'Cable seat')
+    near(path[0][2],90,'Winder socket')
   }
   for(let j=0;j<4;j++){
     const wire=get('Gauge return '+j).geometry.attributes.position
@@ -62,7 +62,6 @@ export function inspectPower(v,f,pins,stats){
     for(let i=0;i<3;i++)near(m[4+i],i===axis?o.scale.y:0,n+' spindle')
   }
   spindle('Extension axle',0)
-  spindle('Pitch sleeve',2)
   const throws=[]
   for(const [i,c] of profiles.entries()){
     const {id,x}=c,cam=get('Timing '+id),knife=at('Stylus '+id)
@@ -74,12 +73,12 @@ export function inspectPower(v,f,pins,stats){
     near(knife.y,311,'Stylus ray')
     const u=(knife.z-1.5-55-baseCircle)*c.gain
     near(u,d.gear.throws[i],'Timing cam contact')
-    near(-2*get('Winder '+id).rotation.y,u,'Winder displacement')
-    axial('Plunger '+id,'z',knife.z+1.5,87)
+    near(get('Winder '+id).rotation.y,u,'Winder displacement')
+    axial('Plunger '+id,'z',knife.z+1.5,at('Rack heel '+id).z-.3)
     spindle('Winder '+id,0)
     const witness=get('Winder mark '+id)
     near(witness.rotation.x,get('Winder '+id).rotation.y,'Winder mark')
-    near(witness.position.z,90+Math.cos(witness.rotation.x),'Mark seat')
+    near(witness.position.z,90+.4*Math.cos(witness.rotation.x),'Mark seat')
     throws.push(u)
   }
   const active=d.bank>=0
@@ -97,8 +96,13 @@ export function inspectPower(v,f,pins,stats){
   const rear=at('Search crossbar').z-.5
   near(247-rear,drive,'Search cam')
   for(const y of [96,104])axial('Search core '+y,'z',rear+1,253)
-  near(at('Entry gauge stop').z+.5,nose(f.lane),'Key gauge setting')
-  const found=[park,park,park,at('Entry gauge stop').z+.5]
+  const found=[park,park,park,park]
+  for(let j=0;j<4;j++){
+    const o=at('Entry pin '+j)
+    near(o.y,148.8-(f.keys?.[j]??0),'Entry key displacement')
+    near(o.z+.5,nose(j+1),'Entry graduation')
+    if(o.y<147)found[3]=o.z+.5
+  }
   for(const {o,root,j} of pins){
     near(o.position.y,root.position.y+9,'Graduated pin mounting')
     near(o.position.z-o.scale.z/2,root.position.z+.5,'Pin heel')
@@ -133,10 +137,9 @@ export function inspectPower(v,f,pins,stats){
   for(const [name,z,start,end] of [['origin',origin,1,270],['selected',selected,2,233],['zero',zero,2,274]]){
     axial('Input wire '+name,'z',z+start,end)
     spindle('Reel '+name,2)
-    near(get('Reel '+name).rotation.y*1.8,park-z,'Reel pay-in')
+    near(get('Reel '+name).rotation.y*1.8,(name==='origin'?-1:1)*(park-z),'Reel pay-in')
   }
   const gain=d.bank===1?1:3/8
-  near(get('Pitch sleeve').rotation.y,gain*(zero-origin)/2,'Differential output')
   near(at('Moving datum').x-157,gain*(zero-origin),'Measured datum')
   near(at('Travelling shoe').x-157,gain*(selected-origin),'Measured setting')
   axial('Output wire 0','x',at('Moving datum').x+33,233)

@@ -102,7 +102,7 @@ export function stopDrive(s,phi,minus){
   const p=minus?s.result:s.rounding
   const live=!!(minus?s.stamp:s.rounding)
   const admit=s.reading?.socket===id
-  const gate=live?1-rise(phi,210,240):admit?rise(phi,270,300):0
+  const gate=live?1-rise(phi,210,240):admit?rise(phi,270,270.0625):0
   const lift=rearLift('bolt',phi)
   if(live)boltSeat(p,minus,phi)
   if(lift&&gate>0&&gate<1)jam(phi,id,'Spacer moved under load')

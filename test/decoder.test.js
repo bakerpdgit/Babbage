@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Machine} from '../core/machine.js'
 import {studs,position,barrelTurn,barrelFrame,readComb} from '../core/barrel.js'
+import {latchGate} from '../core/decoder-power.js'
 import {lanes,decode} from '../core/decoder.js'
 import {fixture} from '../audit/transmission.js'
 import {installedBarrel} from '../audit/barrel.js'
@@ -9,7 +10,7 @@ import {inspectDrive} from '../audit/barrel-drive.js'
 
 function plan(id=15){
   const p=barrelTurn(readComb(id,studs[id]),[0,0,0,2.8],id===0)
-  if(p.late){p.gate=1;p.to=p.word.next}
+  if(p.late)latchGate(p,1,270)
   return p
 }
 

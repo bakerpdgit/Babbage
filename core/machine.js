@@ -328,6 +328,7 @@ export class Machine {
     // Count the driving members and loaded springs in the same relative
     // units as the rack indicator. These values are not shaft torque.
     const b=f.barrel
+    b.keys??=f.operation?.keys??this.operation?.keys??this.serviceKeys
     // Both sets of knives follow the shaft, even when the spacers
     // leave their crossheads parked.
     const lifted=b.drive.lifts.filter(h=>h>0).length+b.drive.gear.throws.filter(h=>h>0).length

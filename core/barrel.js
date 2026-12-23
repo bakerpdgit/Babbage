@@ -6,7 +6,7 @@ import {latchGate} from './decoder-power.js'
 import {decode,registerFrame,pitch,lanes,proveDecoder} from './decoder.js'
 import {MechanicalFault} from './fault.js'
 import {operators,keyTravel} from './operation.js'
-import {opposition,scanComplete,orderOf} from './routing.js'
+import {millPilot,port} from './decision.js'
 import {barrelDrive,flatAngle,checkLinks} from './barrel-drive.js'
 
 export const pitchAngle=flatAngle
@@ -71,33 +71,10 @@ export function barrelTurn(word,keys,entry,remove=[]){
   if(entry&&word.command!==0||!entry&&!word.command)jam(0,'home','Barrel out of register')
   const late=!!lanes[word.drops[0]].bank
   const p={word,keys,entry,remove,lane,late,to:null,gate:null}
-  if(!late)latchGate(p,entry?3:1,0)
+  if(!late)latchGate(p,entry?3:1,0,{source:entry?'entry':'advance',travel:entry?9:3})
   return p
 }
 
-// Only a completed mechanical reading can release a conditional index.
-// Repeating the same track advances a scanning head, not the cards.
-function branchField(s,p){
-  const id=p.word.drops[0]
-  // The selected dog is a channel, independent of the number on its
-  // fence. A hold uses the command fence even if two addresses agree.
-  const hold=0,next=1,alternate=2
-  switch(id){
-    case 1:case 2:return opposition(s.reading,270)?alternate:next
-    case 5:return scanComplete(s.probe)?next:hold
-    case 8:return s.counter.blocked?alternate:next
-    case 11:case 18:return s.shift===0?alternate:next
-    case 12:return s.probe.last?next:hold
-    case 14:case 24:return s.reading.socket==='round'?alternate:next
-    case 15:return s.counter.blocked?hold:next
-    case 19:case 28:
-      if(!scanComplete(s.probe))return hold
-      return orderOf(s.probe.order,270)<0?alternate:next
-    case 22:return s.offset===0?alternate:next
-    case 26:return s.reading.socket==='minus'?alternate:next
-    default:jam(270,'branch','Unknown branch lever')
-  }
-}
 export function checkBarrel(f,phi){
   if(!Number.isFinite(f.position)||!(f.seat>=0&&f.seat<=1&&f.bolt>=0&&f.bolt<=1))
     jam(phi,'drive','Invalid barrel travel')
@@ -123,7 +100,7 @@ export function barrelFrame(p,phi,held){
   // The 5 mm approach closes the 2.5 mm stud gap before raising a pin.
   const travel=Math.max(0,5*seat-2.5)
   const register=registerFrame(p,phi,held??p?.word??home(),bits,seat,drive.gear)
-  const frame={drive,register,position:angle,seat,bolt,address,moving,bits,travel,lane:p?.lane??4,
+  const frame={keys:p?.keys,drive,register,position:angle,seat,bolt,address,moving,bits,travel,lane:p?.lane??4,
     label:moving?'Index':seat===1?'Comb seated':seat?'Move comb':bolt?'Move detent':'Comb clear'}
   checkBarrel(frame,phi)
   return frame
@@ -135,8 +112,12 @@ export function barrelStop(m,s,phi){
   if(p.late&&phi>=270){
     if(p.to===null){
       if(phi!==270)jam(phi,'branch','Missed branch latch')
-      latchGate(p,branchField(s,p),phi)
-    }else if(phi===360&&p.gate!==branchField(s,p))jam(phi,'branch','Slipped branch latch')
+      const pilot=millPilot(s,p)
+      latchGate(p,port(pilot.travel,phi),phi,pilot)
+    }else if(phi===360){
+      const pilot=millPilot(s,p)
+      if(pilot.travel!==p.pilot.travel||pilot.source!==p.pilot.source)jam(phi,'branch','Slipped branch latch')
+    }
   }
   const f=barrelFrame(p,phi)
   if(phi!==360)return

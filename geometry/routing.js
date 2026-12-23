@@ -136,8 +136,8 @@ export function buildRouting({iron,steel,rim,copper,brass,amber}){
     const sign=signs?s.reading:s.choice
     const order=s.probe?.order??s.counter?.order??sign?.order
     const release=s.kind==='count'||s.kind==='compare'&&s.axis==='P'&&order?.notch<0
-    registers[0](sign?.opposed?(signs?rise(phi,270,300):d.seat):0)
-    registers[1]((order?.notch??0)*(s.probe?rise(phi,270,300):1)*
+    registers[0](sign?.opposed?(signs?rise(phi,270,270.0625):d.seat):0)
+    registers[1]((order?.notch??0)*(s.probe?rise(phi,270,270.0625):1)*
       (release?1-rise(phi,315,345):s.choice?.order?d.seat:1))
     const train=s.mill?.route.train
     for(const [i,{id}] of trains.entries()){
