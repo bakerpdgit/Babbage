@@ -324,7 +324,7 @@ export function buildEngine(){
     if(barrelDrive.root.visible)barrelDrive.update(t.barrel,decisionInputs(s,t))
     const controlView=['controls','coupling','takeup','shuttle'].includes(view)
     const powerView=['steam','shaft','camTrain','tripValve','barring'].includes(view)
-    const barrelView=['barrelCams','faceDrive','barrelRods','ratioLever','decoder','bankLever','decoderCams','gauge','reels'].includes(view)
+    const barrelView=['barrelCams','faceDrive','barrelRods','ratioLever','decoder','bankLever','decoderCams','gauge','reels','winders','distributor','pilotDrive','selectorCams','changeFork'].includes(view)
     if(barrelView||view==='routing'||view==='decade'||probing||controlView||powerView||rearView||overhead||comparing||counting||finishing||clearing||limits){
       for(const p of root.children){
         const visible=barrelView?p===barrelDrive.root||p===readers.barrel.root||p===readers.root||p===rear.root:p===routing.root||p===outputs.root||p===rear.root||p===heads.root||p===train.root|| (view==='routing'?false:rearView?p.name.startsWith('Finish ')&&p.name!=='Finish stops'||p===headRail||
@@ -363,6 +363,13 @@ export function buildEngine(){
           /^(Mill|Product) rack /.test(p.name))
         if(!visible&&p.visible){masked.push(p);p.visible=false}
       }
+    }
+    // Expose the horizontal pilot rods and the descending tappet.
+    // Leave the rear bearing plate fitted so every rod stays supported.
+    if(view==='distributor'){
+      const cover=barrelDrive.parts.get('Pilot cap')
+      masked.push(cover)
+      cover.visible=false
     }
     // In the clutch cutaway include the coupled control paths even
     // when every rack has already reached its individual stop.

@@ -7,5 +7,5 @@ export function ratioFixture(late,delta){
   const to=target>=0?target:4-target
   let bits=address|(to<<5)|(to<<10)
   if(!(bits.toString(2).replaceAll('0','').length%2))bits|=1<<15
-  return {word:readComb(address,bits),to,keys:[0,0,0,2.8],pilot:{source:'service',travel:3},gate:1,lane:4,late,remove:[]}
+  return {word:readComb(address,bits),to,keys:[0,0,0,2.8],pilot:{source:'service',travel:3,stroke:1.5},gate:1,lane:4,late,remove:[]}
 }

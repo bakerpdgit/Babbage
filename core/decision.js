@@ -8,7 +8,7 @@ import {station,shiftFrame} from './decade.js'
 import {scanDrive} from './heads.js'
 import {comb} from './comparator.js'
 import {keyTravel} from './operation.js'
-import {rise} from './control-train.js'
+import {pulse,sequencing} from './actuator.js'
 
 export const pilots=['sign','order','counter','decade','width','guard','minus','entry','advance','service']
 function fault(phi,id,why){
@@ -16,7 +16,7 @@ function fault(phi,id,why){
 }
 export function millPilot(s,p){
   const id=p.word.drops[0],r=s.reading,b=s.probe
-  const pilot=(source,travel)=>({source,travel})
+  const pilot=(source,travel)=>({source,travel,stroke:.75+travel/4})
   switch(id){
     case 1:case 2:
       return pilot('sign',opposition(r,270)?6:3)
@@ -70,21 +70,30 @@ export function port(travel,phi){
   if(!(j>=0&&j<4&&Math.abs(3*j-travel)<1e-8))fault(phi,'pilot','Selector between outlets')
   return j
 }
-export function distributor(p,phi,late){
-  const start=late?270:5,seat=late?270.1875:5.125,release=late?354.5:250,end=late?354.875:250.75
-  const ready=p&&(!late||phi>=start)
+export function distributor(p,phi,late,power){
+  const ready=p&&(!late||phi>=270)
   const input=ready?p.pilot:null
-  if(ready&&phi>start&&!input)fault(phi,'pilot','No branch stop at retained decision')
-  const engage=input?rise(phi,seat,late?270.375:5.5)*(1-rise(phi,release,end)):0
-  const stroke=input?rise(phi,late?270.0625:start,seat)*(1-rise(phi,end,late?355:251)):0
-  // A spring returns the crossbar 3 mm beyond Hold. Only the
-  // projecting pushrod can move it, even for the zero (Hold) route.
+  if(ready&&phi>270&&!input)fault(phi,'pilot','No branch stop at retained decision')
   const source=input?pilots.indexOf(input.source):-1
-  const plungers=pilots.map((_,i)=>i===source?(3+input.travel)*stroke:0)
-  const travel=Math.max(...plungers)-3
   const field=input?port(input.travel,phi):-1
   if(input&&(source<0||p.gate!==field))fault(phi,'pilot','Slipped successor stop')
-  const dogs=[0,1,2,3].map(j=>Math.abs(3*j-travel)<.8?2*engage:0)
+  // The pilot moves a roller along a slotted arm during the dwell.
+  // Zero radius parks an unused roller at the fulcrum. One millimetre
+  // below it a common rod tips the whole row of levers.
+  const seat=input?pulse(phi,sequencing[Number(late)].signal):0
+  // The caught pilot passes a detent at 0.75 mm intervals. The
+  // small end of each 8:1 amplifier is connected to that cable.
+  if(input&&!Number.isFinite(input.stroke))fault(phi,'pilot','Missing pilot stroke')
+  const signal=input?input.stroke*seat:0
+  const arm=-Math.atan2(signal,3)
+  const out=-24*Math.tan(arm)
+  const radius=Math.abs(out-Math.round(out))<1e-10?Math.round(out):out
+  if(power.press&&seat!==1)fault(phi,'hinge','Changing pilot under load')
+  const reach=power.press===.5?radius/2:-radius*Math.tan(power.rock)
+  const plungers=pilots.map((_,i)=>i===source?reach:0)
+  const travel=Math.max(...plungers)-3
+  const engage=power.lift/2
+  const dogs=[0,1,2,3].map(j=>Math.abs(3*j-travel)<.8?power.lift:0)
   if(engage&&port(travel,phi)!==field)fault(phi,'pilot','Bail before selection')
-  return {field,source,engage,travel,dogs,plungers}
+  return {field,source,engage,travel,dogs,plungers,radius,signal,arm,power}
 }

@@ -22,7 +22,7 @@ On the accumulator, a zero pin limits a slide to 12.35 mm. Each of sixteen toes 
 | --- | --- |
 | 0–30° of sign sensing | Choose the J table with the shoes raised |
 | 180–240° | Seat both shoes on the captured readings |
-| 270–300° of guard or zero sensing | Test the held reading and admit the selected spacer while the cam is on its base circle |
+| 270–271.5° of guard or zero sensing | Test the held reading and admit the selected spacer while the cam is on its base circle |
 | 0–30° of the following output turn | The cam presses the lifter 1.5 mm. A 2∶1 displacement gain raises the bolt 3 mm |
 | 30–180° | Hold the stop during draw and return. Rounding limits draw to one pitch and minus to five |
 | 180–210°, then 210–240° | Return the lifter before withdrawing the spacer |

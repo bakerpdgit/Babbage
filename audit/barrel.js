@@ -266,7 +266,7 @@ export function auditBarrel(step=.5){
   for(let a=0;a<360;a+=step)angles.add(a)
   // Include selector travel and each profile edge in the short
   // clamp and lifting strokes, including intermediate flank contacts.
-  for(const a of [5.0625,5.125,5.25,5.5,250.5,251,270.03125,270.0625,270.125,270.1875,270.25,270.3125,270.375,354.875,354.5,354.75])angles.add(a)
+  for(const [a,b] of [[5,7.5],[250,252.5],[270,278],[350.5,355]])for(let t=a;t<=b;t+=.125)angles.add(t)
   for(let a=356;a<=360;a+=1/16)angles.add(a)
   const dense=[...angles].sort((a,b)=>a-b)
   while(!m.done){
@@ -293,13 +293,14 @@ export function auditBarrel(step=.5){
       if(!paths.has(path)){
         // Before replay, check the actual Mill contacts while the
         // clamped readings and the selector are simultaneously visible.
-        for(const phi of p.late?[270,270.03125,270.0625,270.125,270.1875,270.25,270.375,273]:[0,5.125,5.25,5.5]){
+        let capturedScan
+        for(const phi of p.late?[270,270.75,271.5,272.25,273,273.5,274,277.5]:[0,5,5.75,6.5,7,7.5]){
           m.advance(phi-m.phi)
           engine.update(m,true,'engine')
           engine.root.updateMatrixWorld(true)
           const f=m.view.barrel
           inspectDrive(engine,f,setup.drive)
-          inspectMill(engine,f)
+          capturedScan=inspectMill(engine,f,phi,capturedScan)
           neighbours(engine,takeoffs.map(o=>({o,box:bounds(o)})))
           stats.handoffs++
         }
@@ -330,7 +331,7 @@ export function auditBarrel(step=.5){
       }
     }
   }
-  if(!stats.handoffs||!stats.selectorSeats||stats.keyPickups!==4*stats.poses||
+  if(stats.selectorCams!==4*stats.poses||!stats.forkSeats||!stats.handoffs||!stats.selectorSeats||stats.keyPickups!==4*stats.poses||
     stats.gearContacts!==34*stats.poses)throw Error('Incomplete decision or gear sweep')
   if(!stats.selectedContacts||stats.profileContacts!==5*stats.poses||!stats.rollerContacts||stats.drivePoses!==stats.poses||stats.cards!==84||!Array.from(operators).every(op=>stats.entries[op])||
     seen.size!==48||!stats.contacts||m.barrel.address)throw Error('Incomplete barrel sweep')

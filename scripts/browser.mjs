@@ -6,6 +6,8 @@ const server=await createServer({server:{host:'127.0.0.1',port:0,watch:null}})
 try{
  await server.listen()
  const page=await browser.newPage({viewport:{width:1440,height:900}})
+ // Software WebGL and the concurrent headless sweeps share CPU time.
+ page.setDefaultTimeout(120000)
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
  await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle'})
@@ -145,6 +147,12 @@ try{
    ['decoderCams','next-transfer',2.5,'Divide ÷ key'],
    ['decoderCams','next-relay',358,'Divide ÷ key'],
    ['gauge','next-relay',300,'Test divisor'],
+   ['selectorCams','next-transfer',5.75,'Divide ÷ key'],
+   ['selectorCams','next-relay',7,'Divide ÷ key'],
+   ['pilotDrive','next-transfer',120,'Divide ÷ key'],
+   ['changeFork','next-relay',300,'Test divisor'],
+   ['winders','next-transfer',120,'Divide ÷ key'],
+   ['distributor','next-relay',300,'Test divisor'],
    ['reels','next-transfer',120,'Divide ÷ key'],
    ['bankLever','next-transfer',120,'Divide ÷ key'],
    ['barrelRods','next-transfer',45,'Divide ÷ key'],
@@ -164,6 +172,12 @@ try{
    if(view==='ratioLever')assert.match(await page.locator('#linkage').textContent(),/Pickup 1\.875 mm · Beam 45\.0° · Radius 1\.875 mm/)
    if(view==='decoderCams')assert.match(await page.locator('#linkage').textContent(),angle===358?/Releasing · Bail 0\.00/:/Tray 2\.50 mm · Clamped · Bail 3\.00/)
    if(view==='gauge')assert.match(await page.locator('#linkage').textContent(),/Next · Stop 185\.00 mm · Travel 36\.0 mm/)
+   if(view==='selectorCams')assert.ok((await page.locator('#linkage').textContent()).includes(
+     angle===7?'Fence cam 0.500 mm · Tappet cam 0.125 mm':'Fence cam 0.250 mm · Tappet cam 0.000 mm'))
+   if(view==='pilotDrive')assert.ok((await page.locator('#linkage').textContent()).includes('entry pilot · Pull 3.00 mm · Radius 24.00 mm'))
+   if(view==='changeFork')assert.ok((await page.locator('#linkage').textContent()).includes('Late pitch · Fork 0.300 mm'))
+   if(view==='winders')assert.match(await page.locator('#linkage').textContent(),/Rack 1\.50 mm · Cable 36\.00 mm/)
+   if(view==='distributor')assert.match(await page.locator('#linkage').textContent(),/Next · counter pilot · Rod 2\.00 mm/)
    if(view==='reels')assert.match(await page.locator('#linkage').textContent(),/Datum 0\.000 mm · Shoe 1\.875 mm/)
    if(view==='decoder')assert.match(await page.locator('#linkage').textContent(),/Command 15 · Next 16 · Alternate 16/)
    if(view==='bankLever')assert.match(await page.locator('#linkage').textContent(),/Early 4\.00 mm · Late 0\.00 mm/)

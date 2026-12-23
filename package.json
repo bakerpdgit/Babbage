@@ -24,6 +24,7 @@
     "audit:number": "node scripts/number.js",
     "audit:operation": "node scripts/operation.js",
     "audit:variable": "node scripts/variable.js",
+    "audit:feasibility": "node scripts/feasibility.js",
     "audit:barrel": "node scripts/barrel.js",
     "audit:integrated": "npm run audit:barrel && npm run audit:number && npm run audit:operation && npm run audit:variable && npm run audit:routing && npm run audit:outputs && npm run audit:rear && npm run audit:heads && npm run audit:train && npm run audit:reset && npm run audit:finish && npm run audit:counter && npm run audit:comparator && npm run audit:steam && npm run audit:transmission && npm run audit:mill && npm run audit:decade && npm run audit:pickup",
     "audit:decade": "node scripts/decade.js",

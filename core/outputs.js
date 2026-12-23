@@ -1,3 +1,4 @@
+import {takeoff} from './actuator.js'
 // [CONCEIVED] All lengths in mm. A retained slide drives each input.
 // The J crank has two opposed pins. The selector picks the direct or
 // reflected crosshead before the differential shoes descend onto them.
@@ -102,7 +103,7 @@ export function stopDrive(s,phi,minus){
   const p=minus?s.result:s.rounding
   const live=!!(minus?s.stamp:s.rounding)
   const admit=s.reading?.socket===id
-  const gate=live?1-rise(phi,210,240):admit?rise(phi,270,270.0625):0
+  const gate=live?1-rise(phi,210,240):admit?takeoff(phi):0
   const lift=rearLift('bolt',phi)
   if(live)boltSeat(p,minus,phi)
   if(lift&&gate>0&&gate<1)jam(phi,id,'Spacer moved under load')

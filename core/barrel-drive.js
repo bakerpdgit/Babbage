@@ -1,3 +1,4 @@
+import {sequencing} from './actuator.js'
 // [CONCEIVED] The common crank turns the reader shaft and its returning
 // rear shaft. A second flexible coupling continues that shaft in +X.
 import {timingGear,transmission,provePower} from './decoder-power.js'
@@ -12,7 +13,7 @@ const rad=Math.PI/180
 // Rise, start and end of high dwell, end of return. Disc pairs share
 // a crosshead. Leave base-circle time to put in and remove the spacers.
 export const tracks=[
-  ['fork',40,2,[15,54,186,230],[273,281,321,345]],
+  ['fork',40,2,[15,54,186,230],[278,282,321,345]],
   ['comb',58,5,[5,30,210,255],[210,240,345,355]],
   ['bolt',76,4,[30,60,180,210],[240,270,330,345]],
   ['clutch',94,1,[60,72,168,180],[272,282,318,328]]
@@ -24,7 +25,7 @@ export const cams=tracks.flatMap(([id,x,h,early,late])=>[early,late].map((timing
   id,name:id+(k?'.late':'.early'),x:x+(k?3:-3),h,late:!!k,timing,radii:cut(h,timing)
 })))
 export const driveStops=[false,true].map(late=>[...new Set([
-  5,...(late?[270,270.0625,270.1875,270.375,272.5,345.5,354.5]:[5.125,5.5,13,232,250,251]),355,356,357,357.125,357.5,359,359.25,360,...cams.filter(c=>c.late===late).flatMap(c=>c.timing)
+  5,...Object.values(sequencing[Number(late)]).flat().filter(a=>a>0),355,356,356.75,357,357.125,357.5,359,359.375,360,...cams.filter(c=>c.late===late).flatMap(c=>c.timing)
 ])].sort((a,b)=>a-b))
 function jam(phi,id,why){
   throw new MechanicalFault(phi,'barrel.'+id,'barrel drive',why,'interlock')

@@ -99,16 +99,21 @@ export function differentialCase({box,pin,piece,collar,conduit},{iron,copper,bra
       const bearing=pin('Sun shaft '+label,steel,250,y,j?66.15:79.85,.22,j?10.3:14.3,2)
       const sun=wheel('Sun '+label,brass,250,y,j?70.8:73.2,32,.15,1,2,j?s1:0)
       const gears=change.map(([,n],k)=>wheel('Change '+label+'.'+k,k?brass:copper,250,y,z+2*k,n,.2,.8,2,pi/n))
-      const sleeve=collar('power','Clutch '+label,rim,250,y,z+1,.95,.22,.6)
+      const sleeve=collar('power','Clutch '+label,rim,250,y,z+1,.7,.22,.6)
+      const faces=[-1,1].map(j=>collar('power','Clutch flange '+label+' '+j,copper,250,y,z+1+j*.2,.95,.7,.2))
       if(j)collar('power','Sun bush '+id,iron,250,y,61.5,.8,.22,1)
       return (g,bank,seat)=>{
         const t=g.stages[i].suns[j]
         bearing.rotation.y=t
         sun(t)
         gears.forEach((set,k)=>set(g.free[index][k]))
-        sleeve.position.z=z+1+(bank===1?.3:-.3)*seat
+        sleeve.position.z=z+1+seat
+        for(const [k,o] of faces.entries()){
+          o.position.z=sleeve.position.z+(k? .2:-.2)
+          o.rotation.z=t
+        }
         sleeve.rotation.z=t
-        sleeve.material=seat===1?amber:steel
+        sleeve.material=Math.abs(seat)>.299?amber:steel
       }
     })
     const planets=[a,b].map((angle,j)=>{
@@ -133,7 +138,7 @@ export function differentialCase({box,pin,piece,collar,conduit},{iron,copper,bra
     tube('out '+id,[[233,h,66.75],[lane,h,66.75],[lane,h,78.25],[lane,y+1.8,78.25],[250,y+1.8,78.25]])
     return d=>{
       const stage=d.gearing.stages[i]
-      for(const set of inputs)set(d.gearing,d.bank,d.select)
+      for(const set of inputs)set(d.gearing,d.bank,d.valve.power.clutch.shift)
       for(const set of planets)set(stage)
       const t=stage.carrier
       hub.rotation.z=drum.rotation.z=t

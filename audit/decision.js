@@ -25,7 +25,7 @@ export function inspectDecision(engine,f,stats){
     near(o.position.y,beam.y,n)
     near(o.position.z+o.scale.y/2,195,n)
     near(193.5-a,d.valve.plungers[i],n)
-    if(name!=='service')line('Pilot line '+name,-1,x,183,197)
+    if(name!=='service')line('Pilot line '+name,-1,x+.65,242.5,194.75)
     if(a<193.5-1e-6)count++
     reach=Math.max(reach,193.5-a)
   }
@@ -63,7 +63,7 @@ export function inspectDecision(engine,f,stats){
   }
 }
 
-export function inspectMill(engine,f){
+export function inspectMill(engine,f,phi,capturedScan){
   const v=engine.barrelDrive,get=n=>v.parts.get(n)
   const end=(name,k,side)=>{
     const o=get(name)
@@ -97,18 +97,25 @@ export function inspectMill(engine,f){
   // Test a seated decision against the installed source, rather than
   // comparing a cached field to another copy of the same field.
   const d=f.drive
-  if(d.engage!==1)return
   const source=pilots[d.valve.source],port=(190-get('Pilot fence').position.z)/3
   const id=f.register.drops[0]
+  // The rewind clutch seats over 270–274°. Sample the installed cheek
+  // before the head moves. The order dog seats separately at 271.5°.
+  if(phi===270&&(source==='width'||source==='order')){
+    const y=k=>engine.heads.parts.get('Bank '+k+' cheek').position.y
+    capturedScan={terminal:y(id===5?0:2)===21.5,width:y(3)===229.5}
+  }
+  if(capturedScan&&phi===271.5)capturedScan.notch=get('Pilot shoe order').position.x+197
+  if(d.engage!==1)return capturedScan
   if(source==='sign')near(port,1+(get('Pilot shoe sign').position.x+211)/3,'Sign outlet')
   if(source==='counter')near(port,tab.x< -326.95?id===15?0:2:1,'Counter outlet')
   if(source==='guard'||source==='minus')near(port,1+(41-get('Trip toe '+source).position.z)/3,'Trip outlet')
   if(source==='decade')near(port,end('Pickup decade','y',1)<9?2:1,'Decade outlet')
   if(source==='width'||source==='order'){
-    const y=k=>engine.heads.parts.get('Bank '+k+' cheek').position.y
-    const notch=get('Pilot shoe order').position.x+197
-    const terminal=y(id===5?0:2)===21.5
-    near(port,source==='width'?Number(y(3)===229.5):
+    const {notch,width,terminal}=capturedScan
+    near(get('Pilot shoe order').position.x+197,notch,'Order dog slipped')
+    near(port,source==='width'?Number(width):
       !notch&&!terminal?0:id!==5&&notch<0?2:1,'Scan outlet')
   }
+  return capturedScan
 }

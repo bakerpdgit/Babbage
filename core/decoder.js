@@ -59,7 +59,7 @@ export function registerFrame(p,phi,held,bits,seat,gear){
     if(seat<1&&back!==5)jam(phi,'trayLink','Comb withdrawal against tray')
     if(phi>=357.125&&phi<=359&&(open!==1||depth!==0))
       jam(phi,'clampLink','Slide change against closed clamp or fence')
-    if(phi>=359.25&&(back!==0||open!==0))jam(phi,'bailLink','Fence drop before registration')
+    if(phi>=359.375&&(back!==0||open!==0))jam(phi,'bailLink','Fence drop before registration')
   }
   const word=p?.word??held
   let slides=word.slides,drops=word.drops

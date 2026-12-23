@@ -71,7 +71,7 @@ export function barrelTurn(word,keys,entry,remove=[]){
   if(entry&&word.command!==0||!entry&&!word.command)jam(0,'home','Barrel out of register')
   const late=!!lanes[word.drops[0]].bank
   const p={word,keys,entry,remove,lane,late,to:null,gate:null}
-  if(!late)latchGate(p,entry?3:1,0,{source:entry?'entry':'advance',travel:entry?9:3})
+  if(!late)latchGate(p,entry?3:1,0,{source:entry?'entry':'advance',travel:entry?9:3,stroke:entry?3:1.5})
   return p
 }
 

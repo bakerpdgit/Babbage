@@ -1,3 +1,4 @@
+import {slotGap,installActuator,inspectActuator} from './actuator.js'
 import {inspectDecision} from './decision.js'
 // [CONCEIVED] Drive checks use installed matrices. A radial profile,
 // journal or spring is checked against its mating surface separately.
@@ -21,6 +22,7 @@ function shape(o){
     const {axis,depth}=w??s,r=w?w.m*(w.n/2+1):s.r
     return around(s??p,...[0,1,2].map(i=>i===axis?depth/2:r))
   }
+  if(n.startsWith('Pilot cam '))return around(p,1,24.5,24.5)
   if(n.startsWith('Timing '))return around(p,1,25.5,25.5)
   if(n.startsWith('Cam ')){
     const c=cams.find(c=>'Cam '+c.name===n)
@@ -36,6 +38,17 @@ function shape(o){
 }
 function mated(a,b){
   const n=a.name,s=b.name
+  if(n.startsWith('Pilot cam ')&&(s==='Extension axle'||s==='Pilot knife '+n.slice(10)))return true
+  if(n.startsWith('Pilot bush ')&&s==='Pilot extension '+n.slice(11))return true
+  if(n.startsWith('Knife guide ')&&s==='Pilot stem '+n.slice(12))return true
+  if(n.startsWith('Gate gland ')&&s==='Gate pull '+n.slice(11))return true
+  if(n.startsWith('Actuator guide ')&&s==='Actuator core '+n.slice(15))return true
+  if(n.startsWith('Actuator spring ')&&s==='Actuator core '+n.slice(16))return true
+  if(n.startsWith('Rod spring ')&&s==='Outlet '+n.slice(11))return true
+  if(n.startsWith('Fork ring ')&&s==='Clutch '+n.slice(10))return true
+  if(n.startsWith('Clutch flange ')&&s==='Clutch '+n.split(' ')[2])return true
+  if(n.startsWith('Bias coil ')&&s==='Bias strand '+n.slice(10))return true
+  if(n.startsWith('Bias bush ')&&s==='Bias strand '+n.slice(10))return true
   if(gearJoint(n,s))return true
   if(s==='Extension axle'&&(n.startsWith('Timing ')||n==='Auxiliary journal'))return true
   if(n.startsWith('Timing ')&&s==='Stylus '+n.slice(7))return true
@@ -55,10 +68,10 @@ function mated(a,b){
     (type==='Ferrule'&&s==='Input '+id)||
     ((type==='Bush'||type==='Return')&&s==='Core '+id)
 }
-// All non-axial sweeps added by the fork and selector rockers lie
-// in XY. AABB overlap at a tilted lip does not imply penetration.
+// First resolve geared contacts and the YZ and XZ pilot slots.
+// The walking beam and selector rockers use XY separating axes.
 function xyOverlap(a,b){
-  if(gearGap(a,b)||gearGap(b,a))return false
+  if(gearGap(a,b)||gearGap(b,a)||slotGap(a,b))return false
   if(!a.rotation.z&&!b.rotation.z)return true
   const pin=a.userData.axis===2?a:b.userData.axis===2?b:null
   const flat=pin===a?b:a
@@ -100,6 +113,31 @@ function profile(o,c){
     if(Math.abs(c.radii[k+1]-r)>3*r*pi/360)throw Error('Knife fouls '+o.name)
   }
   if(seen.size!==720)throw Error('Incomplete cam '+o.name)
+}
+
+
+// Independent check of the swept candidate list. Rebuild the broad
+// phase from the installed pose and include every conduit segment.
+// Run on service strokes, including pilot positions unused by Note G.
+export function verifyDrivePairs(v,setup){
+  const listed=new Map()
+  for(const [a,b] of setup.pairs){
+    if(!listed.has(a))listed.set(a,new Set())
+    listed.get(a).add(b)
+  }
+  const solids=[...v.parts.values()].flatMap(boxes).sort((a,b)=>a.box.min.x-b.box.min.x)
+  let checked=0
+  for(let i=0;i<solids.length;i++){
+    const {o:a,box}=solids[i]
+    for(let j=i+1;j<solids.length;j++){
+      const {o:b,box:bounds}=solids[j]
+      if(bounds.min.x>box.max.x)break
+      if(a===b||!intersect(box,bounds)||mated(a,b)||mated(b,a))continue
+      if(!listed.get(a)?.has(b)&&!listed.get(b)?.has(a))throw Error('Missing sweep pair '+a.name+' / '+b.name)
+      checked++
+    }
+  }
+  return checked
 }
 
 export function installedDrive(engine,barrelSolids,neighbours){
@@ -161,7 +199,7 @@ export function installedDrive(engine,barrelSolids,neighbours){
   // directions of the largest ratio, both banks and the neutral gates.
   for(const late of [true,false])for(const delta of [22,-22]){
     const p=ratioFixture(late,delta)
-    for(const phi of [0,5,30,60,120,180,240,270,273,300,330,345,357.5,360]){
+    for(const phi of [0,2.5,5,5.75,6.5,7.5,30,60,120,180,240,270,271.5,273,274,300,330,345,357.5,360]){
       v.update(barrelFrame(p,phi))
       v.root.updateMatrixWorld(true)
       for(const {o,box} of solids)if(!o.userData.points)box.union(shape(o))
@@ -190,10 +228,31 @@ export function installedDrive(engine,barrelSolids,neighbours){
   v.root.updateMatrixWorld(true)
   for(const o of all){
     const n=o.name
-    if(n.startsWith('Pilot ')&&o.userData.axis===2)byPart.get(o).min.z=181.5
+    if(/^Pilot (sign|order|counter|decade|width|guard|minus|entry|advance|service)$/.test(n))byPart.get(o).min.z=181.5
+    if(/^(Slider |Pilot extension |Setting pin |Ratio pin )/.test(n))byPart.get(o).min.z=Math.min(byPart.get(o).min.z,200.6)
+    if(/^(Setting (rod |lip |pin |cap )|Ratio pin )/.test(n)){
+      const region=byPart.get(o)
+      if(!n.startsWith('Setting rod '))region.max.y=214.5
+      region.min.y=189.5
+    }
+    if(n.startsWith('Setting rod '))byPart.get(o).max.y=219.5
     if(n==='Pilot fence'||n==='Distributor toe')byPart.get(o).min.z=180.5
     if(n.startsWith('Outlet cap '))byPart.get(o).min.y=177
     if(n==='Home pilot')byPart.get(o).min.y=56.3
+    // All ten pickup stations can run the full slot in service.
+    if(n.startsWith('Amplifier ')){
+      const r=byPart.get(o)
+      if(/^Amplifier (out |tail )/.test(n))r.max.y=Math.max(r.max.y,259.2)
+      if(/^Amplifier (in |rod )/.test(n))r.max.y=Math.max(r.max.y,238.2)
+      if(n.includes(' lip ')||n.endsWith(' cap')){
+        // The service fixture uses Next. Enclose all 45° of Entry,
+        // including the rear corner moving behind the trunnion.
+        r.max.y=260
+        r.min.y=234.3
+        r.min.z=n.endsWith(' cap')?215.7:191.2
+        r.max.z=226.6
+      }
+    }
     if(n.startsWith('Planet ')&&!n.startsWith('Planet pin ')){
       const h=n.includes('datum')?428.4:411.6
       byPart.get(o).union(around({x:250,y:h,z:o.position.z},5,5,1.125))
@@ -248,6 +307,7 @@ export function installedDrive(engine,barrelSolids,neighbours){
   }
   v.update(initial,connections)
   v.root.updateMatrixWorld(true)
+  installActuator(v)
   return {gearing:installGears(v),power:installPower(v),decoder:installDecoder(v),pairs,adjacent,count:all.length,segments:solids.filter(s=>s.o.userData.points).length}
 }
 
@@ -271,6 +331,7 @@ export function inspectDrive(engine,f,setup,stats){
       throw Error(a.name+' strikes '+c.name+' at '+(-d.angle*180/pi)+' degrees')
   }
   inspectDecoder(engine,f,setup.decoder,stats)
+  inspectActuator(v,d,stats)
   inspectDecision(engine,f,stats)
   inspectGears(v,d,setup.gearing,stats)
   inspectPower(v,f,setup.power,stats)

@@ -1,8 +1,9 @@
+import {rise} from '../core/control-train.js'
+import {takeoff} from '../core/actuator.js'
 // [CONCEIVED] Spring-ended sheathed controls, four graduated key
 // stops, and a sliding distributor with a single descending tappet.
 import {pilots} from '../core/decision.js'
 import {gaugeY,nose} from '../core/decoder-power.js'
-import {rise} from '../core/control-train.js'
 import {stopDrive,signPosition} from '../core/outputs.js'
 import {retained} from '../core/finish.js'
 
@@ -11,7 +12,7 @@ export function decisionInputs(s,t){
   const sign=signs?s.reading:s.choice,order=s.probe?.order??s.counter?.order??sign?.order
   const release=s.kind==='count'||s.kind==='compare'&&s.axis==='P'&&order?.notch<0
   const seat=signPosition(s,t,signs?t.test:retained(s,phi,true)).seat
-  const take=rise(phi,270,270.0625)
+  const take=takeoff(phi)
   const j=s.counter?.axis==='J'?t.counter:null
   return {
     sign:sign?.opposed?3*(signs?take:seat):0,
@@ -53,15 +54,19 @@ export function decisionGear({box,pin,conduit,collar},{iron,brass,steel,copper,r
   box('Pilot standard',iron,198,89.5,196,2,179,2)
   box('Pilot foot',brass,198,2,198,5,4,2)
   box('Pilot cap',iron,211.5,186,188,29,2,18)
-  box('Pilot back',iron,211.5,183,196,29,4,2)
+  box('Pilot back',iron,211.5,184.6,196,29,.8,2)
+  box('Pilot sill',iron,211.5,181.4,196,29,.8,2)
   const beam=box('Pilot fence',copper,211.5,183,193,29,4,1)
   const toe=box('Distributor toe',rim,226.6,181.5,193,1.2,4,1)
   const taps=pilots.map((name,i)=>{
     const x=199.5+i*2.6
     const o=pin('Pilot '+name,steel,x,183,0,.34,1,2)
+    const shaft=pin('Pilot extension '+name,steel,x,183,0,.34,1,2)
+    collar('power','Pilot bush '+name,brass,x,183,196,1.2,.34,2)
     return v=>{
       const u=v.plungers[i]
       core(o,193.5-u,195)
+      core(shaft,195,212.75-u)
       o.material=u?amber:steel
     }
   })
@@ -87,9 +92,9 @@ export function decisionGear({box,pin,conduit,collar},{iron,brass,steel,copper,r
   // case. The row-index spindles enter the other side of this case.
   const send=[]
   function route(id,path){
-    const i=pilots.indexOf(id),x=199.5+2.6*i
+    const i=pilots.indexOf(id),x=200.15+2.6*i
     const [a,h]=path.at(-1),z=309+i*4,y=370+i*3
-    line('Pilot line '+id,[...path,[a,h,z],[a,y,z],[x,y,z],[x,183,z],[x,183,197]])
+    line('Pilot line '+id,[...path,[a,h,z],[a,y,z],[x,y,z],[x,266,z],[x,266,194.75],[x,242.5,194.75]])
   }
   for(const [name,x] of [['sign',-211],['order',-197]]){
     const shoe=box('Pilot shoe '+name,copper,x,286,183.6,.6,.6,.8)

@@ -1,6 +1,6 @@
 // [CONCEIVED] Millimetres, radians, external spur pairs. The input
 // pinion runs under a 0.1 module rack. All output barrels wind at r=1.
-export const drivers=[[40,40,50],[80,80,40],[40,40,40],[60,80,40],[80,80,90]]
+export const drivers=[[40,40,50],[80,40,40],[40,40,40],[60,80,40],[60,80,80]]
 export const pinion=20,mod=.1,drum=1
 const clean=v=>Math.abs(v-Math.round(v*32)/32)<1e-10?Math.round(v*32)/32||0:v
 export function winding(teeth,lift){

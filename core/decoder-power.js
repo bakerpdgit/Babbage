@@ -1,3 +1,4 @@
+import {actuation,proveActuator,pulse,sequencing,selectorCuts} from './actuator.js'
 // [CONCEIVED] Five additional profiles on the barrel shaft. Low throws
 // operate geared winding sleeves. Positive travel is towards +Z.
 import {drivers,winding,differential} from './gearing.js'
@@ -7,13 +8,13 @@ import {rise} from './control-train.js'
 import {MechanicalFault} from './fault.js'
 
 const ramp=(a,b,c,d)=>u=>rise(u,a,b)*(1-rise(u,c,d))
-const bail=u=>2+2*ramp(0,5,355,356)(u)-2*ramp(356,357,359.25,360)(u)
+const bail=u=>2+2*ramp(0,5,355,356)(u)-2*ramp(356,356.75,359.375,360)(u)
 const tracks=[
   ['tray',5,10,ramp(0,5,357.5,359)],
-  ['clamp',1,32,ramp(357,357.125,359,359.25)],
+  ['clamp',1,16,ramp(356.75,357.125,359,359.375)],
   ['lift',4,8,u=>bail(u)/4],
-  ['ordinary',36,24,ramp(5.5,13,232,250)],
-  ['conditional',36,72,ramp(270.375,272.5,345.5,354.5)]
+  ['ordinary',36,24,u=>pulse(u,sequencing[0].search)],
+  ['conditional',36,48,u=>pulse(u,sequencing[1].search)]
 ]
 export const baseCircle=24
 // Fine cuts in the working arcs. Exact circular dwells.
@@ -22,12 +23,15 @@ export const profiles=tracks.map(([id,stroke,gain,fn],k)=>{
   const cut=Float64Array.from({length:count+1},(_,i)=>baseCircle+stroke*fn(360*i/count)/gain)
   return {id,stroke,gain,teeth:drivers[k],cut,count,x:-3+6*k}
 })
-function readCam(c,angle){
+function camTravel(c,angle){
   const arc=Math.max(0,Math.min(c.count,-angle*c.count/(2*Math.PI)))
   const k=Math.min(c.count-1,Math.floor(arc)),a=c.cut[k],b=c.cut[k+1],t=arc-k
   const step=2*Math.PI/c.count
   const r=a===b?a:a*b*Math.sin(step)/(a*Math.sin(t*step)+b*Math.sin((1-t)*step))
-  return winding(c.teeth,r-baseCircle)
+  return r-baseCircle
+}
+function readCam(c,angle){
+  return winding(c.teeth,camTravel(c,angle))
 }
 export const follow=(c,angle)=>readCam(c,angle).travel
 
@@ -37,7 +41,8 @@ export function timingGear(p,phi){
   const throws=trains.map(t=>t.travel)
   const [back,open,depth,early,late]=throws
   if(open&&depth!==0)fault(phi,'clamp','Fence still engaged')
-  return {trains,throws,back:p?back:0,open:p?open:0,depth:p?depth:2,early,late}
+  const auxiliary=selectorCuts.map(c=>camTravel(c,angle))
+  return {auxiliary,trains,throws,back:p?back:0,open:p?open:0,depth:p?depth:2,early,late}
 }
 
 function fault(phi,id,msg){
@@ -45,10 +50,11 @@ function fault(phi,id,msg){
 }
 export function provePower(p,phi){
   if(!p.remove.length)return
+  proveActuator(p,phi)
   const need=id=>{if(p.remove.includes('barrel.'+id))fault(phi,id,'Disconnected register drive')}
   for(const c of profiles){
     if(c.id===(p.late?'ordinary':'conditional'))continue
-    for(const part of ['profile','stylus','winder','line','rack','spur0','spur1','spur2'])need(part+'.'+c.id)
+    for(const part of ['profile','stylus','winder','bias','line','rack','spur0','spur1','spur2'])need(part+'.'+c.id)
   }
   for(const id of ['trayLink','clampLink','bailLink','gate','datumLine','shoeLine','differential','pitchSleeve'])need(id)
   for(const j of [0,1,2,3])need('gauge.'+j)
@@ -68,7 +74,7 @@ export const zero=200,park=206,unit=1.25
 export const nose=id=>zero+unit*(id<=4?id:4-id)
 export const gaugeY=j=>56+30*j
 export const branchNames=['Hold','Next','Alternate','Entry']
-export function latchGate(p,field,phi,pilot={source:'service',travel:3*field}){
+export function latchGate(p,field,phi,pilot={source:'service',travel:3*field,stroke:.75*(field+1)}){
   if(!Number.isInteger(field)||field<0||field>3||!!p.entry!==(field===3))
     fault(phi,'gate','Invalid branch gate')
   const id=field===3?p.lane:p.word.drops[field]
@@ -79,7 +85,8 @@ export function latchGate(p,field,phi,pilot={source:'service',travel:3*field}){
 }
 export function transmission(p,phi,gear,bank){
   const late=bank===1,ready=p&&(!late||phi>=270)
-  const valve=distributor(p,phi,late)
+  const power=actuation(phi,gear,bank)
+  const valve=distributor(p,phi,late,power)
   const {field,dogs,engage}=valve
   if(ready&&phi>270&&p.to==null)fault(phi,'scale','No branch stop')
   if(ready&&p.to!=null&&p.to!==(field===3?p.lane:p.word.drops[field]))
@@ -106,10 +113,12 @@ export function transmission(p,phi,gear,bank){
   // Both pickup wires pay in from the same zero. A third sleeve on
   // the drive subtracts the 6 mm run-in from the datum wire.
   const reference=Math.max(zero,sweep)
-  const ratio=late?1:3/8
-  const gearing=differential(park-gauges[0],park-target,park-reference,Number(late))
+  const pitch=power.clutch.seat
+  if(drive&&pitch!==bank)fault(phi,'clutchYoke','Search before pitch selection')
+  const ratio=pitch===1?1:3/8
+  const gearing=differential(park-gauges[0],park-target,park-reference,Math.max(0,pitch))
   const [{travel:datum},{travel:pickup}]=gearing.stages
-  const lock=!p?0:late?ramp(272.5,273,345,345.5)(phi):ramp(13,15,230,232)(phi)
+  const lock=!p?0:pulse(phi,sequencing[Number(late)].lock)
   if(lock&&(drive!==36||gauges[0]!==stops[0]||target!==stops[field]))
     fault(phi,'scale','Locks ahead of gauge stops')
   return {valve,gearing,datum,pickup,dogs,lock,drive,field:field??-1,engage,gauges,target,reference,ratio}

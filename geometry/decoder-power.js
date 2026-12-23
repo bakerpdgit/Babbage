@@ -1,3 +1,4 @@
+import {buildActuator} from './actuator.js'
 import {decisionGear} from './decision.js'
 // [CONCEIVED] Encoder drive and gauging gear. All dimensions are in mm.
 // A closed bore and two faces share the exact solver's profile stations.
@@ -133,6 +134,7 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
     const rail=box('Signal rail '+j,brass,0,y,186,1,1,46)
     return {rod,rail}
   })
+  const actuator=buildActuator(tools,metals,annularCam)
   const decisions=decisionGear(tools,metals)
   const cross=box('Search crossbar',iron,174,101,0,2,94,1)
   const pushers=[96,104].map(y=>pin('Search core '+y,steel,174,y,0,.35,1,2))
@@ -207,6 +209,7 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
       finger.material=u===1?amber:copper
       socket.position.set(rail.position.x,gaugeY(j)+1,d.target+1.5)
     })
+    actuator(d)
     decisions(f,inputs)
     reference.position.z=d.reference+.5
     refTie.position.z=d.reference+1.5
