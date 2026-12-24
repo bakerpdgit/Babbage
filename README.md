@@ -1,9 +1,5 @@
 # Babbage
 
-[Open the live exhibit](https://bakerpdgit.github.io/Babbage/)
-
-Pushes to `main` build the site and publish `dist/` to GitHub Pages through the [deployment workflow](.github/workflows/pages.yml).
-
 An interactive Three.js reconstruction of the Analytical Engine's decimal arithmetic and Ada Lovelace's Note G. The browser has two exhibits. **Carriage** isolates a single stroke. **Engine** drives a 17-column Store, Mill, card readers and printer from punched cards. It opens with Note G. A [library](docs/programmes.md) offers short examples, and you can write, save and open programmes of your own.
 
 See the [progress report and ordered handover](docs/progress.md) for what drives the wheels, what the programme sequencer still supplies and how to resume work.
@@ -23,6 +19,10 @@ Open the local URL printed by Vite in a WebGL 2 browser. All fonts and geometry 
 npm run build
 npm run preview
 ```
+
+### Deployment
+
+Cloudflare Pages builds the site from `main` on every push. The project uses no framework preset, the build command `npm run build` and the output directory `dist`.
 
 ### Checks
 
