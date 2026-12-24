@@ -245,7 +245,7 @@ try{
  await page.locator('#camera').selectOption('countKey')
  await page.locator('#next-transfer').click()
  await page.waitForFunction(()=>document.querySelector('#linkage').textContent.includes('Pitch stop raised'))
- assert.equal(await page.locator('#stroke').inputValue(),'13')
+ assert.equal(await page.locator('#stroke').inputValue(),'14')
  await page.screenshot({path:'test-results/countKey.png'})
  await page.locator('#camera').selectOption('countWheel')
  await page.locator('#stroke').evaluate(slider=>{

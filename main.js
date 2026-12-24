@@ -71,7 +71,9 @@ async function exhibit(programme){
   $('speed').innerHTML=note?optionList([['.25','¼ rev/s'],['1','1 rev/s'],['2','2 rev/s'],['3','3 rev/s'],['10','10 rev/s'],['100','100 rev/s'],['500','500 rev/s']]):original.speed
   $('level').innerHTML=note?original.level+optionList({card:'Operation'}):original.level
   $('level').value=note?'card':'tooth'
-  $('speed').value='1'
+  $('speed').value=note?'.25':'1'
+  $('quality').querySelector('[value=simple]').hidden=!note
+  if(!note&&$('quality').value==='simple')quality('full')
   $('scrub').setAttribute('aria-label',note?'Programme timeline':'Shaft angle')
   scene.setMode(note);reset()
 }
@@ -90,6 +92,23 @@ function skip(number){
     while(!m.done && m.card?.number!==number)m.step('cycle')
     if(m.done)throw Error('That operation was skipped by a branch')
   }))
+}
+// Go on to the next stroke which is `wanted`, or to the first one of the deck.
+// The present card is stepped through. After it only a card which is `useful`
+// is, so that the page does not stand still for the cards between. Returns
+// whether the machine stands at the stroke.
+function nextStroke(wanted,useful,title,again){
+  const card=m.point?.cycle
+  do m.step('cycle');while(!m.done&&!wanted()&&m.point?.cycle===card)
+  if(!m.done&&wanted())return true
+  const search=from=>{const p=[...m.checkpoints.values()];return p.find((c,i)=>c.cycle>=from&&c.pc&&useful(m.config.cards[c.pc-1],p[i+1]?.pc))}
+  const later=()=>search(m.done?Infinity:m.cycle)
+  if(!measured&&!later()){whenAhead(later,title,again);return false}
+  const point=later()??search(0)
+  if(!point)return false
+  m.seek(point.cycle*360)
+  while(!m.done&&!wanted())m.step('cycle')
+  return !m.done
 }
 // The second machine has already turned through the deck. Go on from the last
 // card it met, and make the final strokes here.
@@ -229,10 +248,12 @@ function nextMovement(relay=false){guarded(()=>{
     // A decision card has a hole which could turn or stop the chain.
     const deciding=()=>m.stroke.judge&&['exit','back','limit','stop'].some(k=>engaged(m.stroke.judge.tips,k))
     const landing=()=>m.stroke.landing&&m.backing.run&&!m.stroke.passing
-    const wanted=relay?landing:deciding
-    do m.step('cycle');while(!m.done&&!wanted())
-    if(m.done){m.seek(0);while(!m.done&&!wanted())m.step('cycle')}
-    if(m.done)throw Error('This deck has no such card')
+    // A chain which turned away from the next card has a landing to make.
+    const useful=(card,next)=>relay?next&&next!==card.number%m.config.cards.length+1:['exit','back','limit','stop'].some(k=>card.control.includes(k))
+    if(!nextStroke(relay?landing:deciding,useful,relay?'Running ahead to a landing':'Running ahead to a decision',()=>nextMovement(relay))){
+      if(pending)return
+      throw Error('This deck has no such card')
+    }
     m.advance(relay?330:150)
     $('level').value='tooth'
     $('speed').value='.25'
@@ -240,9 +261,10 @@ function nextMovement(relay=false){guarded(()=>{
   }
   if($('camera').value==='printer'){
     const printing=()=>m.stroke.print&&(relay?m.phi<240:m.phi<220)
-    while(!m.done&&!printing())m.step('cycle')
-    if(m.done){m.seek(0);while(!m.done&&!printing())m.step('cycle')}
-    if(m.done)throw Error('No card of this deck prints')
+    if(!printing()&&!nextStroke(printing,card=>card.control.includes('print'),'Running ahead to the next line',()=>nextMovement(relay))){
+      if(pending)return
+      throw Error('No card of this deck prints')
+    }
     m.advance((relay?240:220)-m.phi)
     $('level').value='tooth'
     $('speed').value='.25'
@@ -954,6 +976,16 @@ $('camera').onchange=e=>{
   if(note&&['steam','shaft'].includes(e.target.value)&&Number($('speed').value)>3)$('speed').value='1'
   scene.focus(e.target.value)
 }
+// The choice of picture is remembered for the next visit.
+function quality(name){
+  $('quality').value=name
+  if($('quality').selectedIndex<0)$('quality').value='full'
+  scene.setQuality($('quality').value)
+}
+$('quality').onchange=e=>{
+  quality(e.target.value)
+  try{localStorage.setItem('babbage.picture',e.target.value)}catch{}
+}
 $('home').onclick=()=>{ if(m.config.limitTrial)reset();$('camera').selectedIndex=0;scene.focus($('camera').value) }
 $('expand').onclick=()=>document.body.classList.toggle('expanded')
 $('zoomin').onclick=()=>scene.zoom(.82);$('zoomout').onclick=()=>scene.zoom(1/.82)
@@ -998,4 +1030,9 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowRight'){e.preventDefault();guarded(step)}
 })
 reset()
-try{scene=viewport($('canvas'),redraw); requestAnimationFrame(animate)}catch(err){fail(err)}
+try{
+  scene=viewport($('canvas'),redraw)
+  let picture;try{picture=localStorage.getItem('babbage.picture')}catch{}
+  quality(picture&&picture!=='simple'?picture:'full')
+  requestAnimationFrame(animate)
+}catch(err){fail(err)}

@@ -70,7 +70,12 @@ export function buildEngine(){
     batch.name=name
     batch.frustumCulled=false
     root.add(batch)
+    // Most instances stay where they are from one picture to the next.
+    const last=new Float64Array(8*count).fill(NaN)
     const set=(i,x,y,z,a=0,w=1,h=1,d=w,shear=0)=>{
+      const k=8*i
+      if(last[k]===x&&last[k+1]===y&&last[k+2]===z&&last[k+3]===a&&last[k+4]===w&&last[k+5]===h&&last[k+6]===d&&last[k+7]===shear)return
+      last[k]=x;last[k+1]=y;last[k+2]=z;last[k+3]=a;last[k+4]=w;last[k+5]=h;last[k+6]=d;last[k+7]=shear
       transform.position.set(x,y,z);transform.rotation.set(0,a,0)
       transform.scale.set(w,h,d);transform.updateMatrix()
       if(shear)transform.matrix.elements[9]=shear

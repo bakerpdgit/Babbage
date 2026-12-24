@@ -7,7 +7,10 @@ import { buildEngine } from './engine.js'
 import { batchParts, distant } from './batch.js'
 import { inRoom, lightRoom } from './room.js'
 import { best, pacer, picture } from './picture.js'
+import { behindStill, still } from './still.js'
 import { height as rowHeight } from '../core/transmission.js'
+
+const speck=3 // points of the page, from the middle of a part to its edge
 
 export function viewport(canvas, onChange){
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:false,powerPreference:'high-performance'})
@@ -34,6 +37,7 @@ export function viewport(canvas, onChange){
     }
     light.position.set(x,y,z);scene.add(light)
   }
+  for(const o of scene.children)o.layers.enableAll()
   const camera=new T.PerspectiveCamera(30,1,.5,5000)
   const controls=new OrbitControls(camera,canvas)
   controls.enablePan=false;controls.minDistance=44;controls.maxDistance=2000
@@ -50,6 +54,7 @@ export function viewport(canvas, onChange){
   ctx.fillStyle=gradient;ctx.fillRect(0,0,256,256)
   const floor=new T.Mesh(new T.PlaneGeometry(325,195),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadow),transparent:true,depthWrite:false}))
   floor.rotation.x=-Math.PI/2;floor.position.y=-20;scene.add(floor)
+  floor.layers.enable(still)
   const views={
     perspective:[[-12,91,18],[-.36,.31,1],309,333],
     elevation:[[-12,94,0],[0,.04,1],252,284],
@@ -135,8 +140,22 @@ export function viewport(canvas, onChange){
     cards:[[291,115,63],[.07,.31,1],246,318]
   }
   let current='perspective'
-  const pace=pacer(),{draw:paint}=picture(renderer)
-  let drawX=0,receiverZ=0,pacedAt=2
+  const pace=pacer(),paper=picture(renderer)
+  let drawX=0,receiverZ=0,pacedAt=2,quality='auto'
+  scene.add(paper.back)
+  // The parts at rest are kept between pictures as long as nobody moves the
+  // camera. First the engine runs for a turn, which shows what moves.
+  const seen={at:new T.Matrix4(),lens:new T.Matrix4(),size:'',view:'',calm:0,turns:0,ran:0,kept:false}
+  function resting(turns,size){
+    const same=seen.at.equals(camera.matrixWorld)&&seen.lens.equals(camera.projectionMatrix)&&seen.size===size
+    seen.calm=same?seen.calm+1:0
+    seen.at.copy(camera.matrixWorld);seen.lens.copy(camera.projectionMatrix);seen.size=size
+    const step=turns-seen.turns
+    seen.ran=step>=0&&step<.5?seen.ran+step:0
+    seen.moves=seen.ran>0&&seen.view===current
+    seen.turns=turns;seen.view=current
+    return seen.calm>2&&seen.ran>1.05&&seen.moves
+  }
   function follow(x,z){
     controls.target.x+=x;controls.target.z+=z
     camera.position.x+=x;camera.position.z+=z
@@ -154,7 +173,7 @@ export function viewport(canvas, onChange){
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h) return
-    renderer.setSize(w,h,false);pace.look(current,true,pacedAt)
+    renderer.setSize(w,h,false);pace.look(current,true,pacedAt,quality)
     camera.aspect=w/h; camera.updateProjectionMatrix();focus(current)
   }
   new ResizeObserver(resize).observe(canvas);resize()
@@ -163,7 +182,7 @@ export function viewport(canvas, onChange){
     if(note && !engine){
       engine=buildEngine()
       lightRoom(renderer,scene.environment)
-      engine.root.traverse(o=>{if(o.isMesh)inRoom(o.material)})
+      engine.root.traverse(o=>{if(o.isMesh)for(const m of [].concat(o.material))inRoom(behindStill(m))})
     }
     if(engine)engine.root.visible=note
     if(batch)batch.drawing.visible=note
@@ -171,16 +190,20 @@ export function viewport(canvas, onChange){
     renderer.shadowMap.enabled=!note
     floor.scale.setScalar(note?4.2:1)
     floor.position.y=note?-136:-20
+    scene.updateMatrixWorld()
     focus(note?'engine':'perspective')
   },zoom(factor){
     camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target)
     controls.update()
   },due:now=>pace.due(now),
+  // One of the choices in picture.js. The simplified engine leaves out every
+  // part which would be a speck.
+  setQuality(name){if(name!==quality){quality=name;pace.look(current,true,pacedAt,quality);onChange()}},
   // `speed` is in turns a second, and nothing for an engine at rest.
   draw(frame,dt,row,speed){
     if(speed){
       pacedAt=speed
-      pace.look(current,false,speed);pace.frame(dt,performance.now())
+      pace.look(current,false,speed,quality,seen.kept);pace.frame(dt,performance.now())
     }
     if(model.root.visible){
       const z=frame.reverse?20:0
@@ -267,18 +290,27 @@ export function viewport(canvas, onChange){
     const reach=camera.position.distanceTo(controls.target)
     const range=distant*canvas.clientHeight*Math.min(2,devicePixelRatio)/(2*Math.tan(camera.fov*Math.PI/360)),isFar=reach>range
     const stats=model.root.visible?model.update(frame):engine.update(frame,reach<800&&!isFar,current,row)
-    scene.updateMatrixWorld()
+    // The engine's own parts are placed by its batches.
+    if(model.root.visible)scene.updateMatrixWorld()
+    camera.updateMatrixWorld()
+    const [samples,scale,ticks]=speed?pace.grade:best
+    let work=null
     if(engine?.root.visible){
       if(!batch){
         batch=batchParts(engine.root)
         scene.add(batch.drawing)
         batch.prepare(onChange)
       }
-      batch.sync(isFar,camera,range)
+      const {x:w,y:h}=paper.measure(scale),turns=frame.cycle+frame.phi/360
+      if(!speed)seen.ran=0
+      const keep=resting(turns,[w,h,isFar,quality].join())&&speed>0&&speed<=3
+      const least=quality==='simple'?speck*2*Math.tan(camera.fov*Math.PI/360)/canvas.clientHeight:0
+      work=batch.sync(isFar,camera,range,seen.moves?turns:NaN,keep?{w,h,again:!seen.kept}:null,least)
+      seen.kept=keep
     }
-    const [samples,scale,ticks]=speed?pace.grade:best
-    paint(scene,camera,[samples,scale])
-    canvas.picture={frames:(canvas.picture?.frames??0)+1,samples,scale,ticks}
+    if(work)paper.drawMoving(scene,camera,[samples,scale],batch,work)
+    else paper.draw(scene,camera,[samples,scale])
+    canvas.picture={frames:(canvas.picture?.frames??0)+1,samples,scale,ticks,kept:!!work}
     return stats
   }}
 }

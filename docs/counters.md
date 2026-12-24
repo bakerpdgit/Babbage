@@ -7,7 +7,7 @@
 Choose **Note G** and reset the single pass. Each number in brackets is a wheel position, starting with zero at the bottom.
 
 1. **Zero & nine → Next J test** stops at 180° on the first multiplication. J holds 4, so the first thirteen fractional places are empty. At J[0] a pin has stopped the zero feeler and the other slide has travelled 1.2 mm. Drag to 240°. Both probes withdraw. The clamp still holds the result. A zero skips the addition at this place.
-2. **One-tooth stop → Next J count** finds J[13] with 4 on its band. The red bolt stops the first pickup dog at 13°. Switch to **Counter wheels** and scrub from 60° to 65°. J turns back from 4 to 3. There are four additions and four counts before this place tests zero.
+2. **One-tooth stop → Next J count** finds J[13] with 4 on its band. The red bolt stops the first pickup dog at 14°. Switch to **Counter wheels** and scrub from 60° to 65°. J turns back from 4 to 3. There are four additions and four counts before this place tests zero.
 3. **Counter wheels → Next Q count** finds a successful subtraction in operation 4. The return stroke advances Q by 36° between 120° and 125°. The wheel stops halfway at 122.5° for inspection. Q[0] accumulates the extra rounding digit. The first place above it is the least significant retained decimal.
 
 The close views hide surrounding parts to expose the contact. The full assembly is visible in **Full engine**. The shortcuts follow ordinary calculation, skipping the preliminary divisor scan when searching for a countable place. A zero test, the arithmetic stroke and the count each occupy a separate shaft turn.

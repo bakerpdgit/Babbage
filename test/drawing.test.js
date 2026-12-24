@@ -27,7 +27,7 @@ function drawn({batch,id}){
   const d=batch.data.image.data.slice(16*id,16*id+16),e=Array(16).fill(0)
   for(let row=0;row<3;row++)for(let c=0;c<4;c++)e[4*c+row]=d[4*row+c]
   e[15]=1
-  return {visible:d[15]===1&&batch.drawn[id]===1,matrix:e,color:Array.from(d.slice(12,15))}
+  return {visible:d[15]>0&&batch.drawn[id]===1,matrix:e,color:Array.from(d.slice(12,15))}
 }
 const showing=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true}
 const close=(a,b,what)=>a.forEach((x,i)=>assert.ok(Math.abs(x-b[i])<=1e-5*Math.max(1,Math.abs(b[i])),what))

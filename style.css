@@ -32,7 +32,8 @@ canvas{display:block;width:100%;height:100%;position:absolute;inset:0;cursor:gra
 canvas:active{cursor:grabbing}
 .viewtools,.zoom,.hint{position:absolute}
 .viewtools{top:22px;left:26px;right:26px;display:flex;align-items:start;justify-content:space-between;pointer-events:none}
-.viewtools>*,.zoom,.speed{background:#112624ad;border:1px solid #e1f2d833;backdrop-filter:blur(9px);border-radius:7px;pointer-events:auto}
+.views{display:grid;gap:8px;justify-items:start}
+.views .view,.viewtools>button,.zoom,.speed{background:#112624ad;border:1px solid #e1f2d833;backdrop-filter:blur(9px);border-radius:7px;pointer-events:auto}
 .viewtools button,.zoom button{padding:0;width:39px}
 .view,.speed,.selection{position:relative;font-size:13px}
 .view>svg:first-child,.speed>svg:first-child{position:absolute;left:12px;width:17px}
