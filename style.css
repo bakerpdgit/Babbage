@@ -151,11 +151,18 @@ dialog a{color:#386451}#close{position:absolute;top:15px;right:13px;color:var(--
 .wheels .pinion svg{fill:#c98a4b}
 @keyframes turn{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.wheels i{animation-duration:48s}.wheels .pinion{animation-duration:24s}}
-#telemetry{position:absolute;top:23px;right:85px;font:500 12px var(--mono);border-radius:5px;padding:9px;color:#f0d9a8;background:#132726de}
-#telemetry:hover{background:#112624;box-shadow:0 0 0 1px #e9ba73}
+#telemetry{position:absolute;top:22px;right:82px;font-size:13px;border:1px solid #e1f2d833;border-radius:7px;color:#f0d9a8;background:#112624ad;backdrop-filter:blur(9px)}
+#telemetry:hover{background:#112624;border-color:#e9ba73}
+#telemetry b{min-width:4ch;font:500 12px var(--mono);text-align:right}
 #dismiss{position:absolute;top:12px;right:12px;color:var(--ink)}
 #inspect pre{font:500 13px/1.65 var(--mono);max-height:215px;background:#eae6db;padding:10px;overflow:auto}
-#telemetry:after{content:'↗';margin-left:2px}
+#registers{columns:2;column-gap:24px}
+#inspect .aside{font-size:13px}
+#mill-registers{width:100%;border-collapse:collapse;background:#eae6db;font-size:13px}
+#mill-registers :is(th,td){padding:6px 10px;text-align:left;vertical-align:top}
+#mill-registers tr+tr{border-top:1px solid var(--line)}
+#mill-registers :is(th,td:last-child){font:500 13px/1.5 var(--mono)}#mill-registers td:last-child{text-align:right;overflow-wrap:anywhere}
+@media(max-width:600px){#registers{columns:auto}#inspect{padding:26px 20px}#inspect pre,#mill-registers :is(th,td:last-child){font-size:12px}#mill-registers td:last-child{width:19ch}}
 #transfer{position:absolute;left:26px;bottom:62px;width:min(375px,calc(100% - 95px));background:#102624ef;border:1px solid #e1f2d833;border-radius:8px;padding:8px 13px;color:#ecd3a6}
 #transfer div{display:flex;justify-content:space-between;align-items:center}
 #transfer #place,#transfer button{width:auto;padding:0;font-size:13px;min-height:28px}
@@ -180,5 +187,5 @@ dialog a{color:#386451}#close{position:absolute;top:15px;right:13px;color:var(--
 #turbo{order:1;color:var(--gold);border:1px solid #dfbb7566}
 .note .actions{gap:7px}.note .last{min-width:95px}
 @media(max-width:1100px){.note .last svg:first-child,.note #step svg,.note .sep{display:none}.note .last select{padding-left:7px}.note .last{min-width:auto}.note .actions{gap:3px}.note .primary{min-width:70px}}
-@media(max-width:600px){#telemetry{top:auto;bottom:14px;left:14px;right:auto;padding:4px;font-size:10px}.note .hint,.note .primary svg{display:none}.note .actions{flex-wrap:wrap}.note .primary{min-width:55px}.note #step{font-size:12px}.note #turbo{font-size:12px;padding:4px}.note #level{width:86px}.note .speed select{font-size:11px}.note .last{margin-left:0}}
+@media(max-width:600px){#telemetry{top:auto;bottom:14px;left:14px;right:auto;padding:0 9px;font-size:12px}.note .hint,.note .primary svg{display:none}.note .actions{flex-wrap:wrap}.note .primary{min-width:55px}.note #step{font-size:12px}.note #turbo{font-size:12px;padding:4px}.note #level{width:86px}.note .speed select{font-size:11px}.note .last{margin-left:0}}
 #transfer:not([hidden]) ~ #error{bottom:190px;inset-inline:24px;width:fit-content;max-width:calc(100% - 48px);font-size:13px;padding:10px 14px}

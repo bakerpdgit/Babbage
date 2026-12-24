@@ -14,9 +14,10 @@ const slow=[[4,1,1],[4,1,2],[2,1,2],[0,1,2],[0,.85,2],[0,.72,2],[0,.6,2]]
 const close=[[4,1,1],[4,1,2],[2,1,2],[4,1,3],[2,1,3],[0,1,3],[0,.8,3]]
 export const best=smooth[0]
 // The other choices of the picture menu keep one quality at every speed. When
-// that takes too long, each picture stays up for more ticks instead.
+// that takes too long, each picture stays up for more ticks instead. The
+// simplified engine is as sharp as the full render, but has fewer parts.
 const steady=(samples,scale)=>[1,2,3,4].map(ticks=>[samples,scale,ticks])
-export const qualities={auto:null,full:steady(4,1),fine:steady(2,1),medium:steady(0,1),light:steady(0,.7),simple:null}
+export const qualities={auto:null,full:steady(4,1),fine:steady(2,1),medium:steady(0,1),light:steady(0,.7),simple:steady(4,1)}
 // Turns of the main shaft each second decide what matters more.
 export const ladder=(speed,quality='auto')=>qualities[quality]??(speed<=.5?close:speed<=1.25?slow:smooth)
 const ladders=[close,slow,smooth,...Object.values(qualities).filter(Boolean)]

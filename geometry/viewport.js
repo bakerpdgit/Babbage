@@ -10,7 +10,7 @@ import { best, pacer, picture } from './picture.js'
 import { behindStill, still } from './still.js'
 import { height as rowHeight } from '../core/transmission.js'
 
-const speck=3 // points of the page, from the middle of a part to its edge
+const speck=6 // points of the page, from the middle of a part to its edge
 
 export function viewport(canvas, onChange){
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:false,powerPreference:'high-performance'})
@@ -316,7 +316,8 @@ export function viewport(canvas, onChange){
     }
     if(work)paper.drawMoving(scene,camera,[samples,scale],batch,work)
     else paper.draw(scene,camera,[samples,scale])
-    canvas.picture={frames:(canvas.picture?.frames??0)+1,samples,scale,ticks,kept:!!work}
+    const record=canvas.picture??={frames:0}
+    record.frames++;Object.assign(record,{samples,scale,ticks,kept:!!work})
     return stats
   }}
 }

@@ -868,12 +868,12 @@ function transferPanel(){
 const turning=()=>playing&&Number($('speed').value)/(note?1:8)
 function update(dt){
   if(note){
-    const {gap,active,load}=scene.draw(m,dt,transferPanel(),turning())
+    scene.draw(m,dt,transferPanel(),turning())
     $('phase').textContent=String(m.cycle)
     if(m.position>range){range=m.position;extent()}
     $('scrub').value=m.position
     $('scrub').style.setProperty('--progress',m.position/range*100+'%')
-    $('telemetry').textContent=(driveView()?Number(m.phi.toFixed(3)):Math.floor(m.phi))+'° · '+active+' active · '+gap.toFixed(3)+' mm · load '+load
+    $('telemetry').lastChild.textContent=(driveView()?Number(m.phi.toFixed(3)):Math.floor(m.phi))+'°'
     $('play').disabled=m.steam.tripped
     $('step').disabled=$('turbo').disabled=m.done||!!m.fault
     editor.update(m)
@@ -1003,6 +1003,9 @@ async function guide(id){
 }
 for(const [button,id] of [['help','guide'],['learn','primer']])$(button).onclick=()=>guide(id).catch(fail)
 for(const button of document.querySelectorAll('.guide-close'))button.onclick=()=>button.closest('dialog').close()
+// What each column of the Mill is for.
+const purpose={I:'First number of the sum',J:'Second number of the sum',A:'Accumulator, where every result appears first',
+  P:'Product, or what is left of a division. It has 32 figures, and the point is not shown',Q:'Quotient, built up during a division'}
 $('telemetry').onclick=()=>{
   pause()
   const s=m.stroke
@@ -1010,13 +1013,13 @@ $('telemetry').onclick=()=>{
   const t=m.view
   const plate=v=>v===1?'seated':v?'moving':'open'
   $('movement').textContent=m.done?'Programme complete':
-    'Revolution '+(m.cycle+1)+' · '+t.label+' · '+(drive?drive+' → ':'')+s.axis+
+    'Turn '+(m.cycle+1)+' at '+Number(m.phi.toFixed(1))+'° · '+t.label+(s.route||s.reset||s.mill?' · '+(drive?drive+' → ':'')+s.axis:'')+
     (s.route?' · '+(s.restore?'Restore':'Clear')+' · Source '+plate(t.sourcePlate)+' · Receiver '+plate(t.targetPlate):'')
-  $('registers').textContent=Object.entries(m.axes).map(([id,axis])=>{
-    const precision=id==='P'?26:id==='Q'?14:13
-    const value=id==='P'?axis.digits.toReversed().join(''):readout(axis,precision)
-    return id.padEnd(4)+value.padStart(18)
-  }).join('\n')
+  const value=(id,axis)=>id==='P'?axis.digits.toReversed().join(''):readout(axis,id==='Q'?14:13)
+  const axes=Object.entries(m.axes),store=id=>/^V/.test(id)
+  $('registers').textContent=axes.filter(([id])=>store(id)).map(([id,axis])=>id.padEnd(4)+value(id,axis).padStart(18)).join('\n')
+  $('mill-registers').innerHTML=axes.filter(([id])=>!store(id)).map(([id,axis])=>
+    '<tr><th scope="row">'+id+'</th><td>'+purpose[id]+'</td><td>'+value(id,axis)+'</td></tr>').join('')
   $('history').textContent=m.trace.map(row=>'n='+row.n+'  '+String(row.number).padStart(2,'0')+'  '+row.expression+'  = '+row.result).join('\n')||'No completed operations yet.'
   $('sheet').textContent=m.printer?.lines.map(x=>x.trim()).join('\n')||'Nothing printed yet.'
   $('inspect').showModal()

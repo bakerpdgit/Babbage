@@ -45,7 +45,7 @@ try{
     const name=view+speed+(['full','auto'].includes(quality)?'':quality)
     report.views[name]=await page.evaluate(ms=>new Promise(done=>{
       const drawn=document.querySelector('#canvas').picture,gaps=[];let last=performance.now(),seen=drawn.frames;const end=last+ms
-      const tick=()=>{const now=performance.now();if(drawn.frames!==seen){gaps.push(now-last);last=now;seen=drawn.frames}now<end?requestAnimationFrame(tick):done((g=>({
+      const tick=()=>{const now=performance.now();if(drawn.frames!==seen){gaps.push(now-last);last=now;seen=drawn.frames}now<end?requestAnimationFrame(tick):gaps.length<3?done({fps:0,pictures:gaps.length}):done((g=>({
         fps:+(1000*g.length/g.reduce((a,b)=>a+b)).toFixed(1),longest:Math.round(Math.max(...g)),over50:g.filter(x=>x>50).length,over75:g.filter(x=>x>75).length,
         samples:drawn.samples,sharpness:drawn.scale,kept:drawn.kept}))(gaps.slice(1)))}
       requestAnimationFrame(tick)

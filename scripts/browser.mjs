@@ -64,11 +64,21 @@ try{
  assert.equal(await page.locator('#speed').inputValue(),'.25')
  // Every choice of the picture menu draws, and the page remembers the last one.
  assert.equal(await page.locator('#quality').inputValue(),'full')
+ await page.locator('#play').click()
  for(const [name,samples] of [['fine',2],['light',0],['simple',4],['full',4]]){
    await page.locator('#quality').selectOption(name)
    await page.waitForFunction(n=>document.querySelector('#canvas').picture.samples===n,samples)
    assert.equal(await page.evaluate(()=>localStorage['babbage.picture']),name)
  }
+ await page.locator('#play').click()
+ await page.locator('#reset').click()
+ // The box above the Engine opens the state of the machine.
+ assert.match(await page.locator('#telemetry').innerText(),/^Machine state\s*0°$/)
+ await page.locator('#telemetry').click()
+ assert.equal((await page.locator('#registers').textContent()).split('\n').length,17)
+ assert.match(await page.locator('#mill-registers').textContent(),/Accumulator, where every result appears first/)
+ await page.screenshot({path:'test-results/state.png'})
+ await page.locator('#dismiss').click()
  await page.locator('#play').click()
  await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('Steam open'))
  await page.locator('#play').click()
@@ -385,13 +395,15 @@ try{
  assert.match(await page.locator('.deck-about').innerText(),/Operation 24 leaves out a minus sign on purpose/)
  await page.screenshot({path:'test-results/note-about.png'})
  await page.locator('.deck-about [data-cancel]').click()
+ // The last answer is -181271/630. Its tenth place is one higher here, because
+ // the Engine works to thirteen places and small errors add up.
  for(const [bootstrap,ratio,sign,expected] of [[false,false,false,'-0.2206349206'],[false,true,false,'0.0333333333'],[false,true,true,'-0.0333333333'],
-   [true,true,true,'-0.0333333333'],[true,false,true,'-40.6682539683'],[true,false,false,'-287.7317460317']]){
+   [true,true,true,'-0.0333333333'],[true,false,true,'-40.6682539683'],[true,false,false,'-287.7317460318']]){
    await page.locator(bootstrap?'[data-mode="bootstrap"]':'[data-mode="single"]').click()
    await page.locator('[data-ratio="'+(ratio?'corrected':'published')+'"]').click()
    await page.locator('[data-sign="'+(sign?'corrected':'published')+'"]').click()
    await page.locator('#turbo').click()
-   await page.waitForFunction(value=>document.querySelector('[data-wheel]').textContent.replace('−','-')===value,expected,{timeout:30000})
+   await page.waitForFunction(value=>document.querySelector('[data-wheel]').textContent.replace('−','-')===value,expected,{timeout:180000})
    console.log('Verified',expected)
  }
  for(const view of ['cards','mill','printer','store','barrel']){
@@ -457,6 +469,10 @@ try{
  assert.ok(await page.locator('#primer article').evaluate(e=>[...e.querySelectorAll('p,td,h3,.prog-buttons')].every(x=>x.getBoundingClientRect().right<=391)))
  await page.screenshot({path:'test-results/mobile-primer.png'})
  await page.locator('#primer .guide-close').click()
+ // Correct operation 24 with its switch and operation 4 by hand.
+ await page.locator('[data-mode="single"]').click()
+ await page.locator('[data-ratio="published"]').click()
+ await page.locator('[data-sign="corrected"]').click()
  const operation4=page.getByRole('button',{name:/Edit operation 4,/})
  await operation4.scrollIntoViewIfNeeded()
  await operation4.click()

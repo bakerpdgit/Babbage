@@ -100,7 +100,7 @@ test('a chosen picture keeps its quality and only stays up longer',()=>{
     assert.deepEqual(p.grade.slice(0,2),steps[0].slice(0,2))
     assert.ok(p.grade[2]>1)
   }
-  assert.equal(ladder(1,'simple'),ladder(1),'the simplified engine paces itself')
+  assert.deepEqual(ladder(10,'simple'),ladder(10,'full'),'the simplified engine is as sharp as the full render')
 })
 test('pictures which keep the parts at rest have their own place, and easier shapes start afresh',()=>{
   const p=pacer()

@@ -33,11 +33,13 @@ const groups={
 }
 const vite=join(home,'node_modules/vite/bin/vite.js')
 const app=['index.html','main.js']
+// Degrees between the samples of a coarse sweep. These three need finer steps than 30°.
+const steps={mill:'15',printer:'5',steam:'10'}
 function jobsFor(name,coarse){
   const {tests=[],sweeps:s=[],scripts=[]}=groups[name]
   return {
     tests:tests.map(t=>({id:'test:'+t,args:['--test','test/'+t+'.test.js'],entry:['test/'+t+'.test.js']})),
-    sweeps:[...s.map(n=>({id:(coarse?'coarse:':'sweep:')+n,args:['scripts/sweep.js',n,coarse?'30':'.5'],
+    sweeps:[...s.map(n=>({id:(coarse?'coarse:':'sweep:')+n,args:['scripts/sweep.js',n,coarse?steps[n]??'30':'.5'],
       entry:['scripts/sweep.js','audit/'+n+'.js'],weight:['barrel','card-drive','address','backing','supervisor','countdown','keys','spacers'].includes(n)?4:n==='printer'?3:1})),
     ...(coarse?[]:scripts.map(n=>({id:'script:'+n,args:['scripts/'+n+'.js'],entry:['scripts/'+n+'.js'],
       then:n==='assembly'?['scripts/inventory.js']:null})))]

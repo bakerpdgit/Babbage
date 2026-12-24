@@ -204,6 +204,23 @@ test('every visible part belongs to one pass, and none is lost through a whole r
   }
   assert.ok(parts.some(p=>p.shown&&p.layer===moving)&&parts.some(p=>p.shown&&p.layer===still))
 })
+test('changing the view loses no part and leaves none behind',()=>{
+  // Each view hides other parts. Go through them close up and from afar.
+  const shown=new Set()
+  for(const view of ['engine','supervisor','routing','printer','lockTongue','rearDrive','store','number','outputDrive','millCarry','steam','engine']){
+    engine.update(m,view!=='engine',view,3)
+    for(const isFar of [false,true,false])shown.add(inspect(isFar).batched)
+    // The same parts must be in the kept picture.
+    turn(300,{...keep,again:true})
+    for(const part of parts){
+      if(part.o.layers.test(camera.layers))continue
+      const {batch:own,id}=near.places.get(part)
+      assert.equal(!!part.shown,showing(part.o),view+' '+part.o.name)
+      if(own.data)assert.equal(own.data.image.data[16*id+15]>0,showing(part.o),view+' '+part.o.name)
+    }
+  }
+  assert.ok(shown.size>5,'the views show different parts')
+})
 test('the simplified engine leaves out only what looks small',()=>{
   const least=.004,eye=camera.position,at=new T.Vector3()
   engine.root.updateMatrixWorld(true)

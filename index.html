@@ -50,7 +50,7 @@
         <button title="Reset view" aria-label="Reset view" id="home"><i data-icon="focus"></i></button>
       </div>
       <div class="hint"><i data-icon="mouse"></i>Drag to orbit <b>·</b> Scroll to zoom</div>
-      <button id="telemetry" title="Inspect wheel values and operation history" hidden></button>
+      <button id="telemetry" title="See the number on every column, the finished operations and the printed sheet" hidden><i data-icon="state"></i>Machine state<b title="Angle of the main shaft in this turn"></b></button>
       <div id="transfer" hidden>
         <div><select id="place" aria-label="Transfer place"></select>
           <select id="reset-bank" aria-label="Reset bank" hidden>
@@ -159,19 +159,19 @@
   <div class="guide-body"></div>
 </dialog>
 <dialog id="inspect">
-  <button id="dismiss" aria-label="Close inspector"><i data-icon="close"></i></button>
-  <div class="eyebrow"><span></span>Mechanical inspector</div>
-  <h2>Mill &amp; Store</h2>
+  <button id="dismiss" aria-label="Close machine state"><i data-icon="close"></i></button>
+  <div class="eyebrow"><span></span>Engine paused</div>
+  <h2>Machine state</h2>
   <p id="movement"></p>
+  <p class="aside">The main shaft makes one turn for each small step of the work, and every part has its moment in that turn. The angle says how far the turn has gone, from 0° to 360°.</p>
+  <h3>Store</h3>
   <pre id="registers"></pre>
+  <h3>Mill</h3>
+  <table id="mill-registers"></table>
   <h3>Completed operations</h3>
   <pre id="history"></pre>
   <h3>Printed sheet</h3>
   <pre id="sheet"></pre>
-  <h3>Historical</h3>
-  <p>The Store, Mill, decimal wheels, anticipating carriage, barrel control and separate operation and variable cards follow Babbage’s designs.</p>
-  <h3>Conceived</h3>
-  <p>The opposed racks, sliding clutches, sign drive, compact frame, timing, punch code and printer are proposed implementations. The load estimate counts moving drives, with extra weight for sectors and shifts. The gap measures ideal rack flank contact in millimetres.</p>
 </dialog>
 <script type="module" src="/main.js"></script>
 </body></html>
