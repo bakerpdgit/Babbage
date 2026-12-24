@@ -53,7 +53,7 @@ test('manual barring clears both dogs before the pin lifts, with no new calculat
 
 test('recovery is repeatable from the seated trip through the last spring stroke',()=>{
   const m=stopped('product')
-  for(const travel of [0,17.5,72.5,12.4,17.6]){
+  for(const travel of [0,17.5,27.5,12.4,17.6]){
     m.rearm(travel)
     const copy=new Machine().restore(m.snapshot())
     assert.deepEqual(copy.snapshot(),m.snapshot())
@@ -106,23 +106,29 @@ test('rear lifts feed independent spring plungers and the slides remain locked a
   }
 })
 
-test('removing either takeoff, individual rear cams, a brake or any finger stops sensing',()=>{
+test('removing either takeoff, a rear disc or its finger, a brake or any probe spring stops sensing',()=>{
   const {axes}=new Machine()
   for(const [which,parts] of [
-    ['signs',['train.shaft','heads.shaft','rear.shaft','rear.flex','rear.journals','rear.cam.I.approach','rear.tappet.J.capture']],
-    ['P',['rear.lift.P','rear.brake.P','rear.pawl.P','rear.cam.P.erase']],
-    ['Q',['rear.cam.Q.unclamp','rear.spring.Q.0']],
+    ['signs',['train.shaft','heads.shaft','rear.shaft','rear.flex','rear.journals']],
+    ['P',['rear.lift.P','rear.brake.P','rear.pawl.P']],
+    ['Q',['rear.spring.Q.0']],
     ['zero',Array.from({length:16},(_,i)=>'rear.spring.A.'+i)]
   ])for(const part of parts){
     const p=reading(axes,which,[part],'*')
     assert.throws(()=>{for(const phi of readPhases)readStop(p,phi,axes)},{part})
+  }
+  // Without its disc, finger or plunger a probe simply does not make the move.
+  for(const [which,part,reason] of [['signs','cam.I.approach',/Clamp open/],['signs','finger.J.capture',/Clamp open/],
+    ['P','plunger.P.erase',/Incomplete selector/],['Q','cam.Q.unclamp',/Probe sequence/],['zero','spring.A.capture',/Probe sequence/]]){
+    const p=reading(axes,which,['spacers.'+part],'*')
+    assert.throws(()=>{for(const phi of readPhases)readStop(p,phi,axes)},reason,part)
   }
   const broken=new Machine({remove:['rear.flex']})
   assert.throws(()=>broken.run(),{part:'rear.flex'})
   assert.equal(broken.trace.length,0)
 })
 
-test('the installed audit rejects a slipped cam, a loose finger, the old pillar route and a missed trip',()=>{
+test('the installed audit rejects a slipped shaft, a loose finger, the old pillar route and a missed trip',()=>{
   const {engine,m}=fixture()
   const part=id=>engine.rear.parts.get(id)
   const inspect=()=>inspectRear(engine,m)
@@ -132,7 +138,7 @@ test('the installed audit rejects a slipped cam, a loose finger, the old pillar 
   part('Rear pillar -225').position.x=-119
   assert.throws(()=>inspectCrossbars(engine),/Crossbar sweep/)
   part('Rear pillar -225').position.x=-225
-  for(const [id,key,axis,d] of [['Rear cam J capture','rotation','z',.25],
+  for(const [id,key,axis,d] of [['Rear shaft','rotation','y',.25],
     ['Zero 13 nose','position','x',-.1],['Release rod','position','x',.3]]){
     const o=part(id)
     o[key][axis]+=d

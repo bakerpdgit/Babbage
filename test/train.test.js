@@ -29,9 +29,9 @@ test('a broken drive, missing interposer or failed spring prevents reset',()=>{
 })
 test('both auxiliary pickups, cap returns, keepers and the valve must transmit',()=>{
   for(const [limitTrial,ids] of [
-    ['carry',['capA','gate.keeperA','bellA','cam.late','seat','dog','valve']],
-    ['product',['pointer','senseP','receiverP','line.width','cam.keeperP','capP','bellP','line.early']],
-    ['quotient',['senseA','fence','receiverA','shoe.quotient','return.early']]
+    ['carry',['capA','gate.keeperA','bellA','cam.close','seat','dog','valve']],
+    ['product',['pointer','senseP','receiverP','line.width','cam.keeperP','capP','bellP','line.close']],
+    ['quotient',['senseA','fence','receiverA','shoe.quotient','return.close']]
   ])for(const key of ids){
     const part='train.'+key
     const m=new Machine({limitTrial,remove:[part]})
@@ -41,8 +41,8 @@ test('both auxiliary pickups, cap returns, keepers and the valve must transmit',
   }
 })
 
-test('a retained dog transmits two closing profiles, blocks pulses and resets on rewind',()=>{
-  for(const [limitTrial,end] of [['carry',315],['product',270],['quotient',270]]){
+test('a retained dog transmits the closing profile, blocks pulses and resets on rewind',()=>{
+  for(const [limitTrial,end] of [['carry',315],['product',315],['quotient',315]]){
     const m=new Machine({limitTrial})
     assert.throws(()=>m.run(),{phi:end,kind:'limit'})
     const origin=m.position-end

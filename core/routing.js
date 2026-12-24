@@ -1,9 +1,11 @@
 // [CONCEIVED] A differential slide and a three-position comparator dog
 // pilot the interposers on the reader shaft. Lengths in installed mm.
 import {MechanicalFault} from './fault.js'
-import {needDrive,throwAt} from './heads.js'
+import {needDrive} from './heads.js'
+import {carried,dropped} from './spacers.js'
+import {comb,verdict} from './comparator.js'
 import {rise} from './control-train.js'
-import {comb} from './comparator.js'
+import {forkThrow,shuttleThrow} from './pack.js'
 import {differential} from './outputs.js'
 
 function jam(phi,id,why){
@@ -17,26 +19,29 @@ const detent=x=>x<-.2?-1:x>.2?1:0
 
 // Measure the pointer *relative to its translating scale*. The index is
 // at a fixed radius, so use the arc ordinate rather than the tangent.
+// The clamp holds the beam from 180 to 275 degrees. The dog follows the pointer
+// in that time, before the rail which ends a scan may go in.
+export const dogTravel=phi=>rise(phi,210,235)
 export function captureOrder(p){
-  need(p,270,'index','datum','balance','dog')
+  need(p,210,'index','datum','balance','dog')
   const travel=comb.arm*Math.sin(p.latch)
   const notch=detent(travel)
-  if(!Number.isFinite(travel)||notch!==p.exit)jam(270,'dog','Magnitude dog missed pointer')
-  return {travel,notch,place:p.place,offset:p.offset,bank:p.a.bank}
+  if(!Number.isFinite(travel)||notch!==verdict(p.latch))jam(210,'dog','Magnitude dog missed pointer')
+  return {travel,notch,last:p.last,place:p.place,offset:p.offset,bank:p.a.bank}
 }
 // A neutral dog with places still to scan is a continue signal, never
 // permission to subtract. Check it again before the next index motion.
 export function scanComplete(p){
   const dog=p.order
   if(!dog||!Number.isFinite(dog.travel)||dog.notch!==detent(dog.travel)||
-      dog.notch!==p.exit||dog.place!==p.place||dog.offset!==p.offset||dog.bank!==p.a.bank||
+      dog.notch!==p.exit||dog.last!==p.last||dog.place!==p.place||dog.offset!==p.offset||dog.bank!==p.a.bank||
       Math.abs(dog.travel-comb.arm*Math.sin(p.latch))>1e-8)
     jam(360,'dog','Lost comparator setting')
-  return dog.notch!==0||dog.place===0
+  return dog.notch!==0||dog.last
 }
 export function orderOf(order,phi=360){
   if(!order||!Number.isFinite(order.travel)||detent(order.travel)!==order.notch||
-     (!order.notch&&order.place!==0))jam(phi,'dog','Unseated magnitude dog')
+     (!order.notch&&!order.last))jam(phi,'dog','Unseated magnitude dog')
   return order.notch
 }
 export function opposition(choice,phi=360){
@@ -60,8 +65,7 @@ export function operandPath(choice,second=false){
 export const trains=[
   ['I','source'],['J','source'],['J','draw'],['A','draw'],
   ['A','return'],['P','draw'],['P','return'],['Q','return']
-].map(([axis,face],i)=>({axis,face,id:axis+'.'+face,x:-280+i*8}))
-export const camKey=face=>'mill'+face
+].map(([axis,face])=>({axis,face,id:axis+'.'+face}))
 export function coupleTrain(route){
   const source=route.direct?route.input.id:null
   const receiver=route.output.id,face=route.mill===-1?'draw':'return'
@@ -100,30 +104,31 @@ export function checkTrain(s,phi){
     jam(phi,'bank','Conflicting clutch selection')
 }
 
-export function dogTravel(active,phi){
-  return active?rise(phi,0,24)*(1-rise(phi,216,240)):0
-}
-export function follower(face,phi){
-  const h=throwAt(camKey(face),phi)
-  return h<1e-9?0:h>1.5-1e-9?1.5:h
-}
+// Each face has a disc, a finger and a plunger on the reader shaft.
 export function drivenSeat(route,id,phi){
-  const face=id.split('.')[1]
-  const lift=follower(face,phi)
-  if(lift&&dogTravel(true,phi)!==1)jam(phi,id,'Clutch dog moved under pressure')
   if(route.remove.length){
     needDrive(route,phi)
-    need(route,phi,'bank','gate.'+id,'cam.'+id,'spring.'+id,'line.'+id[0])
+    need(route,phi,'bank','line.'+id[0])
     if(id[0]==='P')need(route,phi,'line.upper')
   }
-  return lift/1.5
+  return carried(route,id,phi)
 }
 
-// The pack fork and shuttle return through neutral during the spindle
-// dwell. The face and pickup port are read back from their displacements.
+// A plunger without its spring keeps its clutch closed for every stroke.
+export function strayClutch(route,phi){
+  if(!route.remove.length)return
+  const {id,source}=route.train
+  return trains.find(t=>t.id!==id&&t.id!==source+'.source'&&dropped(route,t.id))?.id
+}
+
+// So does the plunger of a stop bolt, which then blocks the crossbars.
+export const strayStop=remove=>remove.length?['round','minus'].find(id=>dropped({remove},id)):undefined
+
+// The pack fork and shuttle go through neutral with the plungers which move
+// them. The face and the port are read back from their displacements.
 export function pilot(shift,port,travel,remove,phi){
-  if(remove?.length)need({remove},phi,'pack','fork',...(port?['shuttle','port.'+port]:[]))
-  const fork=(shift?-1:1)*1.4*travel
-  const slide=(port==='I'?-3:port==='J'?3:0)*travel
+  if(remove?.length)need({remove},phi,'pack','fork',...(port?['port.'+port]:[]))
+  const fork=(shift?-1:1)*forkThrow*travel
+  const slide=(shuttleThrow[port]??0)*travel
   return {fork,slide}
 }

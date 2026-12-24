@@ -31,19 +31,19 @@ export function buildFinish({instances,cube,iron,brass,rim,steel,copper,amber}){
     for(const b of batches){b.visible=visible;b.count=0}
     if(!visible)return
     const f=t.test
-    const signsHeld=retained(s,t.phi,true),roundHeld=retained(s,t.phi,false)
+    const signsHeld=retained(s,t.phi)
     for(const [i,{id,x,row}] of probes.entries()){
       const y=height(row)+11.5,px=x+(id==='Q'?-2:2)
       // P already has the same collar for the magnitude comparator.
       if(id!=='P')cam(x,y,54,1,1,1,(i<2?signs[id]:values.Q[0])*tooth)
       const live=i<2?s.kind==='signs':s.reading?.which===id
       const k=i<2?i:0
-      const slide=live?f:i<2?signsHeld:s.rounding?.which===id?roundHeld:null
+      const slide=live?f:i<2?signsHeld:null
       const dz=live?f.tips[k]:0,held=slide?.slides[k]??0
       feeler(px,y,33.1+dz,.5,.5,15)
       lug(px,y+.65,26.1+dz,.5,.8,1)
       latch(px,y+.65,27.6+held,.7,.8,2,0,held>trip)
-      clamp(px,y+1.55-.25*(slide?.lock??0),29,.7,.5,5)
+      clamp(px,y+1.55-.25*(slide?.drive?.each[k]?.lock??slide?.lock??0),29,.7,.5,5)
       for(const side of [-1,1]){
         guide(px+.6*side,y+.65,29,.5,2.5,8)
         guide(px,y+side*.5,33.5,.7,.5,1)

@@ -19,15 +19,16 @@ supervisor: finger.{always,print,long,divide,sweep,number} bolt.{print,long,divi
 supervisor: line.{card,number,load,address,transfer,judge,printer,mill,entry,I,J,A,clearI,clearJ,clearP,clearQ,clearV6,clearV7,clearV11,land,read,end,hold,reverse} wire.{print,long,divide,sweep,number,run,mill,more} beam.{run,mill,more,number} keySpring.{run,mill,more} plateSpring.{mill,entry}
 supervisor: {bar,barSpring}.{hold,reverse} {feeler,feelSpring}.{run,mill} sector homeDisc yoke.{long,divide,sweep} deck deckSpring deckClick clickSpring endHook
 print: type.{0-16} point anvil line carriage spring.{0,1} platen ratchet pawl pawlSpring detent detentSpring paper cloth {roll,spool,cord}.{paper,cloth}
-command: {rail,line,spring,return}.{signs,compare,write,add,subtract,test,count,shift,guard,round,zero,stamp,I,J,P,Q,operand,second,divisor,width,up,top,down} pawl.{decade,row}
+command: {rail,line,spring,return}.{signs,compare,write,pick,subtract,test,count,shift,guardP,guardQ,zero,I,J,P,Q,operand,second,divisor,width,up,top,down}
+count: {cam,tappet,spring,step,clear,wheel,pawl,pawlSpring,click,clickSpring,returnSpring,riser}.{decade,row,place} back.{step,clear}.{decade,row,place} cord.{decade,row} cord.place.{0-3} cord.comb.{J,Q,scan} wire.{down,top,signs,divisor,digit,compare,order,I,width} {pin,feeler,feelerSpring}.{end,I,width} wireSpring.{I,width} comb.{drum,cord,spring} stopSpring.{decade,row} stopSpring.place.{0-3} stopSpring.comb.{J,Q,scan} buffer.{compare,divisor} rocker.{row,place} finger fingerSpring
 backing: judgeBar landBar rocker runClick latch latchClick latchLever wedge haltBar sweepBar lifter valve reverseLine line.{exit,back,landF,landB,sweep,limit,stop,home,latch,trip,pawls} nose.{exit,back,landF,landB,sweep,limit,stop} pin.{exit,back,home}
 address: feeler.{0-5} line.{0-5} line.{tens,units} {bar,barSpring}.{code.0,code.1,code.2,code.3,code.4,index,turns,tens,units}
 operation: {pin,spring}.{0-9} link.{0-7} drive detent withdrawal guide prism latch return release reset guides keeper {wing,key,output}.{0-3}
-selector: {V} {I,J,P,A,Q,round,minus}
-rod: {V} {I,J,P,A,Q,round,minus}
-catchRail: {V} {I,J,P,A,Q,round,minus}
-{clutch,fork,groove,catch,zeroPin}: {{V},A,Q,round,minus}.{0-16} {I,J,P}.{0-31}
-{bridge,shoe,drawbar}: {0-31}
+{selector,rod}: {V} {I,J,P,upper,A,Q}
+catchRail: {V} {I,J,A}
+{clutch,fork,groove}: {{V},I,J,A,Q}.{0-16} P.{0-31}
+{catch,zeroPin}: {{V},I,J,A}.{0-16}
+{bridge,shoe,drawbar}: {0-16}
 : crosshead drivePinion homeJaw returnDrive
 barrel: retainer bail bank.{0-1} scale datum crossSlide trunnion inputPin pickup beam crosshead slide.{0-15} fence.{0-2}.{0-28}
 barrel: shaft drive comb keeper bolt index return key.{0-3} lug.{0-3} finger.{0-15} branch
@@ -42,19 +43,25 @@ barrel: {socket,rocker,slider,pilot}.{entry,advance,counter,decade,width,guard,m
 barrel: lock{0-1}.{cam,knife,spacer,crosshead,lever,line,rocker,return,driver,bail} lock{0-1}.{blade,spring,leaf}.{0-1}
 barrel: proofBar.{0-1} proofBeam tongueLine tongue tongueSpring
 train: shaft bearing capA capP bellA bellP pointer fence {sense,receiver}{A,P} dog valve seat valveSpring rim tripPin pinGuide pinSpring keeperReturn
-train: {cam,shoe,gate,line,return,buffer}.{I,J,P,upper,Q,V6,V7,V11,width,quotient,keeperA,keeperP,early,late}
+train: {cam,shoe,gate,line,return,buffer}.{I,J,P,upper,Q,V6,V7,V11,width,quotient,keeperA,keeperP} {cam,shoe,line,return,buffer}.close
+train: {cam,shoe,return}.feel feelBail {feeler,feelSpring,limitKey,limitLine,limitSpring}.{width,quotient}
 heads: takeoff shaft bearings scan bail.{left,right} pin brake centering
 heads: carrier.{J,Q} rod.{J,Q}.{0-1} pawl.{J,Q} {drum,cord,detent}.{J,Q,scan0,scan1,scan2,scan3}
-heads: {cam,knife,spring}.{index,touch,trip,park,unlock,retract,countPark,countUnlock,countRetract,read,beamLock,withdraw,centre,scanHome}
+spacers: {cam,lever,plate,bailSpring}.{early,late,probes,bolts}
+spacers: {rail,railSpring}.{compare,finished,testJ,releaseJ,countJ,testQ,countQ,Isource,Jsource,Adraw,Areturn,Pdraw,Preturn,signs,zero,guardP,guardQ,round,minus}
+spacers: {cam,finger,plunger,spring}.{index.0,index.1,index.2,index.3,home.0,home.1,home.2,home.3,read.left,read.right,beamLock,withdraw,centre}
+spacers: {cam,finger,plunger,spring}.{J,Q}.{index,touch.0,touch.1,trip,countUnlock,countRetract,countPark} {cam,finger,plunger,spring}.J.{park,unlock,retract}
+spacers: {cam,finger,plunger,spring}.{I,J,P,Q,A}.{approach,capture,unclamp,erase} {cam,finger,plunger,spring}.{round,minus}
+spacers: {cam,finger,plunger,spring}.{I.source,J.source,J.draw,A.draw,A.return,P.draw,P.return,Q.return}
 rear: flex shaft journals {lift,brake,pawl}.{I,J,P,Q,A} spring.{I,J,P,Q}.0 spring.A.{0-15}
-rear: {cam,tappet}.{I,J,P,Q,A}.{approach,capture,unclamp,erase}
 finish: drive clamp return signs I J P Q difference reverse zero zero.{0-15} minus round stop
 output: I J shuttle beam pivot fork direct reverse {guard,line}.{P,Q} selector bar toe.{0-15} signLine
-output: zeroReturn zeroLine veto {round,minus}{Trip,Cam,Spacer,Core,Spring,Lug}
-counter: head zero nine clamp return bolt dog fork clutch J.{0-15} Q.{0-16}
+output: zeroReturn zeroLine veto {round,minus}{Trip,Core,Lug}
+counter: head zero nine clamp return bolt dog Q.{0-16}
 compare: drive left right pivot pin clamp return trip zero {0-3}.{0-15}
+keys: blade.{compare,test,J,count,Q,subtract,I,write,operand,signs,zero,guardP,guardQ,draw,parity,release,home}
+keys: {beam,spring}.{draw,parity,release,pack,port} spring.home arm.{second,divisor,I,subtract,shift} wire.{opposed,less,digit,home,pack,port}
 route: pack fork bank shuttle left right index datum sign reverser balance dog port.{I,J} line.{I,J,P,Q,A,upper}
-route: {gate,cam,spring}.{I.source,J.source,J.draw,A.draw,A.return,P.draw,P.return,Q.return}
 drive: input fork collar index pickup shuttle I J
 control: shaft {cam,follower,link}.{clutch,bolt,index,gate,seat,blade,draw,clamp,bail,lock}
 {cable,spring,tensioner,adjuster}: {clutch,bolt,index,gate,seat,blade,draw,clamp,bail,lock}
@@ -62,9 +69,9 @@ pulley: {clutch,bolt,gate,draw,clamp,bail}.{0-5} {index,seat,blade}.{0-4} lock.{
 decade: clutch bolt shaft pinion rack carrier bail lock zero counter shoe.{0-31} key.{0-15}
 buffer: {seat,blade}.{I,J}
 pickup: gate clamp {stud,dog,fan,tongue,pushrod}.{0-15}
-mill: shift upperDrive lift bail counter.{0-16} {probe,pin,warning,wire,key,sector,bridge,relay}.{0-31}
+mill: upperDrive {upperRack,upperBar,upperShoe}.{0-15} lift bail relay {probe,pin,warning,wire,key,sector,bridge}.A.{0-15} {probe,pin,warning,wire,key,sector,bridge}.P.{0-31}
 limit: P A cap keeper trip wire width quotient
-reset: drive release return upper {I,J,P,Q,V6,V7,V11} {blade,pin}.{I,J,V6,V7,V11,Q}.{0-16} {blade,pin}.P.{0-31}
+reset: P upper Q {blade,pin}.P.{0-31} blade.Q.{0-16}
 `
 // Faults which add an obstruction instead of taking a part away.
 const jams=`

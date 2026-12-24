@@ -16,15 +16,15 @@ The [barring sequence](../core/limits.js) checks for a seated trip and closed re
 
 Choose **Probe camshaft → Read signs** or **Test zero**. Amber discs identify selected followers on lift. **Sign selector**, **Rounding guard** and **Result sign** show individual contacts. Use the short slider to compare the approach, clamping and return at the same wheel setting.
 
-A flexible shaft turns back from the end of the [reader shaft](heads.md). It drives a second shaft on three bearings with 20 discs in five banks. Each bank has approach, capture, unlock and clearing profiles cut at half-degree intervals. The [drive solver](../core/rear.js) reads the radial lift from the profiles. The [installed gear](../geometry/rear.js) uses the same profiles with the opposite winding because the shaft returns along X.
+A flexible shaft turns back from the end of the [reader shaft](heads.md). It drives a second shaft on three bearings with 20 discs in five banks. Each bank has approach, capture, unlock and clearing profiles cut at half-degree intervals. The [drive solver](../core/rear.js) reads the radial lift from the profiles. [Sliding fingers](spacers.md) couple the discs of one command. The [installed gear](../geometry/rear.js) uses the same profiles with the opposite winding because the shaft returns along X.
 
 | Shaft phase | What moves |
 | --- | --- |
 | 30–150° | A 1.5 mm input gives 2.5 mm of free travel at the sign and guard probes or 13 mm at the zero comb. Each spring absorbs its own overrun. |
 | 150–180° | Clamp the measuring slides against the settled tips. |
 | 180–270° | The plungers return. Only the held positions feed the sign, rounding and zero decisions. |
-| 300–315° | Release the selected latch after its final use. |
-| 315–345° | Return the freed slides to their start positions. |
+| 285–300° | Release the selected latch after its final use. |
+| 300–335° | Return the freed slides to their start positions. |
 
 The I and J probes test the sign collars independently. Their readings remain clamped during arithmetic. The P and Q probes test the first discarded wheel. A guard of five or above holds the slide through a rounding stroke. On A the common bar pushes sixteen spring fingers. A zero pin limits its finger to 12.35 mm. A free finger reaches 13 mm. The retained slides are read against a 12.675 mm threshold. See [Mill output](finish.md) for the resulting decisions.
 

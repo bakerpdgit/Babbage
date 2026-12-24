@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Machine} from '../core/machine.js'
 import {power,lineState,spring} from '../core/rigging.js'
+import {seating,packPhase,crankAt} from '../core/pack.js'
 import {cams,routes} from '../core/selector-drive.js'
 import {fixture} from '../audit/transmission.js'
 import {inspectPickup} from '../audit/pickup.js'
@@ -23,16 +24,27 @@ test('both cam packs are stationary in neutral and only the seated face transmit
         assert.equal(d.upper,!shift)
         assert.equal(d.branch,port)
       }
-      if(i<15||i>3585){
-        assert.ok(!d.lower&&!d.upper)
-        assert.equal(d.branch,null)
-      }
+      // The fork and the shuttle are home before a pack moves and stay until it stops.
+      if(i>=50&&i<=3550){assert.equal(d.lower,shift);assert.equal(d.upper,!shift);assert.equal(d.branch,port)}
+      if(i<49||i>3551){assert.ok(!d.lower&&!d.upper);assert.equal(d.branch,null);assert.ok(d.phase===0||d.phase===360)}
       last=d.phase
     }
     assert.equal(last,360)
   }
 })
 
+test('the fork waits for the command fence and the pack then catches up smoothly',()=>{
+  for(const phase of [2,4,9.3,13,15,180,345,351.5,356])near(packPhase(crankAt(phase)),phase)
+  assert.equal(packPhase(seating.home),0)
+  assert.equal(packPhase(360-seating.home),360)
+  let last=0
+  for(let phi=0;phi<=360;phi+=.05){
+    const step=packPhase(phi)-last
+    last+=step
+    assert.ok(step>=0&&step<=.05*2.5,'the pack never turns back or runs away')
+    if(phi>=15&&phi<=345)near(last,phi)
+  }
+})
 test('all main lines retain tension and knife contact through maximum travel',()=>{
   for(const [i,cam] of cams.entries()){
     const route=routes[i]
@@ -75,7 +87,7 @@ test('the installed I, J and neutral returns remain clear at maximum press trave
     if(driver==='J')m.axes.J.digits=m.axes.I.digits.slice()
     m.sequence=[driver?{...m.stroke,driver}:countStroke(m,'Q',8)].values()
     m.next()
-    m.advance(4)
+    m.advance(crankAt(4))
     assert.equal(m.view.bank.cam.drive.branch,driver)
     engine.update(m,true,'engine')
     inspectPickup(engine,m,stats)

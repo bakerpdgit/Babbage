@@ -36,15 +36,23 @@ test('the same indexed drawbar seats both forks, arrests individual wheels and s
   }
 })
 
-test('missing selector, thrust fork, stop, drawbar or return parts jam the headless machine',()=>{
-  for(const part of ['rod.V2','fork.V2.13','fork.I.13','groove.I.13','catchRail.V2','zeroPin.V2.13',
-    'catch.V2.13','drivePinion','drawbar.13','shoe.13','homeJaw','returnDrive']){
-    const m=new Machine({remove:[part]})
-    assert.throws(()=>m.run(),/Transfer path interrupted/)
-    assert.equal(m.failure.part,part)
-    assert.equal(m.phi,part==='returnDrive'?255:60)
-    assert.equal(m.trace.length,0)
+test('a missing selector, fork, stop, drawbar or return part changes how far each wheel goes',()=>{
+  // A three stands in place 13 of V2. What V2 keeps and what I receives:
+  const figures={'':[3,3],'rod.V2':[3,9],'fork.V2.13':[3,9],'fork.I.13':[3,0],'groove.I.13':[3,0],
+    'catchRail.V2':[3,9],'zeroPin.V2.13':[3,9],'catch.V2.13':[3,9],'drivePinion':[3,0],'drawbar.13':[3,0],'shoe.13':[3,0],'bridge.13':[3,0]}
+  const at=(part,phi)=>{
+    const s={route:selectTransfer('V2','I',true,part?[part]:[]),origin:Array.from({length:16},(_,i)=>i===13?3:0),sign:1}
+    return transferFrame(s,timing(phi,'read')).rows[13]
   }
+  for(const [part,[kept,given]] of Object.entries(figures)){
+    near(at(part,180).forward,given)
+    near(at(part,360).source,kept)
+  }
+  // The home jaws end the return. Without them the rack goes on for the whole
+  // stroke and takes the wheel with it.
+  near(at('homeJaw',360).dx,-at('homeJaw',180).slip)
+  near(at('homeJaw',360).source,9)
+  assert.throws(()=>at('returnDrive',360),{part:'crossbar'})
 })
 
 test('full rendered transmission sweeps resolve with registered motion and connected joints',()=>{

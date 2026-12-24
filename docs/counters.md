@@ -32,7 +32,7 @@ Division first scans J from the highest place until a nonzero digit is found. Si
 
 ## Counting one tooth
 
-The bolt rises by 1.5 mm over 0–4°. With both ingress clutches open, the first dog takes up the space between its datum and the bolt. Subtracting its 1.2 mm width leaves one rack pitch, 2π mm. The [pickup](pickup.md) retains that setting and the [selector](decade.md) routes it to one shoe. The bolt withdraws over 30–36°. J couples on the draw, Q on return. A fork bank on Q moves the clutch sleeves through 0.3 mm. At 165° the counter must have moved exactly one tooth and all other places must be unchanged. The reading is spent. The clamp releases at 210–225°, the slides clear by 240° and the head parks by 330°.
+The bolt rises by 1.5 mm with the pickup gate, before 10°. With both ingress clutches open, the first dog takes up the space between its datum and the bolt. Subtracting its 1.2 mm width leaves one rack pitch, 2π mm. The [pickup](pickup.md) retains that setting and the [selector](decade.md) routes it to one shoe. The bolt withdraws over 30–36°. J couples on the draw, Q on return. A fork bank on Q moves the clutch sleeves through 0.3 mm. At 165° the counter must have moved exactly one tooth and all other places must be unchanged. The reading is spent. The clamp releases at 210–225°, the slides clear by 240° and the head parks by 334°.
 
 ## Verification
 

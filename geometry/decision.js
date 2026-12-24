@@ -1,5 +1,6 @@
 import {rise} from '../core/control-train.js'
 import {takeoff} from '../core/actuator.js'
+import {dogTravel} from '../core/routing.js'
 // [CONCEIVED] Spring-ended sheathed controls, four graduated key
 // stops, and a sliding distributor with a single descending tappet.
 import {pilots} from '../core/decision.js'
@@ -19,12 +20,12 @@ export function decisionInputs(s,t){
   const phi=t.phi,signs=s.kind==='signs'
   const sign=signs?s.reading:s.choice,order=s.probe?.order??s.counter?.order??sign?.order
   const release=s.kind==='count'||s.kind==='compare'&&s.axis==='P'&&order?.notch<0
-  const seat=signPosition(s,t,signs?t.test:retained(s,phi,true)).seat
+  const seat=signPosition(s,t,signs?t.test:retained(s,phi)).seat
   const take=takeoff(phi)
   const j=s.counter?.axis==='J'?t.counter:null
   return {
     sign:sign?.opposed?3*(signs?take:seat):0,
-    order:3*(order?.notch??0)*(s.probe?take:1)*(release?1-rise(phi,315,345):s.choice?.order?seat:1),
+    order:3*(order?.notch??0)*(s.probe?dogTravel(phi):1)*(release?1-rise(phi,315,345):s.choice?.order?seat:1),
     counter:j?.slides[0]??0,head:j?.y??11,
     decade:Math.min(2,t.selector?.lift??s.lift??0),
     guard:stopDrive(s,phi,false),minus:stopDrive(s,phi,true),

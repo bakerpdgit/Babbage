@@ -51,7 +51,7 @@ export function inspectFinish(engine,m,stats,lands=radii(engine,'Finish collars'
       near(tip,40.6,probe.id)
       if(tip>=cam.z-cam.r)throw Error('Unwithdrawn probe '+id)
     }
-    const held=active&&phi>=180&&phi<=300||phi<=300&&(i<2?s.choice:s.rounding?.which===id)
+    const held=active&&phi>=180&&phi<=285||i<2&&s.choice&&(s.kind!=='zero'||phi<=285)
     if(held){
       near(clamp.y-clamp.b,latch.y+latch.b,clamp.id)
       near(latch.z-27.6,13.4-lands[(digit+5)%10],latch.id)
@@ -152,7 +152,7 @@ export function auditFinish(step=.5){
     }
   }
   const result=probe('zero',true,choice)
-  run({kind:'stamp',axis:'A',direction:1,result,choice},true)
+  run({kind:'stamp',axis:'A',direction:1,result},true)
   if(m.axes.A.sign!==-1)throw Error('Missing minus')
   return stats
 }

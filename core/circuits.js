@@ -24,7 +24,7 @@ export function circuits(){
     const bank=i?'P':'A',key='keeper'+bank
     const aux=i?'width':'quotient'
     output(key,x+13,z,276.5,[x+6.8,276.5,z],[[x+9,276.5,z]])
-    output(aux,x-5,z,269,[x-1.5,272,z],[[x-1.5,269,z],[x-1.5,270.5,z]])
+    output(aux,x-5,z,265.4,[x-1.5,268.4,z],[[x-1.5,265.4,z],[x-1.5,266.9,z]])
     const cap=pitchZ(tracks.indexOf(key))
     const level=408+i*2
     link('cap'+bank,[[-3.5,-44,cap],[-3.5,level,cap],[x,level,cap],[x,level,z],[x,291,z]],[x,286,z],true)
@@ -32,9 +32,8 @@ export function circuits(){
     link('bell'+bank,[[port,-20,262.5],[port,-27,262.5],[port+(i?4:-4),-27,262.5],[port+(i?4:-4),-27,295+i*4],
       [port+(i?4:-4),414+i*2,295+i*4],[x-8,414+i*2,295+i*4],[x-8,414+i*2,z-1.6],
       [x-8,276.5,z-1.6],[x-3,276.5,z-1.6]],[x+3.6,276.5,z-1.6],true)
-    const start=pitchZ(tracks.indexOf(i?'early':'late'))
-    link(i?'early':'late',[[-16,-52,start],[-25-i*4,-52,start],[-25-i*4,-12+i*6,start],
-      [port,-12+i*6,start],...(i?[[port,-12,start]]:[]),[port,-12,271]],[port,-12,266])
+    const start=pitchZ(tracks.indexOf('close'))
+    if(!i)link('close',[[-16,-52,start],[-25,-52,start],[-25,-12,start],[port,-12,start],[port,-12,271]],[port,-12,266])
   }
   const z=pitchZ(8)
   link('senseP',[[-3.5,-26,z],[-3.5,403,z],[-260,403,z],[-260,403,164.5],[-260,276,164.5],[-260,276,158]],

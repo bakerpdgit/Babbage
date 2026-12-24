@@ -154,6 +154,10 @@ Choose **Loop gear → Next decision** to see a card decide what comes next. Hol
 
 Choose **Supervising barrel → Push rails** to see the drum that orders the strokes of a card. Switch to **Turn drum** to watch it move on, stand still or step back. See the [supervising barrel notes](docs/supervisor.md).
 
+Choose **Countdown wheels → Next count** during a division to see a wheel lose one tooth. **Wheel goes home** shows the click letting go. See the [countdown notes](docs/countdown.md).
+
+Choose **Mill keys → Set blades** to see a command push its slotted blades across the rails. **Rails go in** shows which rails the slots let through. See the [notes on the keys](docs/keys.md) and on the [spacers](docs/spacers.md) which the rails carry.
+
 Choose **Variable card → Read card 04** to see the punched addresses. Switch to **Sensing pins** at 270° and choose **Withdraw** to see the pins retract while the reading stays latched. Compare **Published** with **Corrected** using the [variable reader guide](docs/variable.md).
 
 Choose **Mill clutches → Subtract on draw** to see how the comparator selects I or J. Compare **Add on return** and inspect the receiver during the 105–120° dwell. See the [clutch mechanism and audit](docs/routing.md).

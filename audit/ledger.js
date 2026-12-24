@@ -7,7 +7,7 @@ import {parts} from '../core/parts.js'
 const titles={engine:'Store, Mill, comparator and counters',operation:'Operation reader',variable:'Variable reader',cards:'Card camshaft',
   number:'Number reader',readers:'Reader stand',barrel:'Programme barrel',drive:'Barrel drive and decoder',
   steam:'Steam plant',train:'Crank control train',heads:'Reader camshaft',rear:'Rear probes and barring gear',
-  outputs:'Mill output linkages',routing:'Mill clutches',address:'Store selector',backing:'Backing gear and stop',supervisor:'Supervising barrel and command rails',printer:'Printer'}
+  outputs:'Mill output linkages',routing:'Mill clutches',address:'Store selector',backing:'Backing gear and stop',supervisor:'Supervising barrel and command rails',countdown:'Countdown wheels',keys:'Keys at the plungers',spacers:'Spacers of the reader shaft',printer:'Printer'}
 const kind=id=>id.replace(/\d+/g,'#')
 export function survey(){
   const {engine}=fixture(),rows=new Map(),bodies=new Set(),ideal=new Map(),faults=[]

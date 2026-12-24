@@ -1,12 +1,12 @@
 // [CONCEIVED] A sliding double-faced clutch drives one cam pack at a
 // time. The common input pauses while the fork changes faces.
 import {pilot} from './routing.js'
+import {seating,packPhase,forkThrow as throwY,shuttleThrow,press} from './pack.js'
+import {plunge} from './actuator.js'
 import {MechanicalFault} from './fault.js'
 
-const ease=x=>x*x*(3-2*x)
 const eps=1e-8
 export const wire=.09
-export const throwY=1.4
 export const forkY=79.5
 export const spring={
   follower:{free:23,installed:16.6,turns:12,gauge:.18,rate:.75},
@@ -16,17 +16,11 @@ function missing(remove,phi,id,mate){
   if(remove?.includes(id))throw new MechanicalFault(phi,id,mate,'Control drive interrupted')
 }
 export function power(shift,phi,port,remove){
-  const edge=Math.min(phi,360-phi)
-  const travel=ease(Math.max(0,Math.min(1,edge/1.5)))
-  // The input is stationary during seating. Join the nominal clock at
-  // 4 degrees with unit slope, symmetrically slowing at the other end.
-  const u=(edge-1.5)/2.5
-  const part=edge<=1.5?0:edge>=4?edge:4*ease(u)+2.5*u*u*(u-1)
-  const phase=phi<=180?part:360-part
-  const {fork,slide}=pilot(shift,port,travel,remove,phi)
+  const phase=packPhase(phi)
+  const {fork,slide}=pilot(shift,port,plunge(phi)/press,remove,phi)
   const lower=Math.abs(fork+throwY)<eps,upper=Math.abs(fork-throwY)<eps
-  const branch=Math.abs(slide+3)<eps?'I':Math.abs(slide-3)<eps?'J':null
-  if(edge>=1.5){
+  const branch=Object.keys(shuttleThrow).find(id=>Math.abs(slide-shuttleThrow[id])<eps)??null
+  if(phi>=seating.home&&phi<=360-seating.home){
     for(const name of ['input','fork','collar',shift?'index':'pickup'])
       missing(remove,phi,'drive.'+name,'cam pack')
     if(port){

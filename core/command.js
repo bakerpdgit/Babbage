@@ -8,38 +8,42 @@ import {operandPath,scanComplete} from './routing.js'
 import {reading,selectSign} from './finish.js'
 import {station} from './decade.js'
 import {operators,keyTravel} from './operation.js'
+import {asked,combReading,ended,half,held,reading as cord,stroke as step} from './countdown.js'
+import {rails} from './spacers.js'
+import {coupled} from './keys.js'
 
 export const lugs=[
   [],                                   // 0 home
   ['signs'],['signs'],['signs'],['signs'],// 1–4 one entry for each operation
   ['compare','I'],                      // 5 which operand is larger
   ['write','operand'],                  // 6
-  ['add','operand','second'],           // 7
+  ['write','operand','second'],         // 7
   ['test','J'],                         // 8 multiplier digit
-  ['add','I','P'],                      // 9
-  ['count','J'],                        // 10
+  ['write','I','pick'],                 // 9
+  ['count','J','pick'],                 // 10
   ['shift','up'],                       // 11
-  ['compare','P','width'],              // 12
+  ['compare','width'],                  // 12
   ['write','P'],                        // 13 product to A
-  ['guard','P'],                        // 14
+  ['guardP'],                           // 14
   ['test','J','divisor'],               // 15
   ['shift','top'],                      // 16
-  ['write','I','P'],                    // 17 dividend
+  ['write','I','pick'],                 // 17 dividend
   ['shift','down'],                     // 18
-  ['compare','P'],                      // 19
+  ['compare'],                          // 19
   ['test','Q'],                         // 20
-  ['subtract','J','P'],                 // 21
-  ['count','Q'],                        // 22
+  ['subtract','pick'],                  // 21
+  ['count','Q','pick'],                 // 22
   ['write','Q'],                        // 23 quotient to A
-  ['guard','Q'],                        // 24
-  ['round'],                            // 25
+  ['guardQ'],                           // 24
+  ['write'],                            // 25 round, against the armed stop
   ['zero'],                             // 26
-  ['stamp'],                            // 27
-  ['compare','P']                       // 28
+  ['write'],                            // 27 minus sign, against the other stop
+  ['compare']                           // 28
 ].map(Object.freeze)
-export const commandRails=[...new Set(lugs.flat())]
-// The Mill can make one of these movements in a turn.
-const acts=['signs','compare','write','add','subtract','test','count','shift','guard','round','zero','stamp'],stops=['up','top','down']
+// In the order in which they lie on the tray.
+export const commandRails=['signs','compare','I','write','operand','pick','second','test','J','P','count','shift','up',
+  'width','guardP','divisor','top','down','Q','subtract','guardQ','zero']
+const stops=['up','top','down']
 const F=13,N=16,top=F+1
 const lost=(remove,id)=>remove.includes('command.'+id)
 const jam=reason=>{throw new MechanicalFault(0,'command','Mill gates',reason,'interlock')}
@@ -49,93 +53,102 @@ const jam=reason=>{throw new MechanicalFault(0,'command','Mill gates',reason,'in
 export const pressed=(command,remove=[])=>Object.fromEntries(commandRails
   .filter(k=>lugs[command].includes(k)&&!lost(remove,'lug.'+command+'.'+k)||lost(remove,'spring.'+k)||lost(remove,'return.'+k))
   .filter(k=>!lost(remove,'rail.'+k)&&!lost(remove,'line.'+k)).map(k=>[k,true]))
-// What the latches of the Mill hold between strokes. Two ratchets count
-// down: one the decade of the divisor, the other its row under test.
-export const fresh=()=>({choice:null,guard:null,result:null,order:null,counter:null,place:null,prior:null,swap:false,row:N-1,descent:top})
+// What the latches of the Mill hold between strokes. The three countdowns
+// stand on ratchet wheels of their own, see core/countdown.js.
+export const fresh=()=>({choice:null,guard:null,result:null,order:null,counter:null,prior:null,swap:false})
 
 const align=(d,n,shift=0)=>{
   if(d.some((v,i)=>v&&i+shift>=n))throw Error('Wheel overflow')
   return Array.from({length:n},(_,i)=>d[i-shift]??0)
 }
 const zeros=n=>Array(n).fill(0)
-// One turn of the Mill, from the rails alone.
-export function command(m,r,stroke){
-  const {remove=[]}=m.config,{axes}=m,q=m.work,shift=station(m.lift)
+// What the dogs of the clutch case tell the keys. The magnitude dog keeps the
+// answer of the last comparison until the signs of the next pair are read.
+export const latches=q=>({opposed:!!q.choice?.opposed,less:(q.order??q.choice?.order)?.notch<0})
+// One turn of the Mill. `set` are the spacer rails which have gone in, and
+// `pack` is what the fork and the shuttle have coupled. The plungers `r` still
+// speak for themselves where they work a stop or a register directly.
+export function command(m,r,set,pack,stroke){
+  const {remove=[]}=m.config,{axes,counts}=m,q=m.work,shift=station(m.lift)
   const size=id=>axes[id].digits.length,digits=id=>axes[id].digits
   const keys=m.operation?.keys??m.serviceKeys
-  // P and Q receive from an operand, or send to A when no operand drives.
-  if(acts.filter(k=>r[k]).length>1)jam('Two movements of the Mill at once')
-  if(r.shift&&stops.filter(k=>r[k]).length>1)jam('Decade comb between two stops')
-  const source=r.I?'I':r.J?'J':null,far=r.P?'P':r.Q?'Q':null
-  if(r.signs){
+  const moves=[...new Set(Object.keys(set).filter(id=>rails[id].bank!=='bolts').map(id=>rails[id].kind))]
+  if(moves.length>1)jam('Two movements of the Mill at once')
+  const [move]=moves,armed=['round','minus'].find(id=>set[id]==='armed')
+  const ports=set.Preturn?'I':set.Pdraw?'J':null
+  coupled(pack,move==='P'||move==='count'?1:move?0:-1,ports)
+  if(!move){
+    if(stops.filter(k=>r[k]).length>1)jam('Decade comb between two stops')
+    // The pawl has moved the wheel before the comb is free to follow it.
+    const wheel=()=>cord({decade:step('decade',counts.decade,asked(r,{},remove).decade,remove).at},'decade',remove)
+    const to=r.up?(shift+1)%N:r.top?top:r.down?wheel():jam('Decade comb without a stop')
+    return stroke('shift','P',zeros(32),{shift:to})
+  }
+  if(set.signs){
     Object.assign(q,fresh())
     q.choice=reading(axes,'signs',remove,operators[keys.indexOf(keyTravel)])
     return stroke('signs','I',zeros(N),{reading:q.choice})
   }
-  if(r.compare){
-    const bank=r.P?'P':r.I?'I':jam('Comparator without a bank'),width=!!r.width,n=size(bank)
-    if(bank==='P'&&!width&&shift!==q.descent)jam('Comparator decade out of register')
-    const probe=comparison(axes,bank,q.place??n-1,bank==='P'?shift:0,q.prior,remove)
-    if(width)probe.last=probe.place===F+N
-    return stroke(width?'width':'compare',bank,zeros(n),{probe,width})
-  }
-  if(r.operand&&(r.write||r.add)){
-    const path=operandPath(q.choice,!!r.second),{driver,direction}=path
-    q.swap=path.swap
-    return stroke(r.write?'write':direction<0?'subtract':'add','A',[...digits(driver)],{driver,direction})
-  }
-  if(r.test){
-    const axis=r.Q?'Q':r.J?'J':jam('Digit feelers without a wheel'),row=r.divisor?q.row:shift
-    q.counter=detectorPlan(axis,row,digits(axis)[row],!!r.divisor,remove)
-    q.counter.trial=axis==='Q'
-    if(q.counter.trial)q.counter.order=q.order
-    return stroke('sense',axis,zeros(size(axis)),{counter:q.counter})
-  }
-  if(r.count){
-    const axis=r.J?'J':r.Q?'Q':jam('Count without a wheel')
-    return stroke('count',axis,null,{...(axis==='J'?{direction:-1}:{}),counter:q.counter})
-  }
-  if(r.shift){
-    if(r.top)q.descent=top+3
-    const to=r.up?(shift+1)%N:r.top?top:r.down?q.descent-=lost(remove,'pawl.decade')?NaN:1:jam('Decade comb without a stop')
-    return stroke('shift','P',zeros(32),{shift:to})
-  }
-  if(source&&far==='P'){
-    if(r.write)return stroke('write','P',align(digits(source),32,top),{driver:source,shift:top})
-    if(r.add||r.subtract)return stroke(r.subtract?'subtract':'add','P',align(digits(source),32,shift),{driver:source,shift,counter:q.counter})
-  }
-  if(r.write&&far&&!source){
-    const offset=far==='P'?-F:-1
-    return stroke('write','A',align(digits(far),N,offset),{driver:far,shift:offset})
-  }
-  if(r.guard){
-    const axis=far??jam('Guard probe without a wheel')
-    q.guard=reading(axes,axis,remove)
-    return stroke('guard',axis,zeros(size(axis)),{reading:q.guard})
-  }
-  if(r.round)return stroke('add','A',null,{rounding:q.guard})
-  if(r.zero){
+  if(set.zero){
     q.result=reading(axes,'zero',remove)
     return stroke('zero','A',zeros(N),{reading:q.result,swap:q.swap,signRequest:selectSign(q.choice,q.swap)})
   }
-  if(r.stamp)return stroke('stamp','A',zeros(N),{result:q.result,swap:q.swap})
-  jam('No Mill gate is open')
+  if(move==='probe'){
+    const axis=set.guardP?'P':'Q'
+    q.guard=reading(axes,axis,remove)
+    return stroke('guard',axis,zeros(size(axis)),{reading:q.guard})
+  }
+  if(move==='scan'){
+    const bank=r.I?'I':'P',width=!!r.width,n=size(bank)
+    // The upper half of the place wheel sets the rows of I and of the upper
+    // bank of P. The head of J hangs between the wheel and the comb.
+    const at=k=>cord(counts,'place.'+k,remove),high=at(3),low=at(2)
+    const place=bank==='I'?at(0)-half:high>=half?high:low<half?low:-1
+    const row=at(1)-(held('I',r.I,remove)?half:combReading(shift,'scan',remove))
+    const probe=comparison(axes,bank,place,place-row,q.prior,remove,ended(counts,width?'width':bank,remove))
+    return stroke(width?'width':'compare',bank,zeros(n),{probe,width})
+  }
+  if(move==='J'||move==='Q'){
+    const row=r.divisor?cord(counts,'row',remove):combReading(shift,move,remove)
+    q.counter=detectorPlan(move,row,digits(move)[row],!!r.divisor,remove)
+    q.counter.trial=move==='Q'
+    if(q.counter.trial)q.counter.order=q.order
+    return stroke('sense',move,zeros(size(move)),{counter:q.counter})
+  }
+  if(move==='count')return stroke('count',set.countJ?'J':'Q',null,{...(set.countJ?{direction:-1}:{}),counter:q.counter})
+  if(move==='P'){
+    // The dividend and every partial product go in the same way. Only the comb
+    // stands at another place.
+    const first=q.choice?.op==='/'&&!!set.Preturn
+    return stroke(set.Pdraw?'subtract':first?'write':'add','P',align(digits(ports),32,shift),{driver:ports,shift,...(first?{}:{counter:q.counter})})
+  }
+  const driver=set.Isource?'I':set.Jsource?'J':null,direction=set.Adraw?-1:set.Areturn?1:jam('No receiver under the racks')
+  if(driver){
+    q.swap=operandPath(q.choice,!!r.second).swap
+    return stroke(direction<0?'subtract':r.second?'add':'write','A',[...digits(driver)],{driver,direction})
+  }
+  if(direction<0)jam('Accumulator drawn without a source')
+  if(armed==='round')return stroke('add','A',null,{rounding:q.guard})
+  if(armed==='minus')return stroke('stamp','A',zeros(N),{result:q.result,swap:q.swap})
+  // P and Q lend their figures to A.
+  if(!r.P===!r.Q)jam(r.P?'Two registers sent to the accumulator':'No figure for the accumulator')
+  const far=r.P?'P':'Q',offset=r.P?-F:-1
+  return stroke('write','A',align(digits(far),N,offset),{driver:far,shift:offset})
 }
 // What the latches keep once the turn is complete.
 export function settled(m,s,r){
-  const q=m.work,{remove=[]}=m.config
+  const q=m.work
   if(s.probe){
     const {probe}=s
     if(s.width?probe.last:scanComplete(probe)){
       if(s.axis==='I')q.choice.order=probe.order
       else if(!s.width)q.order=probe.order
-      q.place=q.prior=null
-    }else{
-      q.place=probe.place-1
-      q.prior=probe.target
-    }
+      q.prior=null
+    }else q.prior=probe.target
   }
-  if(lost(remove,'pawl.row')&&r.divisor)q.row=NaN
-  else if(r.divisor&&q.counter?.blocked&&q.row--===0)throw Error('Division by zero')
+  // The turn of the zero test sends the sign probes home. The bolt keeps the sign.
+  if(s.kind==='zero')q.choice=null
+  // The pawl of the row wheel has met the end stop: every row was zero.
+  if(s.counted?.row.stopped)throw Error('Division by zero')
   if(q.counter?.trial&&s.kind==='sense'&&!q.counter.ready)throw Error('Unreleased quotient catch')
 }

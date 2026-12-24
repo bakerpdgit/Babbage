@@ -3,7 +3,7 @@ import {takeoff} from './actuator.js'
 // The J crank has two opposed pins. The selector picks the direct or
 // reflected crosshead before the differential shoes descend onto them.
 import {comb,land} from './comparator.js'
-import {rearLift} from './rear.js'
+import {carried,bolted} from './spacers.js'
 import {requireLink,rise} from './control-train.js'
 import {MechanicalFault} from './fault.js'
 
@@ -36,7 +36,7 @@ export function signPosition(s,t,held){
   const active=s.kind==='signs',p=active?s.reading:s.choice
   const release=!active&&held?.drive.release
   const selector=p?.op==='-'?(active?rise(t.phi,0,30):release?1-rise(t.phi,345,360):1):0
-  const seat=active?rise(t.phi,180,240):!p?0:release?1-rise(t.phi,300,315):1
+  const seat=active?rise(t.phi,180,240):!p?0:release?1-rise(t.phi,285,300):1
   return differential(held?.slides??[0,0],selector,seat)
 }
 export function zeroBar(slides){
@@ -93,19 +93,19 @@ export function boltSeat(p,minus,phi){
     requireLink(p.remove,phi,'shaft','bearing')
     for(const part of ['takeoff','shaft','bearings'])if(p.remove.includes('heads.'+part))jam(phi,id,'Reader drive disconnected')
     for(const part of ['flex','shaft','journals'])if(p.remove.includes('rear.'+part))jam(phi,id,'Rear shaft disconnected')
-    need(p,phi,id+'Trip',id+'Cam',id+'Spacer',id+'Core',id+'Spring',id+'Lug')
+    need(p,phi,id+'Trip',id+'Core',id+'Lug')
   }
 }
-// An interposer can move only with its cam at base radius. Each armed
-// output carries through the turn boundary until the bolt has returned.
+// The trip frees the rail of a bolt. The rail goes in at the end of that turn
+// and stands under its disc until the bolt has returned in the next.
 export function stopDrive(s,phi,minus){
   const id=minus?'minus':'round'
   const p=minus?s.result:s.rounding
   const live=!!(minus?s.stamp:s.rounding)
   const admit=s.reading?.socket===id
   const gate=live?1-rise(phi,210,240):admit?takeoff(phi):0
-  const lift=rearLift('bolt',phi)
   if(live)boltSeat(p,minus,phi)
-  if(lift&&gate>0&&gate<1)jam(phi,id,'Spacer moved under load')
-  return {gate,lift,travel:gate===1?2*lift:0}
+  const own={rails:s.rails??{[id]:live?'armed':true},remove:(p??s.reading)?.remove??[],socket:s.reading?.socket}
+  const lift=1.5*carried(own,id,phi)
+  return {gate,lift,travel:2*lift,seat:bolted(id,own,phi)}
 }

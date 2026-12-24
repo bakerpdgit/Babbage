@@ -7,8 +7,11 @@ import {operators,keyTravel,prepareOperation,operationStop,readOperation} from '
 import {prepareVariable,punchVariable,variableStop,cardStops,readerFrame,face} from './variable.js'
 import {engaged,hooked,gear,prepareJudge,judgeStop,judgeFrame,landingFrame,prepareLanding,landingStop,thrown,restBacking,start,direction} from './backing.js'
 import {engaged as seated,follow,single,latched,start as home0,decide,flats,supervisorFrame} from './supervisor.js'
-import {pressed,command,settled,fresh} from './command.js'
+import {pressed,command,settled,fresh,latches} from './command.js'
 import {parked,plates,prepareAddress,prepareClearing,prepareSetting,addressStop,restFrame,selected,pressBar} from './address.js'
+import {counted,countFrame,rest} from './countdown.js'
+import {free,packs} from './keys.js'
+import {inserted,remaining} from './spacers.js'
 import {captureOrder,checkTrain} from './routing.js'
 import {readPhases,readStop,checkSelection,stampStroke,stampFrame} from './finish.js'
 import {resetPlan,resetFrame} from './reset.js'
@@ -19,6 +22,7 @@ import {testStops,testCounter,verifyReading,verifyCount} from './counter.js'
 import {SteamDrive} from './steam.js'
 import {MechanicalFault} from './fault.js'
 import {settle,cardStroke} from './card-drive.js'
+import {joined} from './transfer-drive.js'
 import {columns, noteG, validate, expression, controls, controlWord} from './program.js'
 import {timing, interlock, stops, readStops, pose} from './kinematics.js'
 import { Bench } from './bench.js'
@@ -64,24 +68,28 @@ function stroke(kind,axis,counts,options={}){
   return {kind,axis,counts,direction:kind==='subtract'||kind==='clear'?-1:1,...options}
 }
 
+// A sign has just two detents, half a revolution apart. A wheel which was
+// turned too far falls into the nearer one.
+const signAt=steps=>Math.abs((steps%10+10)%10-5)<2.5?-1:1
 function transmit(m,s,t){
   // Solve every linkage before committing any detent on this shaft stop.
-  const {rows}=transferFrame(s,t)
+  const {rows}=transferFrame(s,t),faulty=s.route.remove.length>0
   const src=m.axes[s.from],dst=m.axes[s.axis]
+  const follow=(wheel,i,steps,done,way)=>{
+    while(done[i]<Math.floor(steps)){
+      if(turn(wheel,i,way)&&!faulty)throw Error('Transfer beyond detent')
+      done[i]++
+    }
+  }
   for(const [i,row] of rows.entries()){
     if(i===signRow){
-      // A sign has just two detents, half a revolution apart.
-      if(row.forward===5){dst.sign=-1;src.sign=row.restored===5?-1:1}
+      if(!faulty){if(row.forward===5){dst.sign=-1;src.sign=row.restored===5?-1:1}}
+      else if(t.phi===180||t.phi>=315){dst.sign=signAt(s.wasNegative*5+row.forward);src.sign=signAt(row.source)}
       continue
     }
-    while(s.transferred[i]<Math.floor(row.forward)){
-      if(turn(src,i,-1)||turn(dst,i,1))throw Error('Transfer beyond detent')
-      s.transferred[i]++
-    }
-    while(s.restored[i]<Math.floor(row.restored)){
-      if(turn(src,i,1))throw Error('Restore beyond detent')
-      s.restored[i]++
-    }
+    follow(src,i,row.spent,s.spent,-1)
+    follow(dst,i,row.forward,s.transferred,1)
+    follow(src,i,row.restored,s.restored,1)
   }
 }
 // Isolated limit demonstrations use the same number-setting and arithmetic
@@ -156,12 +164,18 @@ const works={
       if(m.operation&&op!==readOperation(m.operation))throw Error('Wrong barrel entry')
       Object.assign(m.note,{op,left:readout(m.axes.I),right:readout(m.axes.J)})
     }
-    const r=pressed(m.barrel.command,m.config.remove),s=command(m,r,stroke),entry=!!r.signs
+    // The keys of the plungers let some rails go in, and these make the stroke.
+    const {remove=[]}=m.config,r=pressed(m.barrel.command,remove),set=inserted(free(r,latches(m.work),remove),m.spacers,remove)
+    const s=command(m,r,set,packs(r,remove),stroke),entry=s.kind==='signs'
+    s.plungers=r
+    s.rails=set
+    for(const p of [s.probe,s.counter,s.reading])if(p)p.rails=s.rails
     if(!entry)s.choice=m.work.choice
     s.barrel=barrelTurn(m.barrel,m.operation?.keys??m.serviceKeys,false,m.config.remove,m.config.slack)
     return [s,()=>{
       settled(m,s,r)
-      if(r.zero)m.backing=thrown(m.backing,m.work.result.empty,m.config.remove)
+      m.spacers=remaining(s.rails,s.probe??s.counter??s.reading,m.config.remove)
+      if(s.kind==='zero')m.backing=thrown(m.backing,m.work.result.empty,m.config.remove)
       if(!m.barrel.command){
         if(!m.work.result?.ready)throw Error('Premature barrel return')
         m.note.result=readout(m.axes.A)
@@ -220,7 +234,7 @@ function* programme(m,resume){
     if(m.trace.length>=(m.config.cardLimit??150))throw Error('Card loop limit')
     const {remove}=m.config,{flat,stuck}=m.supervisor=latched(m.supervisor,false,m.config.remove),rails=seated(flat,remove,stuck)
     // A card boundary is a complete restart point, before either operand moves.
-    if(rails.card&&!m.passed)m.checkpoints.set(m.cycle,m.point={pc:m.checkpoints.get(m.cycle)?.pc,cycle:m.cycle,backing:m.backing,store:m.store,supervisor:m.supervisor,
+    if(rails.card&&!m.passed)m.checkpoints.set(m.cycle,m.point={pc:m.checkpoints.get(m.cycle)?.pc,cycle:m.cycle,backing:m.backing,store:m.store,counts:m.counts,spacers:m.spacers,supervisor:m.supervisor,
       axes:structuredClone(m.axes),trace:m.trace.slice(),variable:m.variable,operation:m.operation,press:m.press,printer:m.printer})
     const id=single(rails)?.replace(/^clear.+/,'clear'),[s,after]=id&&works[id](m,rails)||[stroke('idle','A',zeros(N))]
     if(id)idle=0
@@ -274,6 +288,8 @@ export class Machine {
     this.barrel=home()
     this.serviceKeys=null
     this.supervisor=resume?.supervisor??home0()
+    this.counts=resume?.counts??rest()
+    this.spacers=resume?.spacers??{}
     this.press=resume?.press??null
     this.printer=resume?.printer??blankSheet()
     this.numbers=demo?[]:closeDeck(this.config.numberCards??numberDeck(this.config.bootstrap))
@@ -312,6 +328,11 @@ export class Machine {
     }
   }
   next(){
+    // The clicks keep what the pawls of the counting wheels have done.
+    if(this.phi===360&&!this.bench){
+      const s=this.stroke,c=s.counted=counted(this.counts,s,this.config.remove)
+      this.counts=Object.fromEntries(Object.entries(c).map(([id,w])=>[id,w.to]))
+    }
     const next=this.sequence.next()
     if(next.done){this.done=true;return}
     this.phi=0
@@ -320,9 +341,13 @@ export class Machine {
     s.offset=station(this.lift)
     if(s.kind==='shift')s.remove=this.config.remove
     s.start=[...this.axes[s.axis].digits]
-    if(s.kind==='stamp')s.stamp=stampStroke(s,this.config.remove)
+    if(s.kind==='stamp'){
+      s.stamp=stampStroke(s,this.config.remove)
+      s.stamp.route.rails=s.rails
+    }
     if(['write','add','subtract','count'].includes(s.kind)){
       s.mill=millStroke(s,this.axes,this.config.remove)
+      s.mill.route.rails=s.rails
       if(s.mill.route.direct)s.from=s.driver
     }
     s.origin=s.from?[...this.axes[s.from].digits]:null
@@ -330,6 +355,8 @@ export class Machine {
     s.sectors=s.start.map(()=>false)
     s.transferred=zeros(s.start.length)
     s.restored=zeros(s.start.length)
+    s.spent=zeros(s.start.length)
+    s.wasNegative=Number(this.axes[s.axis].sign<0) // the receiver keeps a sign which was not cleared
   }
   get position(){return (this.done?this.cycle-1:this.cycle)*360+this.phi}
   get view(){
@@ -344,6 +371,7 @@ export class Machine {
     const b=f.barrel
     b.keys??=f.operation?.keys??this.operation?.keys??this.serviceKeys
     f.supervisor=supervised(this,f)
+    f.counts=countFrame(counted(this.counts,this.stroke,this.config.remove),this.phi)
     // Count the driving members and loaded springs in the same relative
     // units as the rack indicator. These values are not shaft torque.
     // Both sets of knives follow the shaft, even when the spacers
@@ -390,17 +418,19 @@ export class Machine {
       if(order&&phi===360)this.backing=s.judge.result
     }
     if(s.setting){
-      const {rows}=settingFrame(s,t)
+      // A complete engine proves that each rack met its stop. Nothing does so
+      // in a faulty one: the wrong figure goes into the Store.
+      const {rows}=settingFrame(s,t),faulty=!!this.config.remove?.length
       for(const [i,row] of rows.entries()){
-        if(phi===180&&row.forward!==(i===signRow?5*Number(s.sign<0):s.counts[i])&&!(i===signRow&&empty({digits:s.counts})))
+        if(!faulty&&phi===180&&row.forward!==(i===signRow?5*Number(s.sign<0):s.counts[i])&&!(i===signRow&&empty({digits:s.counts})))
           throw new MechanicalFault(phi,'rack.'+i,'number stop','Digit rack missed its stop')
         if(i===signRow){
-          if(row.forward===5)axis.sign=-1
+          if(!faulty?row.forward===5:phi===180&&signAt(row.forward)<0)axis.sign=-1
           continue
         }
         if(axis.digits[i]!==s.transferred[i])throw Error('Setting wheel moved outside drive')
         while(s.transferred[i]<Math.floor(row.forward)){
-          if(turn(axis,i,1))throw Error('Setting wheel beyond stop')
+          if(turn(axis,i,1)&&!faulty)throw Error('Setting wheel beyond stop')
           s.transferred[i]++
         }
       }
@@ -413,10 +443,11 @@ export class Machine {
     }
     else if(s.reset){
       const {rows}=resetFrame(s,t)
-      if(axis.digits.some((d,i)=>d!==s.start[i]-s.transferred[i]))throw Error('Reset wheel moved outside drive')
+      if(axis.digits.some((d,i)=>d!==(s.start[i]-s.transferred[i]+10)%10))throw Error('Reset wheel moved outside drive')
       for(const [i,r] of rows.entries()){
         if(i<axis.digits.length)axis.digits[i]=r.digit
         else if(r.value===0)axis.sign=1
+        else if(phi===180)axis.sign=signAt(r.value)
         s.transferred[i]=Math.floor(r.moved)
       }
     }else if(s.print){
@@ -429,12 +460,12 @@ export class Machine {
     }else if(s.kind==='sense'){
       if(!s.counter.divisor&&station(this.lift)!==s.counter.row)throw Error('Counter decade out of register')
       testCounter(s.counter,phi,axis.digits[s.counter.row])
-      if(s.counter.trial&&phi>=180)checkCatch(s,phi,this.view,this.config.remove,this.steam)
+      if(phi>=180)checkCatch(s,phi,this.view,this.config.remove,this.steam)
     }else if(s.probe){
       if(s.axis==='P'&&station(this.lift)!==s.probe.offset)throw Error('Comparator decade out of register')
       senseStop(s.probe,phi,this.axes)
-      if(!s.width&&phi===270)s.probe.order=captureOrder(s.probe)
-      if(s.width&&phi>=180)checkCatch(s,phi,this.view,this.config.remove,this.steam)
+      if(!s.width&&phi===210)s.probe.order=captureOrder(s.probe)
+      if(phi>=180)checkCatch(s,phi,this.view,this.config.remove,this.steam)
     }
     else if(s.kind==='shift'){
       const frame=shiftFrame(s,phi)
@@ -449,9 +480,10 @@ export class Machine {
       if(s.kind==='count')verifyCount(s,phi,frame.rows)
       if(frame.probe?.port&&phi<=36){
         const plan=s.mill.plan
-        this.axes[plan.port].digits=plan.keys.map((x,i)=>{
+        this.axes[plan.port].digits=plan.digits.map((d,i)=>{
+          if(!joined(this.config.remove,plan.port,i))return d
           const teeth=frame.probe.dx[i]/pitch
-          return Math.round(x/pitch)-(phi<21?Math.floor(teeth+1e-8):Math.ceil(teeth-1e-8))
+          return (d-(phi<21?Math.floor(teeth+1e-8):Math.ceil(teeth-1e-8))+20)%10
         })
       }
       if(s.rounding&&phi===165)s.rounding.used=true

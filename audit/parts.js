@@ -11,10 +11,10 @@ const rules={
 engine:`
 Bored plinth|Collars|Jaw guides|Drive supports|Selector guides|Guide shoes|Guide upright|Crossbar (feet|rivets) = fixed
 Crossbars = fixed
-Mill (guides|journals|uprights|wire bushes|bushes|upper bars|upper spine) = fixed
+Mill (guides|journals|uprights|wire bushes|bushes) = fixed
 Reset (standard|bushes|brackets) = fixed
 Finish (guides|standards|collars|cheeks) = fixed
-Counter (rails|shoulders|backs) = fixed
+Counter (rails|shoulders) = fixed
 Compare (guide|bridge|slot|index) = fixed
 Compare graduations|Figures = trim
 Control (axles|standards|gantry|spring seats|buffer seats|frame|guides) = fixed
@@ -23,10 +23,10 @@ Decade (bearing plate|standards|shoe guides|key guides|zero rail) = fixed
 unnamed plane = trim
 unnamed .* = fixed
 Split pinions|Sliding hubs|Clutch faces => clutch.*
-Thrust necks|Thrust lips => groove.*
-Selector forks|Fork backs => fork.*
-Selector rods => rod.*
-Selector heads => selector.*
+Thrust necks|Thrust lips => groove.V* groove.I.* groove.J.* groove.A.* groove.P.*
+Selector forks|Fork backs => fork.V* fork.I.* fork.J.* fork.A.* fork.P.*
+Selector rods => rod.V* rod.I rod.J rod.A rod.P rod.upper
+Selector heads => selector.V* selector.I selector.J selector.A selector.P selector.upper
 Catch rails => catchRail.*
 Zero catches => catch.*
 Zero pins => zeroPin.*
@@ -36,41 +36,48 @@ Slip pads|Shoe cheeks|Shoe seats => shoe.*
 Home jaws => homeJaw
 Reversing (rack|shaft|pinion)|Rack heel => returnDrive
 Drive key => drivePinion
-Store rack .*|Mill rack .*|Product rack .* => bridge.*
-Sign .* => clutch.*.16
-Mill carry rings|Mill split sectors => mill.sector.*
+(Store|Mill) rack (.*) => bridge.$2
+Product rack (.*) => mill.upperRack.$1
+Sign P = trim
+Sign (.*) => clutch.$1.16
+Mill (carry rings|split sectors|cranks|crank pins|couplers|coupler sleeves) => mill.sector.*
 Mill warning pins => mill.pin.*
-Mill (followers|feeler arms|carriers|cranks|crank pins|couplers|coupler sleeves) => mill.warning.*
+Mill (followers|feeler arms) => mill.probe.* mill.warning.*
 Mill warnings => mill.warning.*
 Mill wires => mill.wire.*
-Mill (bridges|lifting pieces) => mill.bridge.* mill.lift
-Mill (keys|key caps) => mill.key.*
+Mill bridges => mill.bridge.*
+Mill lifting pieces => mill.wire.* mill.lift
+Mill (keys|key caps|carriers) => mill.key.*
 Mill bail => mill.bail
-Mill relay => mill.relay.*
-Mill upper (drive rack|pinion|shoes|shaft) => mill.upperDrive
+Mill relay => mill.relay
+Mill upper (drive rack|pinion|shaft|spine) => mill.upperDrive
+Mill upper bars => mill.upperBar.* mill.upperDrive
+Mill upper shoes => mill.upperShoe.*
 Index strokes = trim
 Reset pins => reset.pin.*
-Reset combs => reset.I reset.J reset.V*
-Reset blades => reset.blade.*
-Reset tongues|Reset stems => reset.return
+Reset combs => reset.P reset.upper
+Reset blades => reset.blade.P.*
+Reset tongues => reset.blade.Q.*
+Reset stems => limit.cap
 Reset Q links => reset.Q
 Reset caps => train.cap*
 Reset flags => limit.cap limit.trip
 Reset keepers => limit.keeper
-Reset strikers => limit.P limit.A reset.release
+Reset strikers => limit.P limit.A
 Finish probes => finish.I finish.J finish.P finish.Q
-Finish heels => rear.lift.*
-Finish slides => rear.pawl.*
-Finish clamps => rear.brake.*
+Finish heels => rear.lift.I rear.lift.J rear.lift.P rear.lift.Q
+Finish slides => rear.pawl.I rear.pawl.J rear.pawl.P rear.pawl.Q
+Finish clamps => rear.brake.I rear.brake.J rear.brake.P rear.brake.Q
 Finish zero fingers|Finish flags => finish.zero.*
 Finish stops => finish.stop
 Counter heads|Counter feelers => counter.zero counter.nine
 Counter slides => counter.head
 Counter clamps => counter.clamp
 Counter bolt => counter.bolt
-Counter pins => counter.J.* counter.Q.*
-Counter forks => counter.fork
-Counter (rod|necks|caps) => counter.clutch
+Counter pins => counter.Q.*
+Counter forks|Counter backs => fork.Q.*
+Counter (necks|caps) => groove.Q.*
+Counter rod => rod.Q
 Compare (snails|feelers) => compare.0.* compare.1.* compare.2.* compare.3.*
 Compare bails => compare.left compare.right
 Compare shoes => compare.drive
@@ -84,7 +91,7 @@ Control sheaves => pulley.*
 Control adjusters => adjuster.*
 Control tension springs => tensioner.*
 Control return springs => spring.*
-Control slides|Control arms => control.link.*
+Control slides|Control arms => control.link.* route.shuttle
 Control main spindle => control.shaft
 Control shaft sleeves => drive.input
 Control pack faces => route.pack
@@ -139,6 +146,8 @@ Lobe (.*) => train.cam.$1
 (Knife|Yoke|Input) (.*) => train.shoe.$2
 (Return) (.*) => train.return.$2
 Buffer (.*) => train.buffer.$1
+Spacer close => train.shoe.close
+Button close => train.line.close
 (Spacer|Button) (.*) => train.gate.$2
 Pointer point => train.pointer
 (Tube|Core|Signal) (cap.) => train.$2
@@ -156,10 +165,6 @@ Bank . mark|. mark = trim
 Head flexible shaft => heads.takeoff
 Reader shaft => heads.shaft
 Journal .* => heads.bearings
-Timing disc .* => heads.cam.*
-Knife .* => heads.knife.*
-Tappet .*|Seat .* => heads.knife.*
-Follower spring .* => heads.spring.*
 Bank (.) (spindle|drum) => heads.drum.scan$1
 Bank (.) cord => heads.cord.scan$1
 Bank (.) fork .* => heads.scan
@@ -182,8 +187,6 @@ Release spring => train.pinSpring
 Rear flexible shaft => rear.flex
 Rear shaft => rear.shaft
 Rear journal .* => rear.journals
-Rear cam (.) (.*) => rear.cam.$1.$2
-Rear (knife|cap|follower|spring) (.) (.*) => rear.tappet.$2.$3
 (.) (push rod|elbow|ram|cup|point) => rear.lift.$1
 (.) buffer => rear.spring.$1.*
 (.) clamp (rod|tongue) => rear.brake.$1
@@ -326,7 +329,7 @@ Reducer .* => barrel.socket.*
 Pilot line .* => barrel.pilot.*
 `,
 outputs:`
-. (standard|table)|(Direct|Reverse) (cheek .*|riser|table)|Rocker (arbor|foot|bracket|brace|mount|hanger)|. sleeve|Zero sleeve|Beam (slide .*|tie|hanger)|Bar guide .*|Front cheek .*|(round|minus) (rail .*|bridge|web) = fixed
+. (standard|table)|(Direct|Reverse) (cheek .*|riser|table)|Rocker (arbor|foot|bracket|brace|mount|hanger)|. sleeve|Zero sleeve|Beam (slide .*|tie|hanger)|Bar guide .*|Front cheek .* = fixed
 (I|J) (takeoff|shoe|head|beam stud|signal) => output.$1
 P (takeoff|conduit) => output.guard.P
 Q (takeoff|conduit) => output.guard.Q
@@ -338,30 +341,50 @@ Beam pivot => output.pivot
 Decision bar|Bar shoe .* => output.bar
 Toe (.*) => output.toe.$1
 Zero signal|Zero (receiver|piston|flag) => output.zeroLine
-(round|minus) cam => output.$1Cam
-(round|minus) (knife|cap|spacer|button) => output.$1Spacer
-(round|minus) (lifter|output|core) => output.$1Core
-(round|minus) spring => output.$1Spring
+(round|minus) latch => output.$1Trip
+(round|minus) (output|core) => output.$1Core
 (round|minus) lug => output.$1Lug
-(round|minus) (fork|receiver) => output.selector
+(round|minus) receiver => output.$1Trip output.selector
 (P|Q) (receiver|piston|flag) => output.line.$1
 (I|J) (receiver|piston|flag) => output.signLine
 `,
 routing:`
-Index saddle|(Sign|Order) (land|way .*)|.* (standard|foot|rail .*)|Q outrigger = fixed
+Index saddle|(Sign|Order) (land|way .*) = fixed
+Q outrigger => selector.Q
 (Sign|Order) mark .* = trim
 (Left|Right) .* => route.left route.right
 Index pilot.* => route.index
 Datum .* => route.datum
 Sign dog => route.sign
 Order dog => route.dog
-(.\\.\\w+) disc => route.cam.$1
-(.\\.\\w+) (key|shank|slider|button) => route.gate.$1
-(.\\.\\w+) (knife|cap|plunger) => route.cam.$1
-(.\\.\\w+) spring => route.spring.$1
 (.*) clutch (core|cable) => route.line.$1
-Shuttle .* => route.shuttle
-Pack .* => route.pack
+`,
+limits:`
+Limit (pin|post .*|shelf|shelf arm|floor .*|rib .*|hanger .*|ledge .*|stand .*|guide .*|ferrule .*|line .*|arm .*) = fixed
+Limit bail => train.feelBail
+Limit push => train.shoe.feel
+Limit feeler spring (.*) => train.feelSpring.$1
+Limit feeler (.*) => train.feeler.$1
+Limit (rod|slot) (.*) => train.gate.$2
+Limit plate width => train.receiverP
+Limit plate quotient => train.receiverA
+Limit key spring (.*) => train.limitSpring.$1
+Limit key rod (.*) => train.limitLine.$1
+Limit key (.*) => train.limitKey.$1
+Limit (pin|wire) (.*) => train.limitLine.$2
+`,
+spacers:`
+Spacer frame .*|Finger rod .*|Bail way .*|Bail bearing .* = fixed
+Timing disc (.*) => spacers.cam.$1
+Finger (.*) => spacers.finger.$1
+Plunger spring (.*) => spacers.spring.$1
+Plunger (.*) => spacers.plunger.$1
+Rail spring (.*) => spacers.railSpring.$1
+Rail (.*) => spacers.rail.$1
+Bail cam (.*) => spacers.cam.$1
+Bail lever (.*) => spacers.lever.$1
+Bail plate (.*) => spacers.plate.$1
+Bail spring (.*) => spacers.bailSpring.$1
 `,
 address:`
 Bar (\\S+)|Bar (lug|cage) (\\S+)|Bar eye (\\S+) .* => address.bar.*
@@ -501,6 +524,59 @@ Cloth cord => print.cord.cloth
 Paper => print.paper
 Inked cloth => print.cloth
 `,
+countdown:`
+Count (post|arm|bar|plate|rail|line|cheek|stop) .*|Count bar|Count rail|Count click (post|hood|pin) .* = fixed
+Count rocker (bearing|foot) .*|Count feeler (block|plate)|Count digit bush|Count (decade|signs|blade|dog) (plate|arm|post|foot) = fixed
+Count comb (bracket|cheek|plate) = fixed
+Count comb mark = trim
+Count (notch|notch foot) => route.dog
+Count cam (.*) => count.cam.$1
+Count tappet spring (.*) => count.spring.$1
+Count (knife|tappet|tappet collar|tappet head) (decade|row|place) => count.tappet.$2
+Count (foot|ear|guide|rest) step (.*) => count.pawl.$2
+Count (foot|ear|guide|rest) clear (.*) => count.riser.$2
+Count pawl spring (.*) => count.pawlSpring.$1
+Count pawl (lug |pin )?(.*) => count.pawl.$2
+Count riser (.*) => count.riser.$1
+Count (spacer|stem|shoe) (step|clear) (.*) => count.$2.$3
+Count tail collar .* => count.step.row
+Count tail plate => count.step.place
+Count tail (row|place) => count.step.$1
+Count button => count.clear.place
+Count return spring (.*) => count.returnSpring.$1
+Count return (step|clear) (.*) => count.back.$1.$2
+Count click spring (.*) => count.clickSpring.$1
+Count click (bar )?(.*) => count.click.$2
+Count end pin (.*) => count.pin.$1
+Count comb (arbor|wheel|drum) => count.comb.drum
+Count comb (cord|spring) => count.comb.$1
+Count (arbor|wheel|drum) (.*) => count.wheel.$2
+Count rocker cap => count.rocker.place
+Count (near arm|far arm|tail arm|home arm|rocker) (row|place) => count.rocker.$2
+Count finger (place|hub) => count.finger
+Count finger spring => count.fingerSpring
+Count feeler spring (.*) => count.feelerSpring.$1
+Count feeler (wire|button) (.*) => count.wire.$2
+Count feeler (lug |bridge |lip )?(.*) => count.feeler.$2
+Count shoulder (.*) => count.feeler.$1
+Count key spring (I|width) \\d => count.wireSpring.$1
+Count bead spring (.*) => count.stopSpring.$1
+Count bead (wire )?wire\\.I\\.scan => count.wire.I
+Count (cord|bead wire|bead) (.*) => count.cord.$2
+Count buffer (.*) => count.buffer.$1
+Count blade pin => count.wire.digit
+Count pin collar => count.wire.order
+Count pin (\\S+)( \\d)? => count.wire.$1
+Count (wire|cup|key) (.*) => count.wire.$2
+`,
+keys:`
+Key comb .*|Key spring (bar|shelf|post)|Key (bracket|guide|ferrule|line) .*|Pack (bracket|way|spring seat) = fixed
+Key spring port .* => keys.spring.port
+Key (blade|beam|arm|spring) (.*) => keys.$1.$2
+Key (pin|tip|horn tip|horn) (.*) => keys.wire.$2
+Pack (pin|tip) => keys.wire.pack
+Pack (beam|spring) => keys.$1.pack
+`,
 supervisor:`
 Supervisor plate .*|Spring bar|Printer shelf .*|Rail (bar|comb) .*|Lever rod|Bail (guide|strap|arm|cheek) .*|Bolt (rail|sill|arm .*|web .*)|Rack (bed|tie) .*|Reverse (guide|arm|post) .* = fixed
 Order (ferrule|line) .*|Order comb.*|(Land|Read) strap|Order shelf|Shelf .*|Comb order .*|Port strap .*|Key (cheek .*|plate|stand.*)|Slide (sill|bush .*)|Hold (ferrule bar|lip .*|post|arm) = fixed
@@ -605,9 +681,9 @@ Bolt|Tab .* => barrel.bolt
 }
 // [CONCEIVED] Choices with no hardware at all. Each stage must shorten this.
 export const decided=[
-  ['Keys at the plungers','A line runs from each of the 23 command rails to a plunger beside the camshaft which obeys it. The solver combines the plungers and slides the spacers.','Each camshaft needs a small bank of keys in the narrowest space of the engine. Losing a line, plunger or spring already stops the machine.','core/command.js'],
-  ['Spacers of the older Mill cams','The spacers of the crank, clutch, comparator and counter cams slide at fixed angles of the shaft.','A spacer that is late or half in is refused, but no cam moves it. One cam and bail for each shaft would do it.','core/control-train.js'],
-  ['Two countdowns in division','The solver counts the decade of the divisor and its row under test. The two pawls are in the register without a solid.','Two ratchet wheels are simple. The lines from them to the decade comb and the counter head are not yet laid out.','core/command.js'],
+  ['Top place of P','Place 31 gets a figure only through a carry, and then the width limit stops the engine. Its clutch and rack clear the wheel afterwards, so no programme misses them. The units place never receives a carry, so its key and sector stay idle.','Every place is built alike.','core/mill.js'],
+  ['Stops of P and Q when they lend to A','To hand a result to the accumulator, P or Q is read at the comb. The plunger of P or Q tells the solver which of them.','The wheels, racks and clutches of the stroke are drawn. No lever is drawn which holds the wheels of the other register.','core/command.js'],
+  ['Last link of the countdown cords','Cords carry each count to a pin beside the decade comb and beside the heads. The solver sets the comb and the heads by the height of that pin.','The pins move by half a millimetre or one millimetre for each place, and the comb and heads by a whole pitch. The levers between them are not drawn.','core/countdown.js'],
   ['Latched readings of the Mill','The order, sign, guard digit and zero test pass from their probes to the next stroke as stored values.','The probes and latches are drawn and move. Some of the links between them are only names in the register.','core/command.js'],
   ['Rack crosshead','The shaft turns the drive pinion of the racks through a law of motion, not a drawn cam or crank.','Every rack, pinion and jaw that follows it is drawn and checked.','core/kinematics.js'],
   ['Forces','Parts are rigid, lines do not stretch, springs always return and nothing wears or slips.','The solver is kinematic. Friction, strength and inertia would need a different kind of model.','core/fault.js'],
@@ -655,6 +731,10 @@ export function solids(engine){
   groups.set(engine.address.root,'address')
   groups.set(engine.backing.root,'backing')
   groups.set(engine.supervisor.root,'supervisor')
+  groups.set(engine.countdown.root,'countdown')
+  groups.set(engine.keys.root,'keys')
+  for(const k of ['heads','rear'])groups.set(engine[k].spacers.root,'spacers')
+  groups.set(engine.train.limits.root,'limits')
   groups.set(engine.printer.root,'printer')
   for(const k of ['operation','variable','number'])groups.set(engine.readers[k].frame,k)
   const list=[]

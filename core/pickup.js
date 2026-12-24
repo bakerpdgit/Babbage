@@ -1,10 +1,11 @@
 // [CONCEIVED] Probe a selected ingress by temporarily closing its clutch
 // on the shared rack. The zero pin limits each rack individually.
 import {countLimit} from './counter.js'
-import {drive,zeroPin} from './transfer-drive.js'
+import {drive,zeroPin,joined,held,dragged,drawn,returned,stopped} from './transfer-drive.js'
 import {pitch,tooth} from './contact.js'
 import {MechanicalFault} from './fault.js'
 import {camAt} from './selector-drive.js'
+import {crankAt} from './pack.js'
 
 export const pickup={face:-160.5, first:77, step:.6, depth:.42}
 // Put the clicks at pitch crossings on the cut profile. The follower
@@ -21,14 +22,19 @@ function crossings(back){
     return b
   })
 }
-export const probeStops=[2,4,...crossings(false),13,15,18,21,...crossings(true),30,33,36,39]
+// The racks have read when the draw cam of the pack stands at 13 degrees.
+export const read=crankAt(13)
+export const probeStops=[...[2,4,...crossings(false)].map(crankAt),read,15,18,21,...crossings(true),30,33,36,39]
 const snap=x=>Math.abs(x-Math.round(x))<1e-8?Math.round(x):x
 
 // Calculate the first tangent to the zero blade on the decreasing turn.
 // This read is non-destructive only after the return has completed.
-export function probeLimits(s,input){
-  if(s.kind==='count')return [countLimit(s,pickup.face)]
-  return input.digits.map(d=>{
+export function probeLimits(s,input,remove=[]){
+  const moves=i=>drawn(remove)&&dragged(remove,i)
+  if(s.kind==='count')return [moves(0)?countLimit(s,pickup.face):0]
+  return input.digits.map((d,i)=>{
+    if(!moves(i))return 0
+    if(!(joined(remove,s.driver,i)&&held(remove,s.driver,i)))return 9*pitch
     const pin=zeroPin(d,-1)
     let a=Math.atan2(pin.x,pin.z)
     if(a<0)a+=2*Math.PI
@@ -38,9 +44,9 @@ export function probeLimits(s,input){
 }
 
 export function probe(plan,phi,cam){
-  const {keys,count,port,remove}=plan
+  const {keys,count,port,remove}=plan,at=cam.drive?.phase??phi
   const selected=cam.drive?.branch??null
-  if(port&&phi>=4&&phi<=30&&selected!==port)
+  if(port&&at>=4&&at<=30&&selected!==port)
     throw new MechanicalFault(phi,'drive.shuttle','pickup','Ingress not selected','interlock')
   const throwAt=cam.draw
   const stroke=throwAt*(count?keys[0]:9*pitch)
@@ -54,22 +60,24 @@ export function probe(plan,phi,cam){
   }
   const caught=phi>=18&&phi<=195
   if(stroke>0&&(seat!==1||gate!==1)||caught&&clamp!==1||
-    phi>=4&&phi<=13&&cam.blade!==4||phi>=21&&phi<=30&&cam.blade!==0)
+    at>=4&&at<=13&&cam.blade!==4||at>=21&&at<=30&&cam.blade!==0)
     throw new MechanicalFault(phi,'pickup.drive','clamp','Pickup out of phase','interlock')
-  if(remove?.length&&phi>=4&&phi<=30){
+  if(remove?.length&&at>=4&&at<=30){
     const need=part=>{
       if(remove.includes(part))throw new MechanicalFault(phi,part,'pickup','Ingress linkage interrupted')
     }
-    for(const id of ['pickup.gate','pickup.clamp','drivePinion','crosshead','returnDrive'])need(id)
-    if(!count)for(const id of ['selector.','rod.','catchRail.'])need(id+port)
-    for(let i=0;i<keys.length;i++){
+    for(const id of ['pickup.gate','pickup.clamp'])need(id)
+    for(let i=0;i<keys.length;i++)
       for(const name of ['stud','dog','fan','tongue','pushrod'])need('pickup.'+name+'.'+i)
-      if(!count)for(const id of ['fork.','clutch.','catch.','zeroPin.'])need(id+port+'.'+i)
-    }
   }
-  const dx=keys.map(limit=>Math.min(limit,snap(stroke/pitch)*pitch))
-  const held=plan.captured??keys
-  const retained=caught?held:phi>195?held.map(x=>x*clamp):dx
+  const back=at>=18,out=keys.some(Boolean)
+  if(back&&!returned(remove)&&at>=33&&out)
+    throw new MechanicalFault(phi,'crossbar','home jaws','Racks still out before the main draw','interlock')
+  // Without the home jaws a rack runs back for the whole of the stroke.
+  const dx=keys.map(limit=>back&&!count&&limit&&!stopped(remove)?limit-9*pitch+snap(stroke/pitch)*pitch:
+    Math.min(limit,snap(stroke/pitch)*pitch))
+  const grip=plan.captured??keys
+  const retained=caught?grip:phi>195?grip.map(x=>x*clamp):dx
   return {gate,seat,clamp,stroke,dx,retained,port,tip:12.5-cam.blade}
 }
 
@@ -77,10 +85,10 @@ export function readFrame(s,frame,bank){
   const p=bank.probe
   const rows=frame.rows.map((r,i)=>{
     const dx=p.dx[i]??0
-    return {...r,dx,source:snap(((s.mill.plan.keys[i]??0)-dx)/pitch)}
+    return {...r,dx,source:snap((p.port?s.mill.plan.digits[i]??0:(s.mill.plan.keys[i]??0)/pitch)-dx/pitch)}
   })
   return {...frame,rows,source:rows.map(r=>r.source),sourcePlate:p.seat,targetPlate:0,
-    label:p.port?(frame.phi<13?'Read '+p.port+' to zero':frame.phi<21?'Grip keys':'Restore '+p.port):'Set counter key',
+    label:p.port?(frame.phi<read?'Read '+p.port+' to zero':frame.phi<21?'Grip keys':'Restore '+p.port):'Set counter key',
     drive:{...frame.drive,x:p.stroke,angle:p.stroke/drive.pitchRadius,tip:p.tip},
     rack:rows.map(r=>r.dx),active:rows.filter(r=>r.dx).length}
 }

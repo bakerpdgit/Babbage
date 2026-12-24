@@ -4,7 +4,7 @@
 // presses the paper on them. A pawl on the frame holds the edge of the
 // platen's ratchet as the carriage draws back, and so winds the paper on by
 // one line. All dimensions in mm.
-import {controls,slide} from './transfer-drive.js'
+import {controls,slide,joined} from './transfer-drive.js'
 import {delivered} from './card-drive.js'
 import {pitch} from './contact.js'
 import {stations} from './transmission.js'
@@ -34,7 +34,7 @@ export const blankSheet=()=>({lines:[],at:0,turns:0,worn:false})
 export function preparePrint(state,axis,remove=[]){
   const input=stations.find(p=>p.id==='A')
   return {state,remove,origin:[...axis.digits.slice(0,signRow),axis.sign<0?5:0],
-    route:{input,output:input,restore:true,printing:true,remove}}
+    route:{input,output:input,from:'A',restore:true,printing:true,remove}}
 }
 // How far the carriage has gone towards the types.
 export function carriage(p,phi){
@@ -61,7 +61,9 @@ export function printFrame(p,t){
   const {phi}=t,c=controls(p.route,t),near=carriage(p,phi)
   const rows=p.origin.map((initial,i)=>{
     const r=slide(p.route,c,i,initial),moved=Math.abs(r.dx)/pitch,n=Math.abs(moved-Math.round(moved))<1e-9?Math.round(moved):moved
-    return {...r,moved:n,value:initial-n,digit:initial-(phi<255?Math.floor(n):Math.ceil(n))}
+    // The rack carries the type. Its wheel goes with it only when coupled.
+    const turned=joined(p.remove,'A',i)?n:0
+    return {...r,moved:n,value:initial-turned,digit:(initial-(phi<255?Math.floor(turned):Math.ceil(turned))+10)%10}
   })
   const back=phi<=226||near===0&&carriage(p,220)===0?0:wound(press.travel-near)
   const run=feeds(p)
@@ -81,7 +83,7 @@ export function printStop(p,t){
     const inked=pressed&&hung(p,'paper')&&hung(p,'cloth')&&!p.state.worn
     p.struck=order.map(i=>{
       if(i==='point')return inked&&!lost(p,'point')?'.':' '
-      const c=types(i)[f.rows[i].moved]
+      const c=types(i)[f.rows[i].moved]??(i===signRow?' ':undefined) // only two types on the sign rack
       if(c===undefined)jam(phi,'type.'+i,'No type stands at the platen')
       return inked&&!lost(p,'type.'+i)?c:' '
     }).join('')

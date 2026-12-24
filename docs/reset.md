@@ -11,8 +11,8 @@ Select **End catches**, choose a trial and press **Run test**. The demonstration
 | Trial | Input | Cause of stop | Shaft angle |
 | --- | --- | --- | ---: |
 | Carry | 999.9999999999999 + 10⁻¹³ | Carry past the top of A | 315° |
-| Product | 999 × 2 | Nonzero place above A's range, before copying P | 270° |
-| Quotient | 1 ÷ 0.001 | A tenth subtraction would be necessary at the hundreds place | 270° |
+| Product | 999 × 2 | Nonzero place above A's range, before copying P | 315° |
+| Quotient | 1 ÷ 0.001 | A tenth subtraction would be necessary at the hundreds place | 315° |
 
 ## What stops the machine?
 
@@ -25,9 +25,11 @@ Two additional limits use auxiliary strikers.
 - **Product width.** P has 26 fractional places. Its places 13–28 fit in A. Before output, the comparator probes places 31, 30 and 29 in order against the vacant J stop. A positive tilt raises the P cap.
 - **Quotient.** After a successful remainder comparison, the Q counter tests the chosen wheel. A retained nine raises the A cap. This prevents another subtraction from changing the remainder. A nine on its own is legal when no further subtraction is required.
 
-Both strikers stop the machine at 270° after sensing and before any further arithmetic. The keeper has to be present and its retained state must agree with the sensed lift.
+Both strikers stop the machine at 315° after sensing and before any further arithmetic. See the [limit feelers](spacers.md#the-two-limits). The keeper has to be present and its retained state must agree with the sensed lift.
 
 ## How a register clears
+
+> **If a stop is missing:** a wheel without its pin or blade does not stop at zero. Its rack goes on for the full nine pitches, so the wheel ends one place past its old figure. A wheel whose clutch or fork is missing keeps the figure. Nothing notices until that figure is used.
 
 A reset is a destructive read with the receiving clutch open. Every selected row has a rack, pinion and eccentric pin. Initial wheel angle and the blade face determine travel to first contact. Once a pin meets its blade, its shoe slips against the moving drawbar. The wheel detents are advanced from that displacement. A negative sign travels five pitches to its positive detent.
 

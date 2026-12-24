@@ -11,6 +11,8 @@ import { buildRear } from './rear.js'
 import {buildAddress} from './address.js'
 import {buildBacking} from './backing.js'
 import {buildSupervisor} from './supervisor.js'
+import {buildCountdown} from './countdown.js'
+import {buildKeys} from './keys.js'
 import {buildPrinter} from './printer.js'
 import {buildCardDrive} from './card-drive.js'
 import { buildTrain } from './train.js'
@@ -204,9 +206,26 @@ export function buildEngine(){
   root.add(outputs.root)
   const routing=buildRouting({brass,steel,rim,copper,iron,amber})
   root.add(routing.root)
+  // The wires of the countdowns feel the plungers, a counter blade and the dog.
+  const own=(set,id,axis)=>{const o=set.parts.get(id),home=o.position.getComponent(axis);return ()=>o.position.getComponent(axis)-home}
+  const plungers=Object.fromEntries(Object.entries({down:0,top:0,signs:2,divisor:2,compare:2,I:2,width:2}).map(([id,axis])=>[id,own(supervisor,'Mill key '+id,axis)]))
+  const railQ=heads.spacers.parts.get('Rail testQ'),testQ=()=>Math.max(0,2+railQ.position.x)
+  const countdown=buildCountdown({brass,steel,rim,copper,iron,amber},(s,t)=>{
+    const feel=decisionInputs(s,t)
+    return {...Object.fromEntries(Object.entries(plungers).map(([id,f])=>[id,Math.abs(f())])),digit:feel.counter,order:feel.order}
+  })
+  root.add(countdown.root)
+  // The keys feel the plungers, the dogs, the blade of the J head and a rocker.
+  const pressed=Object.fromEntries([...supervisor.parts.keys()].filter(k=>k.startsWith('Mill key ')).map(k=>k.slice(9))
+    .map(id=>[id,own(supervisor,'Mill key '+id,['shift','pick','up','top','down'].includes(id)?0:2)]))
+  const dogs=['Sign dog','Order dog'].map(id=>own(routing,id,0)),rocker=countdown.parts.get('Count rocker place').parent
+  let digit=0
+  const keys=buildKeys({brass,steel,rim,copper,iron,amber},()=>({down:id=>Math.abs(pressed[id]()),opposed:dogs[0](),less:dogs[1](),
+    digit:1.2-Math.min(1.2,digit),home:1+4.4*Math.sin(rocker.rotation.y)}))
+  root.add(keys.root)
   const masked=[]
   cardDrive.readers=readers
-  return {root,accumulator:axes.find(a=>a.id==='A'),steam,train,heads,rear,cardDrive,address,backing,supervisor,printer,barrelDrive,outputs,routing,readers,update(m,near,view,row){
+  return {root,accumulator:axes.find(a=>a.id==='A'),steam,train,heads,rear,cardDrive,address,backing,supervisor,countdown,printer,barrelDrive,outputs,routing,readers,keys,update(m,near,view,row){
     for(const p of masked)p.visible=true
     masked.length=0
     const clearing=view==='resetGear',limits=view==='limits'
@@ -331,15 +350,12 @@ export function buildEngine(){
     steam.root.visible=['engine','steam','shaft','camTrain','tripValve','barring'].includes(view)
     if(steam.root.visible)steam.update(m,t)
     train.root.visible=['engine','steam','shaft','camTrain','tripValve','barring','limits','resetGear'].includes(view)
-    if(train.root.visible){
-      train.update(m,t)
-      // Remove the near cheek only in the valve cutaway.
-      train.parts.get('Stop guide 1').visible=view!=='tripValve'
-    }
     heads.update(s,t,view)
     rear.update(m,t,view)
     cardDrive.root.visible=readers.root.visible
-    address.root.visible=backing.root.visible=supervisor.root.visible=cardDrive.root.visible
+    address.root.visible=backing.root.visible=supervisor.root.visible=countdown.root.visible=cardDrive.root.visible
+    const beams=view==='coupling'||view==='shuttle' // the long beams of the keys work these
+    keys.root.visible=cardDrive.root.visible||beams
     printer.root.visible=cardDrive.root.visible||view==='printer'
     if(printer.root.visible)printer.update(m,t,displacement)
     if(cardDrive.root.visible){
@@ -354,7 +370,15 @@ export function buildEngine(){
     barrelDrive.root.visible=readers.barrel.root.visible
     if(barrelDrive.root.visible)barrelDrive.update(t.barrel,decisionInputs(s,t))
     // It feels the drum of the programme barrel, so it follows the readers.
-    if(supervisor.root.visible)supervisor.update(m,t)
+    if(supervisor.root.visible||beams)supervisor.update(m,t)
+    if(countdown.root.visible){countdown.update(s,t);digit=decisionInputs(s,t).counter}
+    if(keys.root.visible){keys.show(view);keys.update()}
+    if(train.root.visible){
+      // The width key and the rail of the Q feelers push the limit keys.
+      train.update(m,t,{width:Math.abs(plungers.width()),quotient:testQ()})
+      // Remove the near cheek only in the valve cutaway.
+      train.parts.get('Stop guide 1').visible=view!=='tripValve'
+    }
     const controlView=['controls','coupling','takeup','shuttle'].includes(view)
     const powerView=['steam','shaft','camTrain','tripValve','barring'].includes(view)
     const barrelView=['barrelCams','faceDrive','barrelRods','ratioLever','decoder','bankLever','decoderCams','gauge','reels','winders','distributor','pilotDrive','selectorCams','changeFork','pitchLocks','lockTongue'].includes(view)
@@ -385,7 +409,7 @@ export function buildEngine(){
             axes.some(a=>['J','Q'].includes(a.id)&&(p===a.axle||p===a.foot||p===a.sign)):
           comparing?p.name.startsWith('Compare ')||['Figures','Collars'].includes(p.name)||
           axes.some(a=>['I','J','P'].includes(a.id)&&(p===a.axle||p===a.foot||p===a.sign)):
-          powerView?p===steam.root||view==='shaft'&&p.name==='Bored plinth':controlView?p.name.startsWith('Control ')||
+          powerView?p===steam.root||view==='shaft'&&p.name==='Bored plinth':controlView?p.name.startsWith('Control ')||beams&&p===keys.root||
           view==='shuttle'&&['Selector heads','Selector rods','Catch rails'].includes(p.name):
           probing?p.name.startsWith('Pickup ')||p.name.startsWith('Mill rack ')||
             ['Split pinions','Figures','Collars','Sliding hubs','Clutch faces','Decade keys','Decade carrier',

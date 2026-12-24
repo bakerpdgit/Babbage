@@ -54,8 +54,8 @@ export function couple(s,input,remove){
   const count=s.kind==='count'
   const slots=alignedRows(s.lift,count?1:16)
   if(count)check(n<s.start.length,0,'counter',s.axis)
-  const keys=probeLimits(s,input)
-  const plan={slots,keys,remove,count,port:count?null:s.driver}
+  const keys=probeLimits(s,input,remove)
+  const plan={slots,keys,remove,count,port:count?null:s.driver,digits:input?.digits.slice()}
   // Read the nominal lock positions. Test installed components at the
   // actual engagement phase, before changing a wheel.
   const {limits}=stopFrame({...plan,remove:[]},60)

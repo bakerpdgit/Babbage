@@ -63,7 +63,7 @@ test('every engine part is drawn once, where the model puts it, near and far',()
     engine.update(m,false,view,3)
     for(const isFar of [true,false]){
       const {batched}=inspect(isFar)
-      assert.ok(batched>(view==='engine'?4500:300),view+' draws only '+batched)
+      assert.ok(batched>(view==='engine'?4500:250),view+' draws only '+batched)
     }
   }
 })

@@ -10,7 +10,7 @@ import {programmes,asked,remove,cut,outcome} from '../audit/ablation.js'
 
 const kind=id=>id.replace(/\d+/g,'#')
 if(!isMainThread){
-  const {task,config,points}=workerData
+  const {task,config,points,results}=workerData
   const near=cycle=>points.findLast(p=>p.cycle<=Math.max(0,cycle-1))
   const resume=p=>p.start?null:p
   parentPort.on('message',job=>{
@@ -23,16 +23,16 @@ if(!isMainThread){
     m.reset(resume(near(cycle)))
     const last=Math.max(0,cycle-1)
     while(m.cycle<last)m.step('cycle')
-    parentPort.postMessage(remove(m,id,cycle,job.limit))
+    parentPort.postMessage(remove(m,id,cycle,job.limit,results))
   })
 }else await main()
 
-function pool(task,config,points,jobs){
+function pool(task,{config,points,results:right},jobs){
   const width=Math.min(jobs.length,Math.max(1,Math.min(6,availableParallelism()-2)))
   const results=Array(jobs.length)
   let next=0
   return Promise.all(Array.from({length:width},()=>new Promise((resolve,reject)=>{
-    const w=new Worker(new URL(import.meta.url),{workerData:{task,config,points}})
+    const w=new Worker(new URL(import.meta.url),{workerData:{task,config,points,results:right}})
     let i
     const send=()=>{
       if(next>=jobs.length){w.postMessage(null);resolve();return}
@@ -62,8 +62,8 @@ async function main(){
     const m=new Machine(config)
     try{m.run()}catch(e){if(e.kind!=='limit')throw e}
     const points=[{cycle:0,start:true},...m.checkpoints.values()]
-    const run={programme,config,points,reference:outcome(m).join(),turns:m.cycle,ends:m.done,open:[]};runs.push(run)
-    const lists=await pool('ask',config,points,points.map((_,i)=>({i})))
+    const run={programme,config,points,results:m.trace.map(r=>r.result),reference:outcome(m).join(),turns:m.cycle,ends:m.done,open:[]};runs.push(run)
+    const lists=await pool('ask',run,points.map((_,i)=>({i})))
     const first=new Map()
     for(const list of lists)for(const [id,cycle] of list)if(!first.has(id)&&(!only||only.includes(id)))first.set(id,cycle)
     const alien=[...first.keys()].filter(id=>!parts.has(id)&&!obstructions.has(id))
@@ -73,7 +73,7 @@ async function main(){
       const seen=new Set()
       jobs=jobs.filter(([id])=>!seen.has(kind(id))&&seen.add(kind(id)))
     }
-    const quick=await pool('remove',config,points,jobs.map(part=>({part,limit:part[1]+300})))
+    const quick=await pool('remove',run,jobs.map(part=>({part,limit:part[1]+300})))
     keep(run,quick)
     run.open=jobs.filter((_,i)=>quick[i].effect==='silent'&&!quick[i].done)
     console.log(programme,jobs.length+' parts',run.open.length+' unnoticed so far',clock())
@@ -82,7 +82,7 @@ async function main(){
   // has missed yet. A run which goes on for twice its length never ends.
   for(const run of runs.sort((a,b)=>a.turns-b.turns)){
     const open=run.open.filter(([id])=>!found.has(id))
-    const slow=await pool('remove',run.config,run.points,open.map(part=>({part,limit:2*run.turns+300})))
+    const slow=await pool('remove',run,open.map(part=>({part,limit:2*run.turns+300})))
     for(const r of slow)if(r.effect==='silent'&&!r.done)Object.assign(r,{effect:'acts',why:'The programme never ends'})
     keep(run,slow)
     console.log(run.programme+' to its end',open.length+' parts',slow.filter(r=>r.effect==='silent').length+' unnoticed',clock())

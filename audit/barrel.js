@@ -40,13 +40,16 @@ function envelope(o,b){
 const riding=/^(Pilot shoe |Pickup (?!head$)|Counter tab|Counter blade|Trip toe |Trip tail )/
 function neighbours(engine,solids,swept){
   const others=[]
+  // A rail with its forks fills little of its bounding box. These solids are
+  // tested against the drawn faces of all their neighbours in audit/spacers.js.
+  const forked=new Set([engine.heads.spacers.root,engine.rear.spacers.root])
   for(const o of [...inventory(engine),...guides(engine.train.parts.values())]){
     others.push([o.name,new Box3(new Vector3(o.x-o.a,o.y-o.b,o.z-o.c),
       new Vector3(o.x+o.a,o.y+o.b,o.z+o.c))])
   }
   for(const group of ['steam','train','heads','rear','outputs','routing']){
     engine[group].root.traverseVisible(o=>{
-      if(!o.isMesh||group==='train'&&o.userData.points)return
+      if(!o.isMesh||forked.has(o.parent)||forked.has(o.parent?.parent)||group==='train'&&o.userData.points)return
       if(!o.isInstancedMesh){others.push([o.name,bounds(o),o]);return}
       if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
       const mat=new Matrix4()

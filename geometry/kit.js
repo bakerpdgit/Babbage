@@ -28,6 +28,18 @@ export function cutDisc(disc,id,bore=1.5,depth=1.8){
   shape.holes.push(hole)
   return new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:12}).translate(0,0,-depth/2)
 }
+// One solid made from several shapes, each given with its place.
+export function weld(shapes){
+  const out={position:[],normal:[],uv:[]}
+  for(const [shape,x=0,y=0,z=0] of shapes){
+    const g=(shape.index?shape.toNonIndexed():shape.clone()).translate(x,y,z)
+    for(const [k,list] of Object.entries(out))for(const v of g.attributes[k].array)list.push(v)
+  }
+  const g=new T.BufferGeometry()
+  for(const [k,list] of Object.entries(out))g.setAttribute(k,new T.Float32BufferAttribute(list,k==='uv'?2:3))
+  g.userData.welded=true
+  return g
+}
 export function kit(name,m){
   const h=hardware(name),coil=helix(),plain=new T.BoxGeometry()
   // A body which turns about a pivot parallel to X.

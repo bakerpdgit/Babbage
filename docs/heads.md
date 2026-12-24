@@ -10,20 +10,20 @@ On a fresh published pass, **Compare** reaches I[15] and J[15]. Move back to 40�
 
 ## Power and timing
 
-The [crank extension](train.md) feeds a flexible shaft that turns the overhead shaft once per revolution. The shaft runs in three journal bearings. Each of the 33 discs has 720 radial cuts, a 9 mm base circle and a 1.5 mm lift. Between cuts the solver intersects a radial line with the flank, with constant radius on a circular dwell. A sprung knife follows each disc. The discs turn continuously with the shaft, but only the selected outputs transmit motion.
+The [crank extension](train.md) feeds a flexible shaft that turns the overhead shaft once per revolution. The shaft runs in three journal bearings. Each of the 38 discs has 720 radial cuts, a 9 mm base circle and a lift of 1 or 0.4 mm. Between cuts the solver intersects a radial line with the flank, with constant radius on a circular dwell. The discs turn all the time. A disc moves its plunger only while a [sliding finger](spacers.md) stands between them.
 
-Six winding drums have a 32 mm pitch circumference. An index dog admits a 40 to 1 speed increase for 82° of the turn. That provides about 291.56 mm of available line travel, enough for the highest Q station at 267.8 mm from home. The selected drum stops at its own row, with an ideal slipping clutch taking the excess. Rewind uses a 64 to 1 increase. The shortest rewind window of 52° supplies about 295.82 mm. The free strand, witness pin, spindle and carriage all follow the resulting angle.
+Six winding drums have a 32 mm pitch circumference. An index dog admits a 64 to 1 speed increase from 37° to 86°. That is enough line travel for the highest Q station at 267.8 mm from home. The selected drum stops at its own row, with an ideal slipping clutch taking the excess. Rewind uses the same increase, or 80 to 1 for J, which has the shortest time. The free strand, witness pin, spindle and carriage all follow the resulting angle.
 
 | Input interval | Comparison | J or Q sensing |
 | --- | --- | --- |
-| 4–86° | Index four shoe forks from the previous position | Lift one head to a settled wheel |
+| 29–94° | Index four shoe forks from the previous position | Lift one head to a settled wheel |
 | 90–150° | Two buffered bails drive the shoes against the collar lands | Twin tapes approach the pin on separate tracks |
 | 150–180° | Brake the balance at the measured tilt | Seat the slide clamp and latch the reading |
 | 180–210° | Slide the rigid pin down 3 mm inside its bush | Start returning the feelers under lock |
 | 210–270° | Unload the bails and read the retained tilt | Read the retained slides at 240° |
-| 270–360° | Rewind a completed scan at 274–326°, release the brake at 300–315°, centre the beam and reinsert the pin | For a blocked or divisor test open the latch at 270–285°, clear by 300° and rewind at 304–356° |
+| 262–343° | Rewind a completed scan at 262–326°, release the brake at 275–290°, centre the beam at 290–306° and reinsert the pin by 330° | For a blocked or divisor test open the latch at 270–285°, clear by 300° and rewind at 293–343° |
 
-Equal places above the last comparison keep their heights for the next index stroke. A permitted J or Q reading stays clamped with the tips clear throughout the arithmetic turn. During the count turn the head holds until 210°, unlocks by 225°, clears the slides by 240° and returns over 244–326°. The [pitch stop](counters.md) remains a separate part of the one-tooth drive. A live quotient overflow can trip the steam stop before the normal parking sequence.
+Equal places above the last comparison keep their heights for the next index stroke. A permitted J or Q reading stays clamped with the tips clear throughout the arithmetic turn. During the count turn the head holds until 210°, unlocks by 225°, clears the slides by 240° and returns over 236–334°. The [pitch stop](counters.md) remains a separate part of the one-tooth drive. A live quotient overflow can trip the steam stop before the normal parking sequence.
 
 ## Verification and limits
 
@@ -37,4 +37,4 @@ A separate integration test checks the first example of each stroke in the publi
 
 Only pairs involving the new drive are checked here. The other sweeps check the surrounding mechanisms, including the [Mill clutch cams](routing.md) sharing this shaft. The flexible shaft uses consecutive tube ring bounds. Sliding contacts and bores use nominal dimensions. These sampled checks cannot certify continuous clearance or fabrication tolerances.
 
-The [programme barrel](barrel.md) selects the test. The stroke dispatcher still requests head position and row. The enclosed increase gears, selector dogs, slipping clutches, pawl internals, beam centring return and local tape reels are kinematic constraints. The winding model assumes a constant radius, tensioned return and no cable build-up. The flexible shaft transmits rotation without torsional lag. The model does not establish clutch grip, bearing loads, spring forces, inertia or safe operating speed.
+The [programme barrel](barrel.md) selects the test. The [countdown wheels](countdown.md) set the row and the place. The enclosed increase gears, selector dogs, slipping clutches, pawl internals, beam centring return and local tape reels are kinematic constraints. The winding model assumes a constant radius, tensioned return and no cable build-up. The flexible shaft transmits rotation without torsional lag. The model does not establish clutch grip, bearing loads, spring forces, inertia or safe operating speed.

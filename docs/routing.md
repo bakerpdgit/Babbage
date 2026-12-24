@@ -15,7 +15,7 @@ Choose **Note G → Mill clutches**. The controls seek forward from the current 
 
 Two takeoffs 46 mm apart follow the [sign beam](outputs.md). Their relative travel is 46 times the tangent of the beam tilt. The trip at 0.375 mm separates matching effective signs from opposed ones. Subtraction uses the reversed J table. The left indicator on the reduction case records opposition.
 
-The other two takeoffs follow the [comparator](comparator.md) index and its moving scale. Subtracting their common translation leaves the in-plane displacement of the 32 mm arm. A three-position latch has thresholds at ±0.2 mm. The right indicator shows the lower, equal or higher setting. The latch must agree with the clamped comparator after the feelers withdraw. It retains the reading while the pointer returns home.
+The other two takeoffs follow the [comparator](comparator.md) index and its moving scale. Subtracting their common translation leaves the in-plane displacement of the 32 mm arm. A three-position latch has thresholds at ±0.2 mm. The right indicator shows the lower, equal or higher setting. The latch moves from 210° to 235°, while the beam is clamped, and must agree with it after the feelers withdraw. It retains the reading while the pointer returns home.
 
 | Retained condition | First stroke | Following action |
 | --- | --- | --- |
@@ -29,19 +29,19 @@ An equal place with lower places outstanding requests another comparison. Only e
 
 ## How power reaches the rods
 
-Eight cams run on the existing reader shaft. I and J have source cams. Draw cams serve J, A and P. Return cams serve A, P and Q. A selected key bridges a knife follower and a spring-loaded plunger. The reduction case converts 1.50 mm of plunger travel into 0.30 mm at the selected rod. The two P rods move together. An outrigger reaches the Q selector below the top rail.
+Eight cams run on the existing reader shaft. I and J have source cams. Draw cams serve J, A and P. Return cams serve A, P and Q. A [sliding finger](spacers.md) bridges a disc and a spring-loaded plunger. The reduction case converts 1 mm of plunger travel into 0.30 mm at the selected rod. The two P rods move together. An outrigger reaches the Q selector below the top rail.
 
 | Shaft angle | Action |
 | --- | --- |
-| 0–24° | Slide the selected keys into the gaps with the cams at base radius |
+| 5–22° | The early bail lets the chosen fingers into the gaps, with the cams at base radius |
 | 30–60° | Seat a direct source and any draw receiver |
 | 60–105° | Draw to the individual stops |
 | 105–120° | Release the draw receiver or seat the return receiver |
 | 120–165° | Return the rack, restoring the direct source |
 | 180–210° | Release the source and return receiver |
-| 216–240° | Withdraw the keys after the followers have returned |
+| 338–353° | The bail pushes the fingers out after the followers have returned |
 
-The [pack fork and shuttle](rigging.md) have separate lines. The seated pack travel is ±1.4 mm and the shuttle travels ±3 mm. The spindle dwells for the change. A count selects the pickup pack without selecting an ingress. The J counter counts down on draw. The Q counter advances on return.
+The [pack fork and shuttle](rigging.md) hang on two [floating beams](keys.md#the-two-long-beams) of the Mill keys. The seated pack travel is ±1.4 mm. The shuttle travels 4.4 mm towards I and 2.5 mm towards J. The spindle dwells for the change. A count selects the pickup pack without selecting an ingress. The J counter counts down on draw. The Q counter advances on return.
 
 ## Verification
 

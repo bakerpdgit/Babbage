@@ -62,7 +62,7 @@ test('another destination turns the drum back by one flat',()=>{
 })
 test('each command is nothing but its lugs',()=>{
   assert.equal(lugs.length,29)
-  assert.equal(commandRails.length,23)
+  assert.equal(commandRails.length,22)
 })
 test('no cam of the drum is steeper than 31 degrees',()=>{
   for(const [set,ids] of [[disc,['cradle','index']],[small,['clamp','finger']]])for(const id of ids)
@@ -88,10 +88,10 @@ test('the deck latch opens once, by its own spring',()=>{
 })
 test('a command rail without its spring lies down in every turn',()=>{
   assert.deepEqual(pressed(26),{zero:true})
-  assert.deepEqual(pressed(26,['command.spring.stamp']),{zero:true,stamp:true})
+  assert.deepEqual(pressed(26,['command.spring.write']),{zero:true,write:true})
   assert.deepEqual(pressed(26,['command.lug.26.zero']),{})
   // The spring at the far end of a line has the same task.
-  assert.deepEqual(pressed(26,['command.return.stamp']),{zero:true,stamp:true})
+  assert.deepEqual(pressed(26,['command.return.write']),{zero:true,write:true})
 })
 // scripts/parts.js takes out every one of them. Here one of each kind goes.
 const kind=p=>p.split('.').slice(0,2).join('.')

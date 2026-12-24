@@ -65,13 +65,13 @@ export function inspectComparator(engine,m,stats,lands=radii(engine)){
   near(pin.z,right.z+6,'right input')
   near(pin.x,pivot.x-12,'pivot spacing')
   const clamped=at('clamp').y-at('clamp').b
-  if(m.phi>=180&&m.phi<=300)near(clamped,lever.y+lever.b,'clamp')
-  if(m.phi>=210&&m.phi<=345&&pin.y+pin.b>=lever.y-lever.b)throw Error('Pin still engaged')
+  if(m.phi>=180&&m.phi<=275)near(clamped,lever.y+lever.b,'clamp')
+  if(m.phi>=210&&m.phi<=306&&pin.y+pin.b>=lever.y-lever.b)throw Error('Pin still engaged')
   const angle=-lever.angle
   near(lever.x,pivot.x+17.5*Math.cos(angle),'rocker X')
   near(lever.z,pivot.z+17.5*Math.sin(angle),'rocker Z')
   near(at('index').z,pivot.z+32*Math.sin(angle),'indicator')
-  if(m.phi<=180||m.phi>=345)
+  if(m.phi<=180||m.phi>=338)
     near(pivot.z-pin.z,12*Math.tan(angle),'slot registration')
   let minGap=Infinity
   for(const [k,bank] of banks.entries()){
@@ -111,7 +111,7 @@ export function inspectComparator(engine,m,stats,lands=radii(engine)){
   }
   if(minGap<=0)throw Error('Feeler fouls revolving collar')
   stats.clearance=Math.min(stats.clearance,minGap)
-  if(m.phi>=180&&m.phi<=300){
+  if(m.phi>=180&&m.phi<=275){
     const diff=m.axes[m.stroke.axis].digits[p.place]-(p.b.blank?0:m.axes.J.digits[p.b.row])
     near(32*Math.tan(angle),.4*diff,'reading')
     near(b.decision,Math.sign(diff),'decision')

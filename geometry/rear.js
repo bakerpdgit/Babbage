@@ -1,10 +1,11 @@
 // [CONCEIVED] Manual barring and the rear probe shaft, in installed mm.
 import * as T from 'three'
-import {hardware,cut} from './heads.js'
+import {hardware} from './heads.js'
+import {buildSpacers} from './spacers.js'
 import {sheath} from './train.js'
 import {catchFrame} from '../core/limits.js'
 import {crankAngle} from '../core/steam.js'
-import {stations,tracks,rearLift} from '../core/rear.js'
+import {stations} from '../core/rear.js'
 import {retained} from '../core/finish.js'
 
 const pi=Math.PI
@@ -64,40 +65,15 @@ export function buildRear({brass,steel,iron,copper,amber,rim}){
     block('drive','Rear web '+x,brass,x,300.5,16,3,15,3)
     collar('drive','Rear journal '+x,brass,x,311,16,3,1.5,3,0)
   }
-  const triangle=new T.Shape()
-  triangle.moveTo(-.35,0);triangle.lineTo(0,1.6);triangle.lineTo(.35,0);triangle.closePath()
-  const knife=new T.ExtrudeGeometry(triangle,{depth:.8,bevelEnabled:false}).translate(0,0,-.4)
-  const profiles=tracks.map(key=>cut(key,1))
   function bank({id,x:probe,y,port}){
     const x=port??probe
-    const cams=tracks.map((key,i)=>{
-      const lane=x-6+i*4,name=id+' '+key
-      const disc=piece(id,'Rear cam '+name,profiles[i],brass,lane,311,16)
-      disc.rotation.order='YXZ';disc.rotation.y=pi/2
-      disc.userData.journal={axis:0,r:10.5,bore:1.5}
-      const tip=piece(id,'Rear knife '+name,knife,rim,lane,0,16)
-      tip.rotation.y=pi/2
-      const head=rod(id,'Rear cap '+name,steel,lane,0,16,1,.5)
-      const tappet=rod(id,'Rear follower '+name,steel,lane,0,16,.28,1)
-      const springBody=spring(id,'Rear spring '+name,lane,293,16,1)
-      return (phi,live,release)=>{
-        const d=rearLift(key,phi),base=299.9-d
-        disc.rotation.z=crankAngle(phi)
-        disc.material=d&&(i<2?live:release)?amber:i<2?brass:copper
-        tip.position.y=base+.5
-        head.position.y=base+.25
-        tappet.scale.y=springBody.scale.y=base-293
-        tappet.position.y=(base+293)/2
-      }
-    })
     const push=rod(id,id+' push rod',steel,x,0,16,.35,1)
     collar(id,id+' guide',brass,x,y+.75,16,.65,.35,1.5,1)
     const make=id==='A'?zero:rear
     const apply=make(id,x,y)
     return (s,t)=>{
       const live=id==='A'?s.kind==='zero':id==='I'||id==='J'?s.kind==='signs':s.reading?.which===id
-      const f=live?t.test:id==='I'||id==='J'?retained(s,t.phi,true):s.rounding?.which===id?retained(s,t.phi,false):null
-      for(const cam of cams)cam(t.phi,live,f?.drive.release)
+      const f=live?t.test:id==='I'||id==='J'?retained(s,t.phi):null
       const low=y+1.5-(live?f.drive.input:0)
       push.scale.y=290-low;push.position.y=(290+low)/2
       apply(f,live)
@@ -167,6 +143,8 @@ export function buildRear({brass,steel,iron,copper,amber,rim}){
     }
   }
   const drives=stations.map(bank)
+  const spacers=buildSpacers({brass,steel,rim,copper,iron,amber},'rear')
+  root.add(spacers.root)
   function update(m,t,view){
     root.visible=['barrelCams','faceDrive','engine','steam','shaft','camTrain','tripValve','barring','signs','guard','resultSign','rearDrive','differential','outputDrive','finishStops'].includes(view)
     if(!root.visible)return
@@ -180,6 +158,8 @@ export function buildRear({brass,steel,iron,copper,amber,rim}){
     trip(m,t)
     shaft.rotation.y=crankAngle(t.phi)
     for(const apply of drives)apply(m.stroke,t)
+    spacers.root.visible=!['steam','shaft','camTrain','tripValve','barring'].includes(view)
+    if(spacers.root.visible)spacers.update(m.stroke,t.phi)
   }
-  return {root,parts,update}
+  return {root,parts,spacers,update}
 }

@@ -4,10 +4,10 @@ import {coupleTrain} from './routing.js'
 import {stopDrive} from './outputs.js'
 import {stopTravel} from './finish.js'
 import {pitch,tooth} from './contact.js'
-import {controls,slide} from './transfer-drive.js'
+import {controls,slide,joined} from './transfer-drive.js'
 import {millRoute,pinionAngle} from './transmission.js'
 import {MechanicalFault} from './fault.js'
-import {probeStops,readFrame} from './pickup.js'
+import {probeStops,read,readFrame} from './pickup.js'
 import {couple,stopFrame} from './decade.js'
 
 export const millStops=[0,...probeStops,45,60,...Array.from({length:9},(_,i)=>65+5*i),
@@ -44,15 +44,10 @@ export function millStroke(s,axes,remove=[]){
   const origin=indexed?.origin??Array.from({length:s.start.length},(_,i)=>
     s.rounding?(i===0?snap(limit/pitch):0):input.digits[i-(s.shift??0)]??0)
   if(s.kind==='count'||s.rounding)s.counts=origin.slice()
-  if(origin.some((d,i)=>d!==s.counts[i]))throw Error('Mill input out of register')
+  if(!remove.length&&origin.some((d,i)=>d!==s.counts[i]))throw Error('Mill input out of register')
   if(s.kind==='write'&&s.start.some(Boolean))throw Error('Accumulator not clear')
   route.train=coupleTrain(route)
   return {route,origin,plan:indexed?.plan,limit}
-}
-
-function requirePart(route,phi,name,i,mate){
-  const id='mill.'+name+(i===null?'':'.'+i)
-  if(route.remove.includes(id))throw new MechanicalFault(phi,id,mate,'Mill drive path interrupted')
 }
 
 // [HISTORICAL] An actual wrap lifts the next cage. Otherwise an
@@ -65,10 +60,14 @@ export function carriageFrame(rows,direction,phi,route,cache){
   const advance=ramp(phi,270,315)
   const bail=-direction*tooth*advance*(1-ramp(phi,330,358))
   const reset=ramp(phi,330,345)
-  if(phi>=210)requirePart(route,phi,'lift',null,'wire bank')
+  // A missing link passes nothing on. The carry then stops short.
+  const {remove}=route,faulty=remove.length>0,bank=route.output.id+'.'
+  const lost=(name,i)=>faulty&&remove.includes('mill.'+name+(i===undefined?'':'.'+bank+i))
+  const lifts=!lost('lift'),turns=!lost('bail')
   let incoming=0
   for(let i=0;i<rows.length;i++){
     let r=rows[i]
+    if(i===16&&incoming>0&&lost('relay'))incoming=0
     const slot=2*(10*r.start+r.stop)+Number(incoming>0)
     if(cache?.[slot]){
       rows[i]=cache[slot]
@@ -76,35 +75,27 @@ export function carriageFrame(rows,direction,phi,route,cache){
       continue
     }
     if(cache)r=rows[i]={...r}
-    const check=(name,mate)=>requirePart(route,phi,name,i,mate)
     const before=(r.start+.5)*tooth
     const after=(r.parallel+.5)*tooth
-    const tripped=swept(before,after)
-    if(tripped){check('pin','warning roller');check('warning','retaining catch')}
-    const aligned=follower(after+direction*tooth/2)>=peak-epsilon
-    if(aligned&&phi>=180)check('probe','bridge')
-    const bridged=aligned&&phi>=210
+    // A name is asked for only where the part has something to do.
+    const tripped=swept(before,after)&&!lost('pin',i)&&!lost('warning',i)
+    const aligned=follower(after+direction*tooth/2)>=peak-epsilon&&!(incoming>0&&(lost('pin',i)||lost('probe',i)))
+    const bridged=aligned&&phi>=210&&!(incoming>0&&lost('bridge',i))
     const opening=bridged?0:C.break
-    const outgoing=Math.max(tripped?C.lift:0,incoming-opening)
-    const selected=incoming>=C.lift-epsilon
-    if(i===16&&selected&&phi>=240)check('relay','upper product')
-    if(bridged&&selected)check('bridge','wire')
-    if(outgoing&&phi>=210)check('wire','lift')
-    if(selected&&phi>=240){
-      check('key','sector carrier')
-      check('sector','carry ring')
-      if(phi>=270)requirePart(route,phi,'bail',null,'sector')
-    }
+    const raised=lifts?Math.max(tripped?C.lift:0,incoming-opening):0
+    const outgoing=raised>0&&lost('wire',i)?0:raised
+    // Without its key a sector falls back as soon as the wires go down.
+    const selected=incoming>=C.lift-epsilon&&!lost('key',i)&&!lost('sector',i)
     const latched=selected&&phi>=240&&phi<330
     const mesh=selected?selector:0
     if(selected&&phi>270&&phi<315&&(lift||insert||mesh!==1))
       throw new MechanicalFault(phi,'mill.sector.'+i,'wire','Carriage fouled','collision')
     // The sleeve remains at its detent after disengagement. The sector
     // can then turn back without undoing the carry.
-    const delta=selected?-(phi<=315?bail:-direction*tooth)/tooth:0
+    const delta=selected&&turns?-(phi<=315?bail:-direction*tooth)/tooth:0
     const output=snap(r.parallel+delta)
     Object.assign(r,{output,digit:digit(r.start+direction*(Math.floor(snap(r.moved))+
-        Number(selected&&phi>=315))),tripped,warning:tripped?1-reset:0,
+        Number(selected&&turns&&phi>=315))),tripped,warning:tripped?1-reset:0,
       aligned,bridge:aligned?insert:0,wire:outgoing*lift,incoming:incoming*lift,
       key:latched?C.lift:incoming*lift,latched,mesh,turn:bail,outgoing})
     if(cache)cache[slot]=r
@@ -124,16 +115,11 @@ export function millFrame(s,t,commit=false){
   const drive=controls(route,t)
   const plan=s.mill.plan
   const bank=plan&&(!commit||phi<=210||route.remove.length)?stopFrame(plan,phi):null
-  if(plan&&phi===13&&commit)plan.captured=bank.probe.dx.slice()
+  if(plan&&phi===read&&commit)plan.captured=bank.probe.dx.slice()
   if(plan&&commit&&phi>=18&&phi<=195){
     const bad=plan.keys.findIndex((x,i)=>!plan.captured||Math.abs(x-plan.captured[i])>epsilon)
     if(bad>=0)throw new MechanicalFault(phi,'decade.shoe.'+plan.slots.indexOf(bad),'rack','Stop moved after selection','interlock')
   }
-  if(s.axis==='P'&&phi>=60){
-    requirePart(route,phi,'shift',null,'P')
-    requirePart(route,phi,'upperDrive',null,'drawbar')
-  }
-  if(s.kind==='count'&&phi>=60)requirePart(route,phi,'counter',s.offset,s.axis)
   // Identical stop settings share the same constrained motion. Fault
   // trials check each individual cage even when the settings coincide.
   let cache
@@ -154,13 +140,13 @@ export function millFrame(s,t,commit=false){
     // Both pinions face the same rack. The outward angle subtracts
     // while only the angle recovered on return can add.
     const angle=d=>pinionAngle(route.output,d)
-    const radians=s.direction<0?angle(outward)-angle(0):angle(dx)-angle(outward)
-    const moved=snap(Math.abs(radians/tooth))
-    const source=snap(initial-dx/pitch)
-    const spent=snap(outward/pitch),restored=snap((outward-dx)/pitch)
-    if(source<0||moved>initial||Math.abs(dx)>9*pitch+epsilon)
+    const radians=!joined(route.remove,route.output.id,i)?0:s.direction<0?angle(outward)-angle(0):angle(dx)-angle(outward)
+    const moved=snap(Math.abs(radians/tooth)),from=joined(route.remove,route.from,i)
+    const source=from?snap(initial-dx/pitch):initial
+    const spent=from?snap(outward/pitch):0,restored=from?snap((outward-dx)/pitch):0
+    if(!route.remove.length&&(source<0||moved>initial)||Math.abs(dx)>9*pitch+epsilon)
       throw new MechanicalFault(phi,'mill.rack.'+i,'stop','Excess rack travel','collision')
-    const joint={...motion,source,sourceDigit:initial-Math.floor(spent)+Math.floor(restored),moved,
+    const joint={...motion,source,sourceDigit:(initial-Math.floor(spent)+Math.floor(restored)+10)%10,moved,
       start:s.start[i],parallel:snap(s.start[i]+radians/tooth)}
     if(byStop)byStop[slot]=joint
     return joint
@@ -169,7 +155,7 @@ export function millFrame(s,t,commit=false){
     for(const r of rows){
       r.output=r.parallel
       r.digit=r.start+s.direction*Math.floor(r.moved)
-      if(r.digit>9||r.digit<0)throw new MechanicalFault(phi,'mill.counter.'+s.offset,s.axis,'Counter beyond stop','limit')
+      if(r.digit>9||r.digit<0)throw new MechanicalFault(phi,'counter.'+s.axis,'detent','Counter beyond stop','limit')
     }
   }
   const mechanism=s.kind==='count'?null:carriageFrame(rows,s.direction,phi,route,cache?.poses)

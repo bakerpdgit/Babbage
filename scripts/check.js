@@ -22,10 +22,10 @@ const home=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 const groups={
   barrel:{near:['cards','readers'],tests:['barrel','barrel-drive','decoder','decoder-power','gearing','actuator','pitch-lock'],sweeps:['barrel'],scripts:['feasibility']},
   cards:{near:['barrel','store','readers'],tests:['variable','operation','number','card-drive','address','backing','supervisor','printer'],sweeps:['variable','operation','number','card-drive','address','backing','supervisor','printer']},
-  mill:{near:['barrel','store'],tests:['mill','decade','pickup','rigging','finish','outputs','routing'],sweeps:['mill','decade','pickup','finish','outputs','routing']},
+  mill:{near:['barrel','store'],tests:['mill','decade','pickup','rigging','finish','outputs','rear','routing','countdown','keys','spacers'],sweeps:['mill','decade','pickup','finish','outputs','rear','routing','countdown','keys','spacers']},
   store:{near:['cards','mill','drive'],tests:['transmission','transfer-drive','engine-clearance','reset'],sweeps:['reset'],scripts:['transmission']},
-  readers:{near:['cards','barrel'],tests:['heads','comparator','counter'],sweeps:['heads','comparator','counter']},
-  drive:{near:['store'],tests:['steam','train','rear'],sweeps:['steam','train','rear']},
+  readers:{near:['cards','barrel'],tests:['heads','comparator','counter','spacers'],sweeps:['heads','comparator','counter','spacers']},
+  drive:{near:['store'],tests:['steam','train','limits','rear'],sweeps:['steam','train','limits','rear']},
   carriage:{near:[],tests:['bench-assembly','bench-drive','cams','carriage','gears','whole-assembly'],scripts:['audit','assembly']},
   core:{near:[],tests:['machine','snapshot','replay','sleeves','reference']},
   parts:{near:[],tests:['ablation'],scripts:['parts']},
@@ -38,7 +38,7 @@ function jobsFor(name,coarse){
   return {
     tests:tests.map(t=>({id:'test:'+t,args:['--test','test/'+t+'.test.js'],entry:['test/'+t+'.test.js']})),
     sweeps:[...s.map(n=>({id:(coarse?'coarse:':'sweep:')+n,args:['scripts/sweep.js',n,coarse?'30':'.5'],
-      entry:['scripts/sweep.js','audit/'+n+'.js'],weight:['barrel','card-drive','address','backing','supervisor'].includes(n)?4:n==='printer'?3:1})),
+      entry:['scripts/sweep.js','audit/'+n+'.js'],weight:['barrel','card-drive','address','backing','supervisor','countdown','keys','spacers'].includes(n)?4:n==='printer'?3:1})),
     ...(coarse?[]:scripts.map(n=>({id:'script:'+n,args:['scripts/'+n+'.js'],entry:['scripts/'+n+'.js'],
       then:n==='assembly'?['scripts/inventory.js']:null})))]
   }

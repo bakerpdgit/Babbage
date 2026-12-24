@@ -117,18 +117,21 @@ test('installed audit catches moved teeth, selector contacts, locks and fork joi
   }
 })
 
-test('manual product-trip recovery holds the old track with no powered decision',()=>{
+test('manual product-trip recovery holds the track of the last decision and makes no other',()=>{
   const m=new Machine({limitTrial:'product'})
   assert.throws(()=>m.run(),{kind:'limit'})
-  const axes=structuredClone(m.axes),id=m.barrel.command
-  assert.equal(m.stroke.barrel.to,null)
-  assert.throws(()=>barrelFrame(m.stroke.barrel,270.5),/branch stop/)
-  for(let i=0;i<180;i++){
+  // The branch is chosen at 270 degrees and the drum has turned before the trip.
+  const axes=structuredClone(m.axes),id=m.barrel.command,{to}=m.stroke.barrel
+  assert.notEqual(to,id)
+  assert.throws(()=>barrelFrame({...m.stroke.barrel,to:null},270.5),/branch stop/)
+  for(let i=0;i<150;i++){
     m.rearm(.5)
     const f=m.view.barrel
-    assert.equal(f.drive.radius,0)
-    assert.equal(f.position,position(id))
+    // The disc runs clear while its roller goes back to the centre.
+    if(m.phi>=318)assert.equal(f.position,position(to))
+    if(m.phi>=346)assert.equal(Math.abs(f.drive.radius),0)
     assert.equal(m.barrel.command,id)
+    assert.equal(m.stroke.barrel.to,to)
   }
   assert.deepEqual(m.axes,axes)
   assert.equal(m.view.barrel.bolt,1)

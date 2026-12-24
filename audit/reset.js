@@ -111,7 +111,7 @@ export function auditReset(step=.5){
   const {engine,m}=fixture()
   const stats={step,poses:0,contacts:0,held:0,resets:0,trips:0}
   function run(stops,full,expected){
-    const end=expected?(m.stroke.mill?315:270):360
+    const end=expected?315:360
     const angles=new Set(stops.filter(x=>x<=end))
     if(full)for(let p=0;p<end;p+=step)angles.add(p)
     for(const phi of [...angles].sort((a,b)=>a-b)){

@@ -3,8 +3,7 @@
 import {fixture} from './transmission.js'
 import {gather,measure,guides} from './train.js'
 import {gap,candidates} from './scene.js'
-import {cams} from '../geometry/heads.js'
-import {baseRadius,cuts,drumRadius} from '../core/heads.js'
+import {cuts,drumRadius} from '../core/heads.js'
 import {setComparison} from './comparator.js'
 import {detectorPlan} from '../core/counter.js'
 import {Machine} from '../core/machine.js'
@@ -16,19 +15,13 @@ export function measureHead(o){
   const p=measure(o),m=o.matrixWorld.elements
   let {axis,journal}=o.userData
   let r=o.scale.x,len=o.scale.y,bore=0
-  if(o.name.startsWith('Timing disc '))journal={axis:0,r:10.5,bore:1.5}
   if(journal){
     ;({axis,r,bore}=journal)
     len=o.geometry.parameters.options.depth
   }
-  if(o.name.startsWith('Follower spring ')){
-    axis=1;r=.84;bore=.6;len=p.b*2
-  }
   if(axis!=null){
-    if(!o.name.startsWith('Follower spring ')){
-      near(Math.abs(m[(journal?8:4)+axis]),journal?1:len,p.name+' axle')
-      p.y=m[13]
-    }
+    near(Math.abs(m[(journal?8:4)+axis]),journal?1:len,p.name+' axle')
+    p.y=m[13]
     p.x=m[12];p.z=m[14]
     p.axis=axis;p.r=r;p.bore=bore
     p.a=axis===0?len/2:r;p.b=axis===1?len/2:r;p.c=axis===2?len/2:r
@@ -60,8 +53,6 @@ function visit(engine,fn,support=false){
   const solids=support?data.solids.map(o=>({...o,a:o.a+.0001,b:o.b+.0001,c:o.c+.0001})):data.solids
   candidates(solids,(a,b)=>{
     if(!head(a)&&!head(b))return
-    const disc=a.name.startsWith('Timing disc ')?a:b,other=disc===a?b:a
-    if(disc.name.startsWith('Timing disc ')&&other.name==='Knife '+disc.name.slice(12)&&!support)return
     fn(a,b,gap(a,b))
   })
   return data
@@ -106,38 +97,6 @@ export function inspectHeads(engine,m,stats={}){
     near(web.x,journal.x,web.name)
     near(web.y+web.b,journal.y-journal.r,web.name)
     near(journal.y,shaft.y,journal.name);near(journal.z,shaft.z,journal.name)
-  }
-  for(const [i,{x}] of cams.entries()){
-    const cam=get('Timing disc '+i),knife=get('Knife '+i),seat=get('Seat '+i)
-    const spring=get('Follower spring '+i),stem=get('Tappet '+i)
-    near(cam.body.rotation.z,-angle,cam.name)
-    near(cam.x,x,cam.name);near(cam.y,shaft.y,cam.name);near(cam.z,shaft.z,cam.name)
-    for(const p of [knife,seat,spring,stem]){
-      near(p.x,cam.x,p.name);near(p.z,cam.z,p.name)
-    }
-    near(knife.y-knife.b,seat.y+seat.b,seat.name)
-    for(const p of [stem,spring]){
-      near(p.y+p.b,seat.y-seat.b,p.name)
-      near(p.y-p.b,293,p.name)
-    }
-    if(spring.b*2<=4*.24)throw Error('Bound '+spring.name)
-    // The downward ray hits a cut vertex on the half-degree grid.
-    // Check both flanks over the angular width of this triangular knife.
-    const k=Math.round(-angle*360/Math.PI)
-    if(Math.abs(k+angle*360/Math.PI)<1e-7){
-      const rim=cam.body.geometry.parameters.shapes.curves
-      const v=rim[k%720].v1
-      const c=Math.cos(angle),s=Math.sin(angle)
-      near(v.x*c+v.y*s,0,cam.name+' clock')
-      near(shaft.y+v.y*c-v.x*s,knife.y+knife.b,knife.name+' contact')
-      const span=Math.ceil(Math.asin(knife.c/baseRadius)*360/Math.PI)
-      for(let j=-span;j<=span;j++){
-        const u=rim[(k+j+720)%720].v1
-        const dz=Math.abs(u.x*c+u.y*s)
-        const surface=shaft.y+u.y*c-u.x*s
-        if(surface<knife.y+knife.b-2*knife.b*dz/knife.c-eps)throw Error(knife.name+' flank')
-      }
-    }
   }
   for(const [id,side,home] of [['Bank 0',1,13.5],['Bank 1',1,13.5],['Bank 2',1,13.5],['Bank 3',1,13.5],['J',-1,11],['Q',1,11]]){
     const drum=get(id+' drum'),line=get(id+' cord'),axle=get(id+' spindle')
@@ -193,7 +152,6 @@ export function inspectHeads(engine,m,stats={}){
   near(fork.y-fork.b,lug.y+lug.b,'pin fork')
   if(fork.z-fork.c>=lug.z+lug.c)throw Error('Lost withdrawal contact')
   stats.poses=(stats.poses??0)+1
-  stats.contacts=(stats.contacts??0)+cams.length
 }
 
 
@@ -240,7 +198,7 @@ export function auditHeads(step=.5){
   const {engine}=fixture()
   inspectMarkerSweeps(engine)
   inspectGuideSweeps(engine)
-  const stats={step,solids:engine.heads.parts.size,cams:cams.length,strokes:0,poses:0,contacts:0}
+  const stats={step,solids:engine.heads.parts.size,strokes:0,poses:0}
   function sweep(m,full=true,finish=false){
     const phases=new Set([0,13,18,45,90,120,150,165,180,195,210,240,255,270,285,300,315,330,345,360,...Object.values(cuts).flat()])
     if(full)for(let i=0;i<360;i+=step)phases.add(i)

@@ -1,13 +1,11 @@
-import {latchGate} from './decoder-power.js'
 // [CONCEIVED] A two-millimetre wire lift lets the keeper slip under
 // the cap. It must retain the cap after the wire has fallen away.
 import {MechanicalFault} from './fault.js'
 import {pose} from './kinematics.js'
-import {transmission,sampleTrip,requireLink} from './control-train.js'
+import {transmission,sampleTrip,requireLink,keyed,banks} from './control-train.js'
 
-export function limitBank(s){
-  if(s.width)return 'P'
-  if(s.kind==='sense'&&s.counter.trial)return 'A'
+export function limitBank(s,remove){
+  for(const [bank,id] of Object.entries(banks))if(keyed(id,s,remove))return bank
   if(s.mill&&s.kind!=='count')return s.axis
   return null
 }
@@ -16,19 +14,18 @@ export function catchFrame(s,phi,frame){
   return bank?transmission(s,phi,frame,bank):null
 }
 export function checkCatch(s,phi,frame,remove=[],steam){
-  const bank=limitBank(s)
+  if(phi===180)s.picks=Object.fromEntries(Object.values(banks).map(id=>[id,sampleTrip(id,s,frame,remove)]))
+  const bank=limitBank(s,remove)
   if(!bank)return
-  if(phi===180&&(s.width||s.kind==='sense'))s.pick=sampleTrip(s,frame,remove)
+  const aux=keyed(banks[bank],s,remove)?banks[bank]:null
   if(phi!==240&&phi!==255&&phi!==270&&phi!==315)return
   const c=transmission(s,phi,frame,bank,remove)
   const fault=(name,reason,kind='interlock')=>{
     throw new MechanicalFault(phi,'limit.'+name,c.bank+' end catch',reason,kind)
   }
-  for(const part of [c.bank,'cap','keeper','trip',...(s.width?['width']:s.kind==='sense'?['quotient']:['wire'])])
+  for(const part of [c.bank,'cap','keeper','trip',aux??'wire'])
     if(remove.includes('limit.'+part))fault(part,'Limit linkage interrupted')
   if(phi===240){
-    if(s.width&&s.pick!==(frame.beam.decision>0)||s.kind==='sense'&&s.pick!==frame.counter.state.nine)
-      fault('trip','Auxiliary latch lost')
     s.safety={armed:c.lift===2}
   }
   if(phi===255){
@@ -39,14 +36,14 @@ export function checkCatch(s,phi,frame,remove=[],steam){
     if(!s.safety||s.safety.locked!==c.locked)fault('keeper','Limit latch lost')
     if(!c.locked)return
     const seated=steam?.trip(c.cutoff)
-    if(phi===270&&!s.width&&s.kind!=='sense'){
+    if(phi===270){
       if(seated)fault('trip','Premature shutoff')
       return
     }
     if(!seated)fault('trip','Steam valve missed its seat')
-    if(s.width)fault('width','Wheel overflow at product output','limit')
-    if(s.kind==='sense')fault('quotient','Quotient overflow','limit')
-    if(phi===315)fault(c.bank,s.direction===1?'Wheel overflow':'Wheel underflow','limit')
+    if(aux==='width')fault('width','Wheel overflow at product output','limit')
+    if(aux)fault('quotient','Quotient overflow','limit')
+    fault(c.bank,s.direction===1?'Wheel overflow':'Wheel underflow','limit')
   }
 }
 
@@ -73,14 +70,10 @@ export function rearm(m,travel){
   // Resolve the keeper, ram and both possible terminal signals before
   // committing the position. The pin must never release against a load.
   const phi=Math.min(360,start+position),trial={...s,recovery}
-  const c=transmission(trial,phi,pose(trial,phi),limitBank(s),steam.remove)
+  const c=transmission(trial,phi,pose(trial,phi),limitBank(s,steam.remove),steam.remove)
   if(pull>0&&(phi!==360||c.lift||c.keeper||c.ram||c.wire||c.auxiliary))fail('Barring train still loaded')
   if(c.cutoff<2&&c.cutoff>0&&c.pin<.2)fail('Stop pin fouls stem')
   if(position===recovery.total&&(c.cutoff||c.pin!==.2))fail('Valve failed to return')
-  // A width trip can interrupt the decision at 270 degrees. Manual
-  // barring selects the retained flat on both scales, keeping the
-  // roller on centre. Never manufacture a powered branch decision.
-  if(s.barrel?.late&&s.barrel.to===null)latchGate(s.barrel,0,phi)
   s.recovery=recovery
   m.phi=phi
   if(position===recovery.total){

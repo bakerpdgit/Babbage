@@ -112,8 +112,9 @@ test('disconnections and a slipped latch stop the machine before an incorrect ou
   assert.throws(()=>m.step('cycle'),/Lost selector reading/)
   const q=trial('/','0.0000000000001',2)
   while(!q.stroke.rounding)q.step('cycle')
-  q.stroke.rounding.held[0]=0
-  assert.throws(()=>q.step('cycle'),/Lost selector reading/)
+  // Only the bolt remembers a guard digit after its own turn.
+  delete q.stroke.rounding.socket
+  assert.throws(()=>q.step('cycle'),/Rounding trip lost|Unseated stop latch/)
 })
 
 test('sign motion, retained slides and guard contacts replay at fractional phases',()=>{

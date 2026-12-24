@@ -31,13 +31,13 @@ test('pointer travel survives the return of the translating scale for all digit 
     let dog
     for(const phi of compareStops){
       senseStop(p,phi,axes)
-      if(phi===270)dog=captureOrder(p)
+      if(phi===210)dog=captureOrder(p)
     }
     assert.equal(orderOf(dog),Math.sign(a-b))
     assert.equal(scanComplete({...p,order:dog}),true)
     assert.throws(()=>scanComplete({...p,order:{...dog,travel:dog.travel+1}}),/Lost comparator setting/)
     assert.equal(dog.travel===0,a===b)
-    if(a===b)assert.throws(()=>orderOf({...dog,place:1}),/Unseated/)
+    if(a===b)assert.throws(()=>orderOf({...dog,last:false}),/Unseated/)
     else assert.throws(()=>orderOf({...dog,travel:0}),/Unseated/)
   }
 })
@@ -96,14 +96,19 @@ test('missing signal takeoffs, pack selection, interposers and return paths stop
     assert.throws(()=>m.step('card'),/Clutch linkage disconnected/,id)
     assert.equal(m.trace.length,0)
   }
-  for(const id of ['pack','fork','shuttle','port.I','line.P','line.upper']){
+  for(const id of ['pack','fork','port.I','line.P','line.upper']){
     const m=trial('*',2,5,['route.'+id])
     assert.throws(()=>m.step('card'),/Clutch linkage disconnected/,id)
     assert.equal(m.trace.length,0)
   }
-  for(const {id} of trains)for(const prefix of ['spring','cam','gate']){
-    const remove=['route.'+prefix+'.'+id]
-    assert.throws(()=>drivenSeat({remove},id,90),/Clutch linkage disconnected/)
+  // Without the bar of the shuttle nothing reaches the ingress.
+  assert.throws(()=>trial('*',2,5,['route.shuttle']).step('card'),{part:'keys.beam.port'})
+  // A clutch without its disc, finger or plunger stays open. Without its spring it stays closed.
+  for(const {id} of trains){
+    const lost=k=>({remove:['spacers.'+k+'.'+id]}),phi=id.endsWith('return')?140:90
+    assert.equal(drivenSeat({remove:[]},id,phi),1)
+    for(const k of ['cam','finger','plunger'])assert.equal(drivenSeat(lost(k),id,phi),0)
+    assert.equal(drivenSeat(lost('spring'),id,300),1)
   }
 })
 
@@ -121,7 +126,7 @@ test('rendered selectors register on the rods and a displaced cable or follower 
   assert.deepEqual(replay.stroke.mill.route.train,m.stroke.mill.route.train)
   assert.deepEqual(replay.view,m.view)
   const parts=engine.routing.parts
-  for(const id of ['Left stud','Index saddle','A.draw knife','A.draw key','I.source plunger','A clutch core','Pack core','Shuttle cable']){
+  for(const id of ['Left stud','Index saddle','A clutch core','A clutch cable']){
     const o=parts.get(id)
     o.position.y+=.3
     assert.throws(()=>inspectRouting(engine,m),Error,id)

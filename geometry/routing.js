@@ -1,12 +1,11 @@
 import {takeoff} from '../core/actuator.js'
 // [CONCEIVED] Reader shaft extensions and sheathed controls, installed mm.
 import * as T from 'three'
-import {hardware,cut} from './heads.js'
+import {hardware} from './heads.js'
 import {sheath} from './train.js'
-import {angleOf} from '../core/heads.js'
 import {retained} from '../core/finish.js'
 import {signPosition} from '../core/outputs.js'
-import {trains,camKey,follower,dogTravel} from '../core/routing.js'
+import {dogTravel} from '../core/routing.js'
 import {rise} from '../core/control-train.js'
 
 export function buildRouting({iron,steel,rim,copper,brass,amber}){
@@ -56,54 +55,11 @@ export function buildRouting({iron,steel,rim,copper,brass,amber}){
     const dog=block(bank,id+' dog',copper,x,286,182.6,1.6,2,1.2)
     return v=>{dog.position.x=x+3*v;dog.material=v?amber:copper}
   })
-  const knife=new T.Shape()
-  knife.moveTo(-.32,0);knife.lineTo(0,1.6);knife.lineTo(.32,0);knife.closePath()
-  const tip=new T.ExtrudeGeometry(knife,{depth:.8,bevelEnabled:false}).translate(0,0,-.4)
-  const profiles=Object.fromEntries(['draw','return','source'].map(id=>[id,cut(camKey(id))]))
-  const wire=Array.from({length:81},(_,k)=>new T.Vector3(.62*Math.cos(k*Math.PI/10),k/80,.62*Math.sin(k*Math.PI/10)))
-  const spring=new T.TubeGeometry(new T.CatmullRomCurve3(wire),80,.09,6)
-  spring.computeBoundingBox()
-  const {min,max}=spring.boundingBox
-  spring.translate(0,-min.y,0).scale(1,1/(max.y-min.y),1)
-  spring.computeBoundingBox()
-  const levers=trains.map(({x,id,face})=>{
-    const disc=piece(bank,id+' disc',profiles[face],brass,x,311,176)
-    disc.rotation.order='YXZ';disc.rotation.y=Math.PI/2
-    disc.userData.journal={axis:0,r:10.5,bore:1.5}
-    const knife=piece(bank,id+' knife',tip,rim,x,0,176)
-    knife.rotation.y=Math.PI/2
-    const cap=block(bank,id+' cap',steel,x,0,176,1,.5,1)
-    const spacer=block(bank,id+' key',copper,x,0,0,1,2.5,1)
-    const shank=rod(bank,id+' shank',brass,x,0,0,.18,3.5,2)
-    const slider=block(bank,id+' slider',rim,x,0,0,.8,2.4,.6)
-    block(bank,id+' standard',iron,x,294.875,181.9,1.4,3.75,5.8)
-    block(bank,id+' foot',iron,x,290.25,182.55,1.4,5.5,5.1)
-    const button=rod(bank,id+' button',rim,x,0,176,.7,.4)
-    const plunger=rod(bank,id+' plunger',steel,x,0,176,.22,1)
-    const coil=piece(bank,id+' spring',spring,copper,x,293,176)
-    coil.userData.coil=1
-    for(const j of [-1,1])block(bank,id+' rail '+j,iron,x+j*1.12,296.4,176,.5,6.8,2)
-    return (phi,on)=>{
-      const h=follower(face,phi),gate=dogTravel(on,phi),drop=gate===1?h:0
-      disc.rotation.z=angleOf(phi)
-      disc.material=on?amber:brass
-      knife.position.y=300.4-h;cap.position.y=300.15-h
-      spacer.position.set(x,298.65-drop,179-3*gate)
-      spacer.material=gate===1?amber:copper
-      shank.position.y=spacer.position.y
-      shank.position.z=spacer.position.z+2.25
-      slider.position.z=spacer.position.z+4.3
-      slider.position.y=297.95
-      button.position.y=297.2-drop
-      move(plunger,'y',293,297-drop)
-      coil.scale.y=plunger.scale.y
-    }
-  })
   const elbow=block(output,'Q outrigger',brass,-99,0,61.5,.5,.32,15.5)
   const rods=[
     ['I',-365.15,68,297,297.55,-370],['J',-309.15,68,297,297.55,-314],
     ['A',-252,68,297,301,-268],['P',-196,68,297,301,-196],
-    ['upper',-140,114,297,301,-140],['Q',-99,69,286.32,295,-99]
+    ['upper',-140,114,297,301,-138],['Q',-99,69,286.32,295,-99]
   ].map(([name,x,z,y,stop,lane])=>{
     const core=rod(output,name+' clutch core',steel,x,0,z,.12,1)
     const start=[[x,stop,z],[x,stop+(x===lane?1:.32),z]]
@@ -118,17 +74,13 @@ export function buildRouting({iron,steel,rim,copper,brass,amber}){
       move(core,'y',y-.3*seat,stop)
     }
   })
-  const shuttle=rod(output,'Shuttle core',steel,0,313,80,.16,1,0)
-  line(output,'Shuttle cable',[[-354,313,80],[-355,313,80],[-355,313,158],[-355,290,158],[-355,290,172]])
-  const fork=rod(output,'Pack core',steel,1,0,125,.16,1)
-  line(output,'Pack cable',[[1,85,125],[1,87,125],[1,87,139],[1,290,139],[1,290,172]])
 
   function update(m,t,view){
-    root.visible=['engine','routing','coupling','shuttle'].includes(view)
+    root.visible=['engine','routing'].includes(view)
     if(!root.visible)return
     const s=m.stroke,phi=t.phi
     const signs=s.kind==='signs'
-    const d=signPosition(s,t,signs?t.test:retained(s,phi,true))
+    const d=signPosition(s,t,signs?t.test:retained(s,phi))
     for(const fn of send)fn(d)
     const b=t.beam,z=150-(b?.left??0)
     indicator.position.z=z+32*Math.sin(b?.angle??0)
@@ -139,18 +91,9 @@ export function buildRouting({iron,steel,rim,copper,brass,amber}){
     const order=s.probe?.order??s.counter?.order??sign?.order
     const release=s.kind==='count'||s.kind==='compare'&&s.axis==='P'&&order?.notch<0
     registers[0](sign?.opposed?(signs?takeoff(phi):d.seat):0)
-    registers[1]((order?.notch??0)*(s.probe?takeoff(phi):1)*
+    registers[1]((order?.notch??0)*(s.probe?dogTravel(phi):1)*
       (release?1-rise(phi,315,345):s.choice?.order?d.seat:1))
-    const train=s.mill?.route.train
-    for(const [i,{id}] of trains.entries()){
-      levers[i](phi,id===train?.id||id===train?.source+'.source'||id==='A.return'&&!!s.stamp)
-    }
-    const power=(t.bank??t.selector)?.cam.drive
-    move(shuttle,'x',-354,-347+(power?.slide??0))
-    move(fork,'y',80.1+(power?.fork??0),85)
     for(const fn of rods)fn(s,t)
-    for(const o of parts.values())o.visible=view==='engine'||view==='routing'||
-      o.name.startsWith(view==='shuttle'?'Shuttle':'Pack')
   }
   return {root,parts,update}
 }

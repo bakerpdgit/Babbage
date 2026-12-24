@@ -7,7 +7,7 @@
 import {Machine} from '../core/machine.js'
 import {parts} from '../core/parts.js'
 import {operators} from '../core/operation.js'
-import {decks} from './decks.js'
+import {decks,overs} from './decks.js'
 
 export const cut=[
   /^barrel\.cam\./,/^barrel\.(press|tap|lock)\d\.cam$/,/^barrel\.profile\./,
@@ -19,10 +19,13 @@ class Witness extends Array{
   static get [Symbol.species](){return Array}
   includes(id){this.ask(id);return false}
 }
+// The short decks with a figure in every place come first. They notice most
+// losses within a few turns.
 export const programmes={
-  published:{},bootstrap:{bootstrap:true,corrected:true},
-  work:decks.work(),loops:decks.loops('3'),columns:decks.columns(),index:decks.index(),turns:decks.turns(),
-  carry:{limitTrial:'carry'},product:{limitTrial:'product'},quotient:{limitTrial:'quotient'}
+  columns:decks.columns(),carries:decks.carries(),published:{},bootstrap:{bootstrap:true,corrected:true},
+  work:decks.work(),loops:decks.loops('3'),index:decks.index(),turns:decks.turns(),least:decks.least(),quotients:decks.quotients(),
+  carry:{limitTrial:'carry',ends:'limit.A'},product:{limitTrial:'product',ends:'limit.width'},quotient:{limitTrial:'quotient',ends:'limit.quotient'},
+  ...Object.fromEntries(overs.map((make,i)=>['over'+(i+1),make()]))
 }
 // Walk from one checkpoint to the next, noting the cycle at which each
 // name is first asked for.
@@ -33,23 +36,29 @@ export function asked(config,point,until=Infinity){
   m.reset(point)
   try{while(!m.done&&m.cycle<until)m.step('cycle')}catch(e){
     if(e.kind!=='limit')throw e
-    m.rearm(1e6)
+    if(config.limitTrial)m.rearm(1e6)
   }
   return names
 }
 // Fit the fault one turn before it can matter, so all of the earlier
 // strokes run at full speed on the sound engine.
-export function remove(m,id,cycle,limit=Infinity){
+export function remove(m,id,cycle,limit=Infinity,like){
   const last=Math.max(0,cycle-1)
   if(m.cycle!==last||m.phi)throw Error('Start the trial at turn '+last)
   m.config.remove=[id]
   if(m.steam)m.steam.remove=m.config.remove
   if(cycle===0)m.reset()
   try{
-    while(!m.done&&m.cycle<limit)m.step('cycle')
+    while(!m.done&&m.cycle<limit){
+      m.step('cycle')
+      const n=m.trace.length-1
+      if(like&&n>=0&&m.trace[n].result!==like[n])return {id,effect:'acts',cycle:m.cycle,why:'Wrong result'}
+    }
     return {id,effect:'silent',cycle:m.cycle,done:m.done,trace:outcome(m)}
   }catch(e){
-    if(e.kind==='limit'){
+    // Only a trial of the limits may end at one, and only at its own.
+    if(e.kind==='limit'&&e.part===m.config.ends){
+      if(!m.config.limitTrial)return {id,effect:'silent',cycle:m.cycle,done:true,trace:[]}
       try{m.rearm(1e6);return {id,effect:'silent',cycle:m.cycle,done:true,trace:[]}}catch(f){e=f}
     }
     if(!(e instanceof Error)||e instanceof TypeError)throw e

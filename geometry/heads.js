@@ -1,20 +1,13 @@
 // [CONCEIVED] A second, overhead camshaft takes a continuous 1:1 drive
 // from the crank extension. Coordinates in mm in the installed machine.
 import * as T from 'three'
-import {angleOf,drumRadius,throwAt,profile,baseRadius} from '../core/heads.js'
+import {angleOf,drumRadius,profile} from '../core/heads.js'
 import {banks,comb} from '../core/comparator.js'
 import {lanes,detector} from '../core/counter.js'
 import {sheath} from './train.js'
+import {buildSpacers} from './spacers.js'
 
 const pi=Math.PI
-export const cams=[]
-const register=(start,names)=>names.forEach((id,i)=>cams.push({id,x:start+4*i}))
-register(-380,['index','scanHome'])
-register(-315,['index','scanHome','read','read','beamLock','withdraw','centre'])
-register(-200,['index','scanHome'])
-register(-148,['index','scanHome'])
-for(const x of [-359,-77])register(x,['index','park','touch','touch','trip','unlock','retract','countUnlock','countRetract','countPark'])
-
 function annulus(radius,bore,depth){
   const shape=new T.Shape(),hole=new T.Path()
   shape.absarc(0,0,radius,0,2*pi,false)
@@ -87,35 +80,6 @@ export function buildHeads({brass,steel,rim,copper,iron,amber}){
   const {min,max}=helix.boundingBox
   helix.translate(0,-min.y,0).scale(1,1/(max.y-min.y),1)
   helix.computeBoundingBox()
-  const blade=new T.Shape()
-  blade.moveTo(-.38,0);blade.lineTo(0,1.6);blade.lineTo(.38,0);blade.closePath()
-  const knife=new T.ExtrudeGeometry(blade,{depth:.8,bevelEnabled:false}).translate(0,0,-.4)
-  const profiles=new Map()
-  const followers=cams.map(({id,x},i)=>{
-    if(!profiles.has(id))profiles.set(id,cut(id))
-    const cam=piece('drive','Timing disc '+i,profiles.get(id),i<13?brass:copper,x,311,176)
-    cam.rotation.order='YXZ'
-    cam.rotation.y=pi/2
-    const nose=piece('drive','Knife '+i,knife,rim,x,0,176)
-    nose.rotation.y=pi/2 // narrow edge along the camshaft
-    const stem=rod('drive','Tappet '+i,steel,x,0,176,.3,1)
-    const seat=rod('drive','Seat '+i,brass,x,0,176,1,.5)
-    const spring=piece('drive','Follower spring '+i,helix,steel,x,293,176)
-    const metal=cam.material
-    const axis=i<13?null:i<23?'J':'Q'
-    return (phi,s,t)=>{
-      const d=throwAt(id,phi),y=311-baseRadius-d-1.6
-      const selected=axis?s.counter?.axis===axis&&(id.startsWith('count')?s.kind==='count':
-        s.kind==='sense'&&(!['park','unlock','retract'].includes(id)||s.counter.divisor||s.counter.blocked)):
-        t.beam&&(id!=='scanHome'||t.beam.drive.finished)
-      cam.material=selected&&d>0?amber:metal
-      cam.rotation.z=angleOf(phi)
-      nose.position.y=y
-      seat.position.y=y-.25
-      stem.scale.y=spring.scale.y=y-.5-293
-      stem.position.y=293+stem.scale.y/2
-    }
-  })
   // The main cord approaches each one-groove capstan on a vertical
   // tangent. A radial witness on the cheek shows the measured rotation.
   function winch(group,id,x,z,side,top){
@@ -227,6 +191,8 @@ export function buildHeads({brass,steel,rim,copper,iron,amber}){
       }
     }
   })
+  const spacers=buildSpacers({brass,steel,rim,copper,iron,amber},'reader')
+  root.add(spacers.root)
   function update(s,t,view){
     const all=view==='engine'||view==='headDrive'
     root.visible=all||['routing','rearDrive','compare','beam','feeler','counter','countWheel'].includes(view)
@@ -236,11 +202,11 @@ export function buildHeads({brass,steel,rim,copper,iron,amber}){
       o.visible=all||g==='drive'||view!=='routing'&&view!=='rearDrive'&&(view==='counter'||view==='countWheel'?g==='J'||g==='Q':g==='scan')
     }
     shaft.rotation.y=angleOf(t.phi)
-    for(const move of followers)move(t.phi,s,t)
+    spacers.update(s,t.phi)
     for(const move of shoes)move(t.beam)
     for(const move of presses)move(t.beam)
     beam(t.beam)
     for(const move of counters)move(s,t,t.phi)
   }
-  return {root,parts,update}
+  return {root,parts,spacers,update}
 }

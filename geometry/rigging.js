@@ -3,6 +3,8 @@
 import * as T from 'three'
 import {routes} from '../core/selector-drive.js'
 import {spring,wire,forkY,path} from '../core/rigging.js'
+import {shuttleThrow,press as stroke} from '../core/pack.js'
+import {plunge} from '../core/actuator.js'
 
 function coil(radius,turns,gauge){
   const curve=new T.Curve()
@@ -171,7 +173,8 @@ export function buildRig({root,cube,round,sleeve,steel,iron,rim,brass,copper}){
       load([46,260.5+h/2,z],[1,h,1])
       stop([46,261+h,z],[1,1,1])
     }
-    const sel=power?.slide??0
+    // The plunger of I also moves the shuttle in a turn which needs no pack.
+    const sel=power?.slide||(s.plungers?.I?shuttleThrow.I*plunge(t.phi)/stroke:0)
     for(const z of [73,85]){
       boxes(frame,-345,314,z,13,1,1)
       boxes(frame,-345,338.75,z,1,48.5,1)
@@ -187,7 +190,7 @@ export function buildRig({root,cube,round,sleeve,steel,iron,rim,brass,copper}){
       boxes(slide,-336,310.5-press,z,70,1,1.8)
       boxes(slide,-336+sel,307-press,z+2.25,55,1,1.3)
       for(const [i,port] of ['I','J'].entries()){
-        const x=-364+56*i-2*j,shift=i?-3:3
+        const x=-364+56*i-2*j,shift=-shuttleThrow[port]
         const selected=s.from===port||t.phi<36&&t.bank?.probe.port===port
         const drop=(selected?t.sourcePlate:s.axis===port?t.targetPlate??t.clutch:0)*.3
         const depth=selected?12.5-(t.drive?.tip??12.5):0

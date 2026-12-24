@@ -1,6 +1,6 @@
 // [CONCEIVED] Positive selector rods, captured thrust forks, unilateral
 // zero stops and a reversing pinion driving a common friction drawbar.
-import {drivenSeat} from './routing.js'
+import {drivenSeat,strayClutch,strayStop} from './routing.js'
 import {storePress} from './address.js'
 import {combThrow} from './control-train.js'
 import {pitch,tooth} from './contact.js'
@@ -32,9 +32,33 @@ export function fork(drop){
   const seated=Math.abs(gap)<1e-9
   return {lower,drop,gap:seated?0:gap,seat:seated?1:drop/D.clutchGap}
 }
-function missing(phi,remove,part,mate){
-  if(remove.includes(part))throw new MechanicalFault(phi,part,mate,'Transfer path interrupted')
+// What a missing part leaves undone. Nothing here stops the engine: a rack
+// goes too far or not at all, and the figures come out wrong.
+//   joined   the clutch of a wheel closes when its rail goes down
+//   held     a stop meets the wheel at zero
+//   dragged  the common crosshead takes the rack along
+const has=(remove,...ids)=>!ids.some(id=>remove.includes(id))
+const upper=(id,i)=>id==='P'&&i>=16 // the second bank of the product register
+export function joined(remove,id,i){
+  if(!remove?.length||!id)return true
+  const at=id+'.'+i,rail=upper(id,i)?'upper':id
+  return has(remove,'clutch.'+at,'fork.'+at,'groove.'+at,'selector.'+rail,'rod.'+rail)
 }
+export function held(remove,id,i){
+  if(!remove?.length)return true
+  const at=id+'.'+i
+  if(id==='P')return has(remove,'reset.pin.'+at,'reset.blade.'+at,upper(id,i)?'reset.upper':'reset.P')
+  if(id==='Q')return has(remove,'counter.'+at,'reset.blade.'+at,'reset.Q')
+  return has(remove,'zeroPin.'+at,'catch.'+at,'catchRail.'+id)
+}
+export function dragged(remove,i,axis){
+  if(!remove?.length)return true
+  return upper(axis,i)?has(remove,'mill.upperDrive',...['Rack','Bar','Shoe'].map(k=>'mill.upper'+k+'.'+(i-16))):
+    has(remove,'bridge.'+i,'drawbar.'+i,'shoe.'+i)
+}
+export const drawn=remove=>!remove?.length||has(remove,'crosshead','drivePinion')
+export const returned=remove=>!remove?.length||has(remove,'returnDrive')
+export const stopped=remove=>!remove?.length||has(remove,'homeJaw')
 export function controls(route,t){
   const {input,output,restore,remove}=route,{phi}=t
   const direction=route.setting?output.bank.side:-input.bank.side
@@ -58,19 +82,15 @@ export function controls(route,t){
   const jaws=[-1,1].map(side=>D.axis+side*(4.5+opening(side)))
   const contact=jaws[direction===1?0:1]+direction*4.5-D.axis
   const end=mill?105:180,returnStart=mill?120:255,returnEnd=mill?165:315
-  const outward=direction*index(phi,60,end)
-  const angle=outward-direction*index(phi,returnStart,returnEnd)
+  const outward=drawn(remove)?direction*index(phi,60,end):0
+  const angle=drawn(remove)&&returned(remove)?outward-direction*index(phi,returnStart,returnEnd):outward
   const x=angle*D.pitchRadius
+  if(phi>=345&&Math.abs(x)>1e-8)throw new MechanicalFault(phi,'crossbar','home jaws','Racks still out when the jaws close','interlock')
   const forward=phi>=60&&phi<=end,back=phi>=returnStart&&phi<=returnEnd
   if(forward||back){
-    for(const port of route.setting?[output]:[input,output]){
-      missing(phi,remove,'selector.'+port.id,'fork rail')
-      missing(phi,remove,'rod.'+port.id,'fork rail')
-    }
-    missing(phi,remove,back?'returnDrive':'crosshead','drive pinion')
-    missing(phi,remove,'drivePinion','crosshead')
-    missing(phi,remove,'homeJaw','crossbar')
-    if(!route.setting)missing(phi,remove,'catchRail.'+input.id,'zero stops')
+    if(strayStop(remove))throw new MechanicalFault(phi,'finish.stop','crossbar','Stop bolt left up under the racks','interlock')
+    const stray=route.train&&strayClutch(route,phi)
+    if(stray)throw new MechanicalFault(phi,stray,output.id,'Second clutch closed under the rack','interlock')
     const sourceFault=route.setting?source.seat||tip<=D.orbit+D.pinRadius:source.gap||tip>=D.orbit
     if(forward&&(sourceFault||receiver.seat!==Number(!open&&(!mill||reverse))||t.clutch!==1)||
        back&&(receiver.seat!==Number(!!mill&&!reverse)||source.seat!==Number(restore)||
@@ -82,20 +102,12 @@ export function controls(route,t){
     peak:outward*D.pitchRadius,forward,back}
 }
 
+// `route.from` is the register whose wheels stop the racks at zero. A comb
+// or a stop bolt gives `hardStop` instead.
 export function slide(route,c,i,initial,hardStop){
-  const {input,output,restore,remove}=route
-  const {phi,direction,forward,back}=c
-  if(forward||back){
-    const bridge='bridge.'+i
-    const parts=[bridge,'shoe.'+i,'drawbar.'+i]
-    if(!route.setting)parts.push('catch.'+input.id+'.'+i,'zeroPin.'+input.id+'.'+i)
-    for(const part of parts)
-      missing(phi,remove,part,'crosshead')
-    for(const port of route.setting?[output]:[input,output]){
-      const key=port.id+'.'+i
-      for(const part of ['clutch.','fork.','groove.'])missing(phi,remove,part+key,bridge)
-    }
-  }
+  const {input,output,from,remove}=route
+  const {phi,direction}=c
+  if(!dragged(remove,i,output.id))return {dx:0,outward:0,stop:initial,stopped:false,home:true,caught:false,slip:c.x}
   // Compute the first tangent on the decreasing-angle path. At contact
   // the pin centre is one pin radius from the blade's leading face.
   let limit=hardStop
@@ -106,16 +118,18 @@ export function slide(route,c,i,initial,hardStop){
     const tangent=Math.asin((D.pinRadius-D.catchX)/D.orbit)
     limit=(start-tangent)*D.pitchRadius
   }
+  // Nothing stops the rack of a wheel which is not coupled, or not caught.
+  if(from&&!(joined(remove,from,i)&&held(remove,from,i)))limit=D.halfStroke
   // Dry friction carries a free slide. At either hard stop the shoe slips
   // along the bar. On reversal take up travel from that row's own stop.
   const reach=direction*c.peak
-  const stopped=reach>=limit-1e-9
-  const outward=stopped?limit:reach
+  const arrived=reach>=limit-1e-9
+  const outward=arrived?limit:reach
   const reverse=direction*(c.peak-c.x)
-  const home=phi>=c.returnStart&&reverse>=outward-1e-9
+  const home=stopped(remove)&&phi>=c.returnStart&&reverse>=outward-1e-9
   const dx=home?(phi<=315?c.contact:0):direction*(outward-reverse)
   if(Math.abs(dx-c.x)>D.halfStroke+1e-8||Math.abs(dx)>D.halfStroke+1e-8)
     throw new MechanicalFault(phi,'shoe.'+i,'drawbar','Slide beyond stop','interlock')
-  return {dx,outward:direction*outward,stop:initial,stopped,home,
-    caught:stopped&&c.tip<=D.orbit,slip:c.x-dx}
+  return {dx,outward:direction*outward,stop:initial,stopped:arrived,home,
+    caught:arrived&&c.tip<=D.orbit,slip:c.x-dx}
 }

@@ -31,6 +31,21 @@ The zero pin follows a 9.75 mm radius on the upper flange. The arresting face is
 
 A reversing split pinion drives the top rack, spine and 17 steel drawbars. At zero the source catch arrests the coupled slide. The drawbar continues through a slipping shoe on the crossbar. On reversal the shoe carries that row back until the crossbar meets the home jaw. The remaining travel slips through the shoe. The resisting jaw is selected according to the direction of transfer. The opposite jaw clears a nine-pitch stroke by about 0.45 mm.
 
+## When a part is missing
+
+The solver has one model for every rack. It is the same for transfers, the Mill, the reset and the printer.
+
+| Question | Parts which answer it | If one is missing |
+| --- | --- | --- |
+| Does the crosshead take the rack along? | Drawbar, shoe, crossbar | The rack stays at home, and its wheels with it. |
+| Does a stop meet the source wheel at zero? | Zero pin, catch, catch rail | The rack runs on for nine pitches. The receiver takes a nine. |
+| Is the clutch of the source closed? | Clutch, fork, groove, rod, selector | The wheel keeps its figure, cannot stop the rack, and the receiver takes a nine. |
+| Is the clutch of the receiver closed? | The same parts at the receiver | The rack makes its stroke, but the receiver stays at zero. |
+
+Without the drive pinion or the crosshead no rack moves at all. Without the return drive the racks are still out when the home jaws close, and the engine stops there. Without the home jaws the racks run back too far and take a restored wheel with them.
+
+A wrong figure travels on until something is out of place because of it, such as a wheel which is not empty when the next number arrives. Otherwise it is printed.
+
 ## Checks
 
 Run `npm run audit:transmission` from the project root. It writes `test-results/transmission.json` and `test-results/transmission.csv`. The CSV lists each visible assembled mesh or instance with its motion class, home centre, half-extents, radius and bore in mm. The audit exits unsuccessfully on an unexplained overlap, a missing required contact or a pose outside its assigned motion.
@@ -38,7 +53,8 @@ Run `npm run audit:transmission` from the project root. It writes `test-results/
 Run `node --test test/transmission.test.js test/transfer-drive.test.js test/engine-clearance.test.js` for the focused checks. Run `npm test` for the entire regression suite and `npm run test:browser` for the interactive path.
 
 - The headless preflight checks split flank contact, full pinion coverage, guide support and crossbar clearances. The shortest rack-end reserve is approximately 0.99 mm at Q after allowing for the maximum radial reach of the teeth. The smallest lateral margin between a crossbar foot and a guide is approximately 3.45 mm.
-- Each transfer resolves the selected ports, clutch seating and signed pitch motion before committing wheel detents. A missing part stops execution. For example, `new Machine({remove:['clutch.I.13']}).run()` stops at 60° on the first operand. Other fault identifiers include `selector.V2`, `bridge.16` and `returnDrive`.
+- Each transfer resolves the selected ports, clutch seating and signed pitch motion before committing wheel detents. No check asks whether the parts are there. [A missing part](#when-a-part-is-missing) changes how far a rack or a wheel goes.
+- The [part register](../core/parts.js) gives each clutch, fork, stop and shoe a name of its own, and a [test](../test/ablation.test.js) compares the names with the number of drawn solids.
 - Tests exercise 17 Store addresses × three routes × two return modes. They check every unselected register during a bootstrap run, sweep the pinion offsets and test misalignment, excessive or missing preload, missing couplings and blocked guides.
 - The geometry tests check the actual Three.js transforms of both rack banks, ties, feet, rivets, split pinions and clutch plates. Full-travel bounding boxes cover the slides against the adjacent guides and direct frame meshes. Separate tests check the quotient rack against the sign wheels and the upper product bank against the drum.
 

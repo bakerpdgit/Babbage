@@ -5,6 +5,7 @@ import {counterDrive} from './heads.js'
 import {MechanicalFault} from './fault.js'
 import {drive,zeroPin} from './transfer-drive.js'
 import {pitch} from './contact.js'
+import {packPhase} from './pack.js'
 
 export const detector={rest:-16,home:11,overrun:1.2,halfWidth:.25}
 export const tracks=[0,9].map(d=>{
@@ -44,7 +45,9 @@ function contacts(p,press){
   const right=p.axis==='Q'
   const pin=zeroPin(p.digit+Number(right),-1)
   if(right)pin.x=-pin.x // measure along the reversed approach direction
-  return lanes(p.axis).map(t=>Math.min(press*(t.stop+detector.overrun),reach(pin,t)))
+  // Without its pin the wheel lets both feelers through.
+  if(p.remove.includes(right?'counter.Q.'+p.row:'zeroPin.J.'+p.row))pin.z=Infinity
+  return lanes(p.axis).map((t,i)=>Math.min((press[i]??press)*(t.stop+detector.overrun),reach(pin,t)))
 }
 const decode=slides=>({zero:slides[0]<detector.overrun/2,nine:slides[1]<detector.overrun/2})
 function checkClamp(p,phi){
@@ -58,20 +61,19 @@ export function counterFrame(p,phi,kind){
   const sensing=kind==='sense',count=kind==='count'
   const drive=counterDrive(p,phi,kind,detector.home)
   const {press,clamp,clear,drum:{y}}=drive
-  const travel=contacts(p,press)
+  const travel=contacts(p,drive.touch)
   const slides=(p.held??travel.map((x,i)=>Math.max(0,x-lanes(p.axis)[i].stop))).map(x=>x*(1-clear))
   const state=p.held&&clamp===1?decode(slides):null
-  const bolt=count?ease(phi,0,4)*(1-ease(phi,30,36)):0
+  const at=packPhase(phi),bolt=count?ease(at,0,4)*(1-ease(at,30,36)):0
   return {travel,y,slides,clamp,bolt,state,press,drive,
     label:!sensing?(count?'Count one tooth':'Hold reading'):phi<90?'Index head':phi<150?'Test pin':
-      phi<180?'Clamp slides':phi<240?'Withdraw feelers':phi<270?'Read stop':p.blocked||p.divisor?'Release test':'Hold reading'}
+      phi<180?'Clamp slides':phi<240?'Withdraw feelers':phi<270?'Read stop':(p.blocked||p.divisor)&&p.axis==='J'?'Release test':'Hold reading'}
 }
 
 export function testCounter(p,phi,digit){
   const f=counterFrame(p,phi,'sense')
   if(digit!==p.digit)jam(p,phi,'pin','Wheel moved during sensing')
-  need(p,phi,'head','zero','nine','clamp','return',p.axis+'.'+p.row)
-  if(p.axis==='J'&&p.remove.includes('zeroPin.J.'+p.row))jam(p,phi,'pin','Missing wheel pin')
+  need(p,phi,'head','zero','nine','clamp','return')
   if(phi===180){
     if(f.clamp!==1||f.press!==1)jam(p,phi,'clamp','Premature reading')
     p.seated=true
@@ -85,8 +87,9 @@ export function testCounter(p,phi,digit){
   if(phi===360){
     if(p.blocked===undefined||f.press)jam(p,phi,'head','Incomplete sensing stroke')
     p.ready=!p.blocked&&!p.divisor
-    if(f.clamp!==Number(p.ready)||f.y!==(p.ready?f.drive.drum.stop:detector.home)||
-      !p.ready&&f.slides.some(Boolean))jam(p,phi,'return','Head failed to seat or park')
+    const stays=p.ready||p.axis==='Q'
+    if(f.clamp!==Number(stays)||f.y!==(stays?f.drive.drum.stop:detector.home)||
+      !stays&&f.slides.some(Boolean))jam(p,phi,'return','Head failed to seat or park')
   }
 }
 
@@ -107,7 +110,7 @@ export function countLimit(s,datum){
     s.direction!==(p.axis==='J'?-1:1)||p.digit!==s.start[p.row]||
     (p.axis==='J'?decode(p.held).zero:decode(p.held).nine))
     jam(p,0,'clamp','Counter not armed')
-  need(p,0,'bolt','dog','fork','clutch')
+  need(p,0,'bolt','dog')
   return stopFace-(datum+1.2)
 }
 
@@ -115,7 +118,7 @@ export function verifyCount(s,phi,rows){
   const p=s.counter
   const f=counterFrame(p,phi,'count')
   if(phi<=165)verifyReading(p,phi)
-  if(phi>=4&&phi<=30&&f.bolt!==1)jam(p,phi,'bolt','Unseated pitch stop')
+  if(packPhase(phi)>=4&&phi<=30&&f.bolt!==1)jam(p,phi,'bolt','Unseated pitch stop')
   if(phi<=210&&(!p.ready||!f.state||f.press))jam(p,phi,'clamp','Lost counter reading')
   if(phi===165){
     for(const [i,r] of rows.entries()){

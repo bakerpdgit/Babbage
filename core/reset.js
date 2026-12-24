@@ -1,7 +1,7 @@
 // [CONCEIVED] A destructive rack read with the receiving clutch open.
 // P has two simultaneous banks. Q uses its offset counter pins.
 import {pitch,tooth} from './contact.js'
-import {controls,drive,slide,zeroPin} from './transfer-drive.js'
+import {controls,drive,slide,zeroPin,joined} from './transfer-drive.js'
 import {stations,pinionAngle} from './transmission.js'
 import {MechanicalFault} from './fault.js'
 
@@ -31,30 +31,19 @@ export function resetPlan(axis,wheel,remove=[]){
     if(angle< -eps)angle+=2*Math.PI
     return Math.max(0,angle)*drive.pitchRadius
   })
-  return {input,output:input,restore:false,clearing:true,origin,limits,signed,remove}
+  return {input,output:input,from:axis,restore:false,clearing:true,origin,limits,signed,remove}
 }
 export function resetFrame(s,t){
   const p=s.reset,drive=controls(p,t),phi=t.phi
-  const need=id=>{
-    if(p.remove.includes('reset.'+id))fault(phi,id,'Reset drive interrupted')
-  }
-  need('drive');need(s.axis)
-  if(s.axis==='P')need('upper')
-  if(phi>=180)need('release')
-  if(phi>=255)need('return')
   const rows=p.origin.map((initial,i)=>{
-    if(phi>=60&&phi<=180){
-      need('blade.'+s.axis+'.'+i)
-      need('pin.'+s.axis+'.'+i)
-    }
     const r=slide(p,drive,i,initial,p.limits[i])
     const port=i>=16&&s.axis==='P'?upper:p.input
-    const rotation=(pinionAngle(port,0)-pinionAngle(port,r.outward))/tooth
+    const rotation=joined(p.remove,s.axis,i)?(pinionAngle(port,0)-pinionAngle(port,r.outward))/tooth:0
     const moved=Math.abs(rotation-Math.round(rotation))<eps?Math.round(rotation):rotation
     const value=initial-moved
-    if(value<0||phi>=180&&value!==0||phi>=315&&Math.abs(r.dx)>eps)
+    if(!p.remove.length&&(value<0||phi>=180&&value!==0||phi>=315&&Math.abs(r.dx)>eps))
       fault(phi,s.axis+'.'+i,'Reset detent missed')
-    return {...r,moved,value,digit:initial-Math.floor(moved)}
+    return {...r,moved,value,digit:(initial-Math.floor(moved)+10)%10}
   })
   const active=rows.filter(r=>drive.forward&&!r.stopped||drive.back&&!r.home).length
   return {...t,rows,drive,resetting:true,offset:s.offset,active,load:active,

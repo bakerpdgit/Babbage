@@ -2,8 +2,9 @@
 // guides. Each cable has an exposed core at both ferrules.
 import * as T from 'three'
 import {circuits} from '../core/circuits.js'
-import {combs,tracks,pitchZ,radius,follower,combGate,timingGate,feelerGate,pointer,springSpan} from '../core/control-train.js'
+import {combs,tracks,pitchZ,radius,follower,combGate,dropOf,pointer,springSpan} from '../core/control-train.js'
 import {catchFrame} from '../core/limits.js'
+import {buildLimits} from './limits.js'
 
 const pi=Math.PI
 const box=new T.BoxGeometry(),round=new T.CylinderGeometry(1,1,1,16)
@@ -100,12 +101,14 @@ export function buildTrain({steel,brass,rim,iron,copper,amber}){
     const tip=mesh('Knife '+id,new T.ExtrudeGeometry(wedge,{bevelEnabled:false,depth:1}),rim,5,-52,z-.5)
     const stem=block('Yoke '+id,steel,.5,-53.5,z,3,4,1)
     const spring=mesh('Return '+id,helix,copper,-12,-55,z)
+    for(const sign of [-1,1])block('Jaw '+id+sign,iron,-4,-53.7,z+sign*1.15,9,8.6,.7)
+    // The disc of the bail works no line. That of the closing slide has no spacer.
+    if(id==='feel')return {cam,tip,stem,spring}
     const buffer=mesh('Buffer '+id,helix,rim,-16,-52,z)
     buffer.scale.y=buffer.scale.z=.5
     const gate=block('Spacer '+id,brass,-3.5,-50,z,5,.8,1.6)
     const button=block('Button '+id,copper,-6.4,-52,z,.8,.8,1.6)
     const rod=bar('Input '+id,steel,-11.4,-52,z,.16,9.2,0)
-    for(const sign of [-1,1])block('Jaw '+id+sign,iron,-4,-53.7,z+sign*1.15,9,8.6,.7)
     return {cam,tip,stem,spring,gate,button,rod,buffer}
   })
   const point=mesh('Pointer point',new T.ConeGeometry(.16,1,16),rim,-260,276,151.2)
@@ -117,7 +120,7 @@ export function buildTrain({steel,brass,rim,iron,copper,amber}){
     dir.normalize()
     const core=bar('Core '+id,rim,0,0,0,.16,length)
     core.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir)
-    const sender=reverse?bar('Signal '+id,rim,0,0,0,.16,1):null
+    const sender=reverse&&!id.startsWith('sense')?bar('Signal '+id,rim,0,0,0,.16,1):null
     // The cable can continue following the beam after the trip is
     // sampled. The top shoe and spring absorb that overrun.
     let receiver
@@ -134,6 +137,8 @@ export function buildTrain({steel,brass,rim,iron,copper,amber}){
     }
     return {id,core,length,start,dir,sender,receiver,base:path[0]}
   })
+  const limits=buildLimits({steel,brass,rim,iron,copper,amber})
+  root.add(limits.root)
   // The travelling Q head bears on a vertical fence. Only the slide
   // for the nine track has a tab on the far side of the clamp.
   const tab=block('Nine tab',rim,-64.45,0,64.8375,.5,.48,1.525)
@@ -158,7 +163,7 @@ export function buildTrain({steel,brass,rim,iron,copper,amber}){
     const face=252+Math.sqrt(25-.9**2)
     block('Stop bracket '+sign,brass,166+sign*1.2,-13,(258+face)/2,.6,4,258-face)
   }
-  function update(m,t){
+  function update(m,t,pushes={width:0,quotient:0}){
     const s=m.stroke,phi=t.phi,c=catchFrame(s,phi,t)
     const q=s.counter?.axis==='Q'?t.counter:null
     const stroke=q?.slides[1]??0
@@ -178,20 +183,18 @@ export function buildTrain({steel,brass,rim,iron,copper,amber}){
     for(const [i,id] of tracks.entries()){
       const h=follower(id,phi)
       const {cam,tip,stem,spring,gate,button,rod,buffer}=cams[i]
-      const aux=s.width||s.kind==='sense'
       let selected=0
       if(combs.includes(id)){
         if(s.reset&&(s.axis===id||id==='upper'&&s.axis==='P'))selected=combGate(phi)
       }else if(id.startsWith('keeper'))selected=-travel['cap'+id.at(-1)]/2
-      else if(id==='early'||id==='late'){
-        if(c&&aux===(id==='early'))selected=timingGate(phi)
-      }else if(aux&&c&&s.pick&&(s.width?'width':'quotient')===id)selected=feelerGate(s,phi)
+      else selected=id==='close'?1:dropOf(id,s,phi,t)/2
       const d=selected===1?h:0
       travel[id]=d
       cam.rotation.z=angle
       tip.position.x=5-h
       stem.position.x=.5-h
       spring.scale.x=11-h
+      if(!gate)continue
       gate.position.set(-3.5-h,-50-2*selected,pitchZ(i))
       gate.material=selected===1?amber:brass
       button.position.x=-6.4-d
@@ -199,7 +202,7 @@ export function buildTrain({steel,brass,rim,iron,copper,amber}){
       rod.scale.y=buffer.scale.x=9.2-d
     }
     const locked=c?.keeper??0
-    cross.position.z=265.5-(c?.ram??0)
+    cross.position.z=265.5-travel.close
     dog.position.y=-14+locked
     dog.position.z=262.5-(c?.dog??0)
     plug.position.z=258.5-(c?.cutoff??0)/2
@@ -210,26 +213,25 @@ export function buildTrain({steel,brass,rim,iron,copper,amber}){
       if(id==='senseP')point.position.z=beam+.5
       core.scale.y=dist
       core.position.copy(start).addScaledVector(dir,dist/2)
-      if(!sender)continue
-      let end
-      if(id.startsWith('bell'))end=-14.45-travel[id]
-      else{
-        const i=id.startsWith('cap')?(id==='capA'?10:11):(id==='senseP'?8:9)
-        end=cams[i].gate.position.y+.4
-      }
-      const [x,seat,z]=base
-      let y=seat
       if(receiver){
-        const span=springSpan(travel[id])
+        const span=springSpan(travel[id]),seat=base[1]
         receiver.spring.scale.x=span
         receiver.head.position.y=-43.5+span
         receiver.input.scale.y=seat+43-span
         receiver.input.position.y=seat-receiver.input.scale.y/2
-        y=-45
       }
-      sender.scale.y=Math.abs(end-y)
-      sender.position.set(x,(end+y)/2,z)
+      if(!sender)continue
+      let end
+      if(id.startsWith('bell'))end=-14.45-travel[id]
+      else{
+        const i=id==='capA'?10:11
+        end=cams[i].gate.position.y+.4
+      }
+      const [x,seat,z]=base
+      sender.scale.y=Math.abs(end-seat)
+      sender.position.set(x,(end+seat)/2,z)
     }
+    limits.update(s,t,pushes)
   }
-  return {root,parts,lines,cams,update}
+  return {root,parts,lines,cams,limits,update}
 }

@@ -1,11 +1,14 @@
 // [CONCEIVED] Measure installed meshes, including the hidden faces.
 import {collect} from './outputs.js'
+import {seating,forkThrow,shuttleThrow} from '../core/pack.js'
+import {read} from '../core/pickup.js'
 import {fixture} from './transmission.js'
 import {measureHead} from './heads.js'
 import {guides} from './train.js'
 import {gap,candidates} from './scene.js'
 import {Machine} from '../core/machine.js'
 import {trains} from '../core/routing.js'
+import {pressed} from '../geometry/spacers.js'
 const eps=.00007
 const own=o=>o.body?.parent?.userData.routing
 function visit(engine,fn,support=false){
@@ -15,9 +18,6 @@ function visit(engine,fn,support=false){
     if(!o.visible||!o.parent)throw Error('Missing '+o.name)
     if(o.userData.points)continue
     const p=measureHead(o)
-    if(o.userData.coil){
-      p.axis=1;p.r=.71;p.bore=.53;p.x=o.position.x;p.z=o.position.z;p.a=p.c=p.r
-    }
     if(p.y-p.b<255&&p.x-p.a<0)throw Error('Outside clutch envelope '+p.name)
     parts.push(p)
   }
@@ -25,8 +25,6 @@ function visit(engine,fn,support=false){
     o.x+o.a>=0&&o.x-o.a<=2&&o.z+o.c>=124&&o.z-o.c<=140),...parts]
   candidates(support?scene.map(p=>({...p,a:p.a+.0001,b:p.b+.0001,c:p.c+.0001})):scene,(a,b)=>{
     if(!own(a)&&!own(b))return
-    const disc=a.name.endsWith(' disc')?a:b
-    if(!support&&disc.name.endsWith(' disc')&&(disc===a?b:a).name===disc.name.replace(' disc',' knife'))return
     fn(a,b,gap(a,b))
   })
   return scene
@@ -93,43 +91,13 @@ export function inspectRouting(engine,m,stats={}){
     const diff=get('Right stud').z-get('Left stud').z
     near(get('Sign dog').x,get('Sign land').x+(Math.abs(diff)>.375?3:0),'sign dog')
   }
-  const shaft=get('Reader shaft')
+  // Each plunger of the reader shaft works one clutch line.
   const driven=new Map()
   for(const {id,axis} of trains){
-    const disc=get(id+' disc'),knife=get(id+' knife'),key=get(id+' key')
-    const cap=get(id+' cap'),button=get(id+' button'),shank=get(id+' shank')
-    const slider=get(id+' slider'),core=get(id+' plunger')
-    const angle=disc.body.rotation.z
-    near(angle,shaft.body.rotation.y,id+' phase')
-    near(disc.y,shaft.y,id+' shaft Y');near(disc.z,shaft.z,id+' shaft Z')
-    near(knife.x,disc.x,id+' knife X');near(knife.z,disc.z,id+' knife Z')
-    const k=Math.round(angle*360/Math.PI)
-    if(Math.abs(k-angle*360/Math.PI)<1e-7){
-      const rim=disc.body.geometry.parameters.shapes.curves
-      for(let j=-5;j<=5;j++){
-        const v=rim[(k+j+720)%720].v1
-        const dz=Math.abs(v.x*Math.cos(angle)-v.y*Math.sin(angle))
-        const h=shaft.y+v.x*Math.sin(angle)+v.y*Math.cos(angle)
-        if(!j)near(h,knife.y+knife.b,id+' contact')
-        if(h<knife.y+knife.b-2*knife.b*dz/knife.c-eps)throw Error('Cam fouling '+id)
-      }
-    }
-    near(knife.y-knife.b,cap.y+cap.b,id+' cap')
-    near(key.y-key.b,button.y+button.b,id+' pressure')
-    near(key.z+key.c,shank.z-shank.c,id+' shank')
-    near(shank.z+shank.c,slider.z-slider.c,id+' slider')
-    near(slider.y-slider.b,get(id+' standard').y+get(id+' standard').b,id+' guide')
-    near(core.y+core.b,button.y-button.b,core.name)
-    near(core.y-core.b,293,core.name)
-    const coil=get(id+' spring')
-    near(coil.b,core.b,id+' spring')
-    if(coil.b*2<=.72)throw Error('Bound '+id)
-    if(Math.abs(key.z-disc.z)<eps){
-      near(key.y+key.b,cap.y-cap.b,id+' seat')
-      if(driven.has(axis))throw Error('Double engagement '+axis)
-      driven.set(axis,(297.2-button.y)/5)
-      stats.seats=(stats.seats??0)+1
-    }else near(button.y,297.2,id+' idle')
+    const drop=pressed(0)-engine.heads.spacers.parts.get('Plunger '+id).position.y
+    if(drop<.001)continue
+    if(driven.has(axis))throw Error('Double engagement '+axis)
+    driven.set(axis,.3*drop);stats.seats=(stats.seats??0)+1
   }
   const heads=scene.filter(o=>o.name==='Selector heads'&&o.z>0)
   for(const [name,x] of [['I',-364],['J',-308],['A',-252],['P',-196],['upper',-140],['Q',-99]]){
@@ -139,23 +107,18 @@ export function inspectRouting(engine,m,stats={}){
     near(core.y-core.b,head.y+head.b,name+' fork')
     if(Math.abs(core.x-head.x)>head.a||Math.abs(core.z-head.z)>head.c)throw Error('Off head '+name)
     end(name+' clutch cable',0,core.x,core.y+core.b,core.z)
-    end(name+' clutch cable',1,name==='I'?-370:name==='J'?-314:name==='A'?-268:x,288,housing.z-housing.c)
+    end(name+' clutch cable',1,name==='I'?-370:name==='J'?-314:name==='A'?-268:name==='upper'?-138:x,288,housing.z-housing.c)
     if((s.mill||s.stamp)&&phi>=36){
       const axis=name==='upper'?'P':name
-      near((q?286.32:297)-(core.y-core.b),driven.get(axis)??0,name+' fork stroke')
+      const stroke=(q?286.32:297)-(core.y-core.b)-(driven.get(axis)??0)
+      if(!(Math.abs(stroke)<.01))throw Error(name+' fork stroke is out by '+stroke)
     }
   }
   const slide=scene.find(o=>o.name==='Control slides'&&o.k===5)
   const fork=scene.find(o=>o.name==='Control slides'&&o.k===4)
-  const pack=get('Pack core'),shuttle=get('Shuttle core')
-  near(pack.y-pack.b,fork.y+fork.b,'pack fork')
-  near(shuttle.x+shuttle.a,slide.x-slide.a,'shuttle')
-  end('Pack cable',0,pack.x,pack.y+pack.b,pack.z)
-  end('Shuttle cable',0,shuttle.x-shuttle.a,shuttle.y,shuttle.z)
-  end('Pack cable',1,1,290,172);end('Shuttle cable',1,-355,290,172)
-  if(phi>=1.5&&phi<=358.5){
-    near(fork.y,42+(s.kind==='shift'?-1.4:s.mill?.plan?1.4:0),'pack selection')
-    near(slide.x,-345+(s.mill?.plan?.port==='I'?-3:s.mill?.plan?.port==='J'?3:0),'port')
+  if(phi>=seating.home&&phi<=360-seating.home){
+    near(fork.y,42+(s.kind==='shift'?-forkThrow:s.mill?.plan?forkThrow:0),'pack selection')
+    near(slide.x,-345+(shuttleThrow[s.mill?.plan?.port]??(s.plungers?.I?shuttleThrow.I:0)),'port')
   }
   stats.poses=(stats.poses??0)+1
 }
@@ -169,7 +132,7 @@ export function auditRouting(step=.5){
   const m=new Machine(),seen=new Set()
   const stats={step,solids:engine.routing.parts.size,seats:0,poses:0,full:[]}
   const dense=new Set(['shiftP','A.drawI','A.returnJ','J.drawcount','Q.returncount','P.drawJ','P.returnI'])
-  const events=[0,.75,1.5,4,13,18,24,30,36,45,60,90,105,112.5,120,150,165,180,195,210,216,225,240,270,300,315,330,345,358.5,359.25,360]
+  const events=[0,5,5.75,seating.home,read,18,24,30,36,45,60,90,105,112.5,120,150,165,180,195,210,216,225,240,270,300,315,330,345,360-seating.home,354.25,360]
   function sample(m,key){
     const angles=new Set(events)
     if(dense.has(key)){

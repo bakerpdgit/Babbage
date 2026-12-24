@@ -34,10 +34,11 @@ test('J selection clears the opposed yokes, seats the beam and holds until consu
     }
     assert.equal(p.opposed,i!==right)
     assert.equal(selectSign(p,true),op==='*'||op==='/'?i*j:right)
-    const release={kind:'stamp',stamp:true,choice:p}
-    for(const phi of [0,270,300,315,345,352,360]){
-      const d=signPosition(release,{phi},retained(release,phi,true))
-      if(phi<=300)near(d.right,neutral-right*.375)
+    // The turn of the zero test sends the sign probes home.
+    const release={kind:'zero',choice:p,rails:{zero:true}}
+    for(const phi of [0,270,285,315,345,352,360]){
+      const d=signPosition(release,{phi},retained(release,phi))
+      if(phi<=285)near(d.right,neutral-right*.375)
       if(phi>=315)assert.ok(d.b>Math.max(d.direct,d.reverse))
       if(phi===360)near(d.selector,0)
     }
@@ -96,7 +97,7 @@ test('broken linkages block the selected path before output',()=>{
     const choice=sense(axes,'signs','+',['output.'+part])
     assert.throws(()=>selectSign(choice),/Output linkage disconnected/)
   }
-  for(const minus of [false,true])for(const part of ['Trip','Cam','Spacer','Core','Spring','Lug']){
+  for(const minus of [false,true])for(const part of ['Trip','Core','Lug']){
     const remove=['output.'+(minus?'minus':'round')+part]
     assert.throws(()=>{
       const s=minus?{stamp:true,result:sense(axes,'zero','+',remove,sense(axes,'signs'))}:
@@ -112,7 +113,7 @@ test('installed links register at contact, with visibly displaced parts rejected
   for(const [kind,phi,names] of [
     ['signs',270,['Direct pin','Sign beam','J shoe','I flag','J sleeve','P conduit']],
     ['zero',180,['Toe 15','Decision bar','Zero flag','Zero sleeve']],
-    ['stamp',85,['minus lug','minus spacer','minus knife','minus core','round output']]
+    ['stamp',85,['minus lug','minus core','minus output','round output']]
   ]){
     while(!m.done&&m.stroke.kind!==kind)m.step('cycle')
     assert.equal(m.stroke.kind,kind)

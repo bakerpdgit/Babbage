@@ -1,4 +1,4 @@
-import {actuation,proveActuator,pulse,sequencing,selectorCuts} from './actuator.js'
+import {actuation,proveActuator,pulse,sequencing,selectorCuts,ramp,fence} from './actuator.js'
 import {registerSlides,seat} from './pitch-lock.js'
 // [CONCEIVED] Five additional profiles on the barrel shaft. Low throws
 // operate geared winding sleeves. Positive travel is towards +Z.
@@ -10,12 +10,10 @@ import {MechanicalFault} from './fault.js'
 
 // The last gauge reaches its hard face as the crossbar comes to rest.
 export const buffer=.5,searchStroke=36+buffer
-const ramp=(a,b,c,d)=>u=>rise(u,a,b)*(1-rise(u,c,d))
-const bail=u=>2+2*ramp(0,5,355,356)(u)-2*ramp(356,356.75,359.375,360)(u)
 const tracks=[
   ['tray',5,10,ramp(0,5,357.5,359)],
   ['clamp',1,16,ramp(356.75,357.125,359,359.375)],
-  ['lift',4,8,u=>bail(u)/4],
+  ['lift',4,8,u=>fence(u)/4],
   ['ordinary',searchStroke,24,u=>pulse(u,sequencing[0].search)],
   ['conditional',searchStroke,48,u=>pulse(u,sequencing[1].search)]
 ]

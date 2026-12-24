@@ -29,28 +29,28 @@ export function limit(tip){
   if(Math.abs(tip.angle-step*tooth)>eps)jam(150,'wheel','Between detents')
   return comb.play+comb.rest-land(tip.blank?0:step)
 }
-export function comparison(axes,left,place,offset,prior=null,remove=[]){
+// `last` is a pin of the place wheel, met by the feeler of this scan.
+export function comparison(axes,left,place,offset,prior=null,remove=[],last=place===0){
   const a=sample(left==='I'?0:place<16?2:3,place,axes[left].digits[place])
   const b=sample(1,place-offset,axes.J.digits[place-offset])
   const target=banks.map((_,i)=>i===a.bank?a.y:i===1?b.y:comb.home)
-  return {a,b,place,offset,prior:prior??banks.map(()=>comb.home),target,remove}
+  return {a,b,place,offset,prior:prior??banks.map(()=>comb.home),target,remove,last}
 }
-const reading=angle=>{
+export const verdict=angle=>{
   const throwMm=comb.arm*Math.tan(angle)
   return throwMm>.2?1:throwMm<-.2?-1:0
 }
 export function balance(p,phi){
   const drive=scanDrive(p,phi,comb.home)
   const {press,clamp,pin}=drive
-  const left=Math.min(press,limit(p.a)),right=Math.min(press,limit(p.b))
-  const held=phi>=180&&phi<345
-  const angle=held?(p.latch??Math.atan2(right-left,comb.pivot))*(1-drive.centre):
+  const left=Math.min(drive.left,limit(p.a)),right=Math.min(drive.right,limit(p.b))
+  const angle=phi>=180?(p.latch??Math.atan2(right-left,comb.pivot))*(1-drive.centre):
     Math.atan2(right-left,comb.pivot)
   const heights=drive.drums.map(d=>d.y)
   const label=phi<90?'Index shoes':phi<150?'Read collars':phi<180?'Clamp beam':
-    phi<210?'Withdraw pin':phi<270?'Release feelers':phi<315?'Test latch':'Reset beam'
+    phi<210?'Withdraw pin':phi<270?'Release feelers':phi<290?'Test latch':'Reset beam'
   return {left,right,clamp,pin,angle,heights,label,press,drive,
-    decision:phi>=180&&phi<315?reading(angle):null}
+    decision:phi>=180&&phi<290?verdict(angle):null}
 }
 
 // Capture once, withdraw under lock, then take the branch from the

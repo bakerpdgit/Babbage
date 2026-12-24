@@ -70,18 +70,22 @@ test('blank, doubled, misregistered and unsupported selections fail before loadi
 
 test('lost guides, setting links, drive and release arrest the number bank',()=>{
   for(const id of ['number.detent','number.pin.0','number.spring.1','number.slide.4',
-    'number.rail','number.guide','drivePinion','rod.V1','fork.V1.16','clutch.V1.0','shoe.3']){
+    'number.rail','number.guide']){
     const m=new Machine({remove:[id]})
     assert.throws(()=>{m.step('cycle');m.step('cycle')},e=>e.part===id,id)
     assert.equal(readout(m.axes.V1),'0.0000000000000')
   }
-  // A rack without its stop runs on past the figure.
-  for(const id of ['number.stop.12','number.pinion.16','number.line.0','number.bank','cards.lever.nmStops']){
-    const m=new Machine({remove:[id]})
-    assert.throws(()=>{m.step('cycle');m.step('cycle')},/missed its stop/,id)
-    assert.equal(m.phi,180)
-    assert.equal(m.axes.V1.digits.includes(8),id!=='number.pinion.16')
-  }
+  // The card says 1. A rack without its stop runs on to nine, and a wheel
+  // which nothing takes along stays at zero.
+  const one13='0010000000000000',zero='0'.repeat(16),nines='9'.repeat(16)
+  for(const [word,...ids] of [[one13,'number.pinion.16','clutch.V1.16'],['0019000000000000','number.stop.12'],['0010000000000009','number.line.0'],
+    [nines,'number.bank','cards.lever.nmStops'],
+    [zero,'drivePinion','crosshead','rod.V1','selector.V1','shoe.13','bridge.13','drawbar.13','fork.V1.13','clutch.V1.13','groove.V1.13']])
+    for(const id of ids){
+      const m=new Machine({remove:[id]})
+      m.step('cycle');m.step('cycle')
+      assert.equal([...m.axes.V1.digits].reverse().join(''),word,id)
+    }
   // With a line to the selector gone, no plate finds its notches.
   for(const id of ['address.line.tens','address.line.units','address.bar.units','address.plate.24']){
     const m=new Machine({remove:[id]})
@@ -102,14 +106,13 @@ test('lost guides, setting links, drive and release arrest the number bank',()=>
 })
 
 test('a missing shared drive stops turbo on the first affected number sheet',()=>{
-  for(const [part,axis] of [['crosshead','V1'],['bridge.13','V1'],['bridge.16','V1'],
-    ['selector.V2','V2'],['clutch.V2.13','V2'],['returnDrive','V1']]){
-    const m=new Machine({remove:[part]})
-    assert.throws(()=>m.run(),e=>e.part===part)
+  {
+    const m=new Machine({remove:['returnDrive']})
+    assert.throws(()=>m.run(),/Racks still out/)
     assert.equal(m.stroke.kind,'load')
-    assert.equal(m.stroke.axis,axis)
-    assert.equal(m.phi,part==='returnDrive'?255:60)
-    assert.equal(m.axes.V1.digits[13],Number(axis==='V2'||part==='returnDrive'))
+    assert.equal(m.stroke.axis,'V1')
+    assert.equal(m.phi,345)
+    assert.equal(m.axes.V1.digits[13],1)
     assert.equal(m.axes.V2.digits[13],0)
     assert.equal(m.axes.I.digits[13],0)
     assert.equal(m.trace.length,0)

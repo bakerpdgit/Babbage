@@ -9,6 +9,7 @@ import {setStroke} from './mill.js'
 import {resetPlan} from '../core/reset.js'
 import {tracks,pitchZ} from '../core/control-train.js'
 import {Machine} from '../core/machine.js'
+import {read} from '../core/pickup.js'
 import {catchFrame} from '../core/limits.js'
 const eps=.00007
 const vec=new Vector3(),box=new Box3()
@@ -154,15 +155,17 @@ export function inspectTrain(engine,m,stats={},renew=false){
       const r=cam.body.geometry.parameters.shapes.curves[k%720].v1
       near(shaft.x-knife.x-knife.a,Math.hypot(r.x,r.y),knife.name)
     }
+    const spring=at('Return '+id)
+    near(spring.x-spring.a,-12,spring.name)
+    near(spring.x+spring.a,face('Yoke '+id,'x',-1),spring.name)
+    if(spring.a*2<=6*.24)throw Error('Bound '+id)
+    // The disc of the bail works the feelers, which have their own audit.
+    if(id==='feel')continue
     const rod=at('Input '+id)
     near(rod.x-rod.a,-16,rod.name)
     near(rod.x+rod.a,face('Button '+id,'x',-1),rod.name)
     near(face('Spacer '+id,'x',1),face('Yoke '+id,'x',-1),id+' gate')
     if(at('Spacer '+id).y===-52)near(face('Spacer '+id,'x',-1),face('Button '+id,'x',1),id+' seat')
-    const spring=at('Return '+id)
-    near(spring.x-spring.a,-12,spring.name)
-    near(spring.x+spring.a,face('Yoke '+id,'x',-1),spring.name)
-    if(spring.a*2<=6*.24)throw Error('Bound '+id)
     const core=at('Core '+id)
     const shift=2*Math.max(core.a,core.b,core.c)-engine.train.lines.find(l=>l.id===id).length
     near(shift,9.2-2*rod.a,id+' lost travel')
@@ -193,13 +196,16 @@ export function inspectTrain(engine,m,stats={},renew=false){
     const flag=mate('Reset flags',i),bolt=mate('Reset keepers',i),ram=mate('Reset strikers',i)
     near(tip('cap'+id,'y',-1),flag.y+flag.b,id+' cap')
     near(tip('keeper'+id,'x',-1),bolt.x+bolt.a,id+' bolt')
-    near(tip(i?'width':'quotient','y',1),ram.y-ram.b,id+' striker')
+    // A line lifts its striker only through the key of 2.5 mm between them.
+    // Without the key it rises by 2 mm and stops short.
+    const room=ram.y-ram.b-face('Core '+(i?'width':'quotient'),'y',1)
+    if(room<.5||ram.y-ram.b>270.95+eps&&Math.abs(room-2.55)>.01)throw Error('Striker '+id+' stands '+room.toFixed(2)+' mm over its line')
     near(tip('bell'+id,'x',1),face('Keeper ear '+i,'x',-1),id+' pin')
     near(face('Signal cap'+id,'y',-1),face('Spacer keeper'+id,'y',1),id+' cap linkage')
   }
   const dog=at('Trip dog'),slide=at('Trip slide'),stem=at('Cutoff stem')
   near(dog.y-dog.b,Math.max(...['A','P'].map(id=>face('Signal bell'+id,'y',1))),'trip lift')
-  near(slide.z+slide.c,Math.min(...['early','late'].map(id=>tip(id,'z',-1))),'closing slide')
+  near(slide.z+slide.c,tip('close','z',-1),'closing slide')
   if(c?.locked){
     near(dog.z-dog.c,stem.z+stem.c,'stop valve')
     near(slide.z-slide.c,dog.z+dog.c,'dog seat')
@@ -225,7 +231,7 @@ export function auditTrain(step=.5){
   if(unsupported.length)throw Error('Unsupported train '+unsupported.join(', '))
   const stats={step,solids:engine.train.parts.size,lines:engine.train.lines.length,trips:0,strokes:0}
   function sweep(m,end,full=true){
-    const stops=new Set([0,4,6,10,13,18,21,30,45,60,90,120,150,180,185,195,210,225,240,245,250,255,262.5,265,270,285,300,315,330,342,345,360,end])
+    const stops=new Set([0,4,6,10,13,read,18,21,30,45,60,90,120,150,180,185,195,210,225,240,245,250,255,262.5,265,270,285,300,315,330,342,345,360,end])
     if(full)for(let n=0;n<end;n+=step)stops.add(n)
     for(const phi of [...stops].filter(p=>p<=end).sort((a,b)=>a-b)){
       m.phi=phi

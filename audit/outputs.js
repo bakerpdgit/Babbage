@@ -8,6 +8,9 @@ import {gap,candidates} from './scene.js'
 import {Machine} from '../core/machine.js'
 import {reading} from '../core/finish.js'
 import {pitch} from '../core/contact.js'
+import {stopDrive} from '../core/outputs.js'
+import {rearLift} from '../core/rear.js'
+import {pressed} from '../geometry/spacers.js'
 const eps=.00007
 const output=o=>o.body?.parent?.userData.outputs
 export function collect(engine){
@@ -34,8 +37,6 @@ function visit(engine,fn,support=false){
   const scene=support?data.all.map(o=>({...o,a:o.a+.0001,b:o.b+.0001,c:o.c+.0001})):data.all
   candidates(scene,(a,b)=>{
     if(!output(a)&&!output(b))return
-    const cam=a.name.endsWith(' cam')?a:b,part=cam===a?b:a
-    if(!support&&cam.name.endsWith(' cam')&&part.name===cam.name.replace(' cam',' knife'))return
     fn(a,b,gap(a,b))
   })
   return data
@@ -97,7 +98,7 @@ export function inspectOutputs(engine,m,stats={}){
   near(get('I table').z,34+rise[0],'I follower')
   const beam=get('Sign beam'),slope=-beam.body.rotation.y
   const live=s.kind==='signs',choice=live?s.reading:s.choice
-  const held=choice&&(!live||phi>=240)&&phi<=300
+  const held=choice&&(!live||phi>=240)&&phi<=(s.kind==='zero'?285:300)
   const reversed=choice?.op==='-'
   for(const [id,k] of [['I',-1],['J',1]]){
     const pin=get(id+' beam stud'),shoe=get(id+' shoe'),head=get(id+' head')
@@ -158,39 +159,18 @@ export function inspectOutputs(engine,m,stats={}){
   near(bar.x-bar.a,max,'zero bar')
   near(get('Zero signal').x-get('Zero signal').a,bar.x+bar.a,'zero cable')
   near(get('Zero flag').y,311.2-max-271.65,'zero receiver')
-  const shaft=get('Rear shaft')
   for(const [i,id] of ['round','minus'].entries()){
-    const cam=get(id+' cam'),knife=get(id+' knife'),cap=get(id+' cap')
-    near(cam.body.rotation.z,shaft.body.rotation.y,id+' cam phase')
-    near(cam.y,shaft.y,id+' bearing');near(cam.z,shaft.z,id+' bearing')
-    near(knife.x,cam.x,knife.name);near(knife.z,cam.z,knife.name)
-    const angle=cam.body.rotation.z,k=Math.round(-angle*360/Math.PI)
-    if(Math.abs(k+angle*360/Math.PI)<1e-7){
-      const rim=cam.body.geometry.parameters.shapes.curves
-      for(let j=-5;j<=5;j++){
-        const v=rim[(k+j+720)%720].v1
-        const dz=Math.abs(v.x*Math.cos(angle)-v.y*Math.sin(angle))
-        const h=shaft.y+v.x*Math.sin(angle)+v.y*Math.cos(angle)
-        if(!j)near(h,knife.y+knife.b,knife.name)
-        if(h<knife.y+knife.b-2*knife.b*dz/knife.c-eps)throw Error('Knife flank '+id)
-      }
-    }
-    near(knife.y-knife.b,cap.y+cap.b,cap.name)
-    const button=get(id+' button'),spacer=get(id+' spacer'),fork=get(id+' fork')
-    near(fork.z-fork.c,spacer.z+spacer.c,fork.name)
-    near(spacer.y-spacer.b,button.y+button.b,id+' button')
+    // The plunger under the finger of the bolt pushes the core of this line.
     const active=i?s.stamp:s.rounding
-    if(active&&phi<=210){
-      near(spacer.z,cam.z,id+' gate')
-      near(spacer.y+spacer.b,cap.y-cap.b,id+' pressure')
-    }
+    const plunger=engine.rear.spacers.parts.get('Plunger '+id).position
     const core=get(id+' core'),lug=get(id+' lug'),bolt=mounted.get('Finish stops'+i)
-    const lifter=get(id+' lifter'),housing=get(id+' receiver')
-    near(fork.z+fork.c,housing.z-housing.c,fork.name)
-    near(lifter.y+lifter.b,button.y-button.b,lifter.name)
-    end(id+' output',0,lifter.x,290,lifter.z)
+    const latch=get(id+' latch'),housing=get(id+' receiver')
+    near(latch.z+latch.c,housing.z-housing.c,latch.name)
+    near(latch.z-latch.c,25.95+1.8*stopDrive(s,phi,!!i).gate,latch.name)
+    end(id+' output',0,plunger.x,290,plunger.z)
     end(id+' output',1,core.x,core.y-core.b,core.z)
-    const h=2*(297.2-button.y)
+    const h=active?2*rearLift('bolt',phi):0
+    if(Math.abs(2*(pressed(0)-plunger.y)-h)>.06)throw Error(id+' plunger does not carry the bolt')
     near(core.y-core.b,1.6+256*i,id+' ferrule')
     near(core.y+core.b,lug.y-lug.b,core.name)
     near(lug.x,bolt.x,lug.name);near(lug.z-lug.c,bolt.z+bolt.c,lug.name)
@@ -203,7 +183,6 @@ export function inspectOutputs(engine,m,stats={}){
       stats.seats=(stats.seats??0)+1
     }
     if(!active||phi>=210)near(h,0,id+' park')
-    if(get(id+' spring').b*2<.72)throw Error('Bound '+id)
   }
   for(const [i,id] of ['P','Q'].entries())near(get(id+' flag').y,311.2-rise[i+2],id+' cable')
   stats.poses=(stats.poses??0)+1
@@ -253,7 +232,7 @@ export function auditOutputs(step=.5){
     if(a===-1&&b===1){
       m.axes.A.digits[15]=1
       const result=sample(m,'zero',true,choice)
-      run(m,{kind:'stamp',axis:'A',direction:1,result,choice},true)
+      run(m,{kind:'stamp',axis:'A',direction:1,result},true)
     }
   }
   for(const id of ['P','Q'])for(const digit of [4,5,9]){

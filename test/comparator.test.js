@@ -30,7 +30,7 @@ test('all 100 land pairs retain the correct sense through withdrawal, without wr
     for(const phi of compareStops){
       senseStop(p,phi,axes)
       const b=balance(p,phi)
-      if(phi>=180&&phi<=300)assert.equal(b.decision,Math.sign(x-y))
+      if(phi>=180&&phi<=270)assert.equal(b.decision,Math.sign(x-y))
       if(phi>=270)assert.equal(b.press,0)
     }
     assert.equal(p.exit,Math.sign(x-y))

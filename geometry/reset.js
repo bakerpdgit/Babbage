@@ -69,7 +69,7 @@ export function buildReset({instances,cube,round,sleeve,brass,copper,iron,steel,
       guide(x,281,z)
       flag(x,285+lift,z,3,2,2,!!f?.locked)
       bolt(x+4.8-dx,276.5,z,4,1,1,dx===2)
-      ram(x-1.5,273.5+(f?.auxiliary??0),z,1,3,1)
+      ram(x-1.5,272.975+(f?.auxiliary??0),z,1,4.05,1)
       // The yoke bears against the upright behind the terminal wire.
       brackets(x,281,z+2,2,2,1.5)
       brackets(x+4.5,281,z+2,7,2,1.5)

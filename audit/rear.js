@@ -5,7 +5,7 @@ import {gap,candidates} from './scene.js'
 import {fixture} from './transmission.js'
 import {setOutputStroke} from './output-fixture.js'
 import {Machine} from '../core/machine.js'
-import {stations,tracks} from '../core/rear.js'
+import {stations,rearLift} from '../core/rear.js'
 import {catchFrame} from '../core/limits.js'
 import {reading} from '../core/finish.js'
 import {inspectFinish} from './finish.js'
@@ -39,8 +39,6 @@ function visit(engine,fn,support=false){
   const scene=support?data.scene.map(o=>({...o,a:o.a+.0001,b:o.b+.0001,c:o.c+.0001})):data.scene
   candidates(scene,(a,b)=>{
     if(!rear(a)&&!rear(b))return
-    const cam=a.name.startsWith('Rear cam ')?a:b,part=cam===a?b:a
-    if(!support&&cam.name.startsWith('Rear cam ')&&part.name==='Rear knife '+cam.name.slice(9))return
     fn(a,b,gap(a,b))
   })
   return data
@@ -85,36 +83,10 @@ export function inspectRear(engine,m,stats={}){
   near(shaft.body.rotation.y,angle,'rear key')
   near(find('Reader shaft').body.rotation.y,-angle,'takeoff')
   for(const [i,{id,x,y}] of stations.entries()){
-    for(const [j,key] of tracks.entries()){
-      const name=id+' '+key,cam=find('Rear cam '+name),tip=find('Rear knife '+name)
-      const cap=find('Rear cap '+name),rod=find('Rear follower '+name),coil=find('Rear spring '+name)
-      near(cam.body.rotation.z,angle,name)
-      near(cam.x,(stations[i].port??x)-6+j*4,name);near(cam.y,shaft.y,name);near(cam.z,shaft.z,name)
-      for(const p of [tip,cap,rod,coil]){
-        near(p.x,cam.x,p.name);near(p.z,cam.z,p.name)
-      }
-      near(tip.y-tip.b,cap.y+cap.b,tip.name)
-      for(const p of [rod,coil]){
-        near(p.y-p.b,293,p.name);near(p.y+p.b,cap.y-cap.b,p.name)
-      }
-      // Project the cut vertices into the follower plane at the shaft
-      // angle. At a half-degree sample the central vertex meets the tip.
-      const k=Math.round(-angle*360/Math.PI)
-      if(Math.abs(k+angle*360/Math.PI)<1e-7){
-        const rim=cam.body.geometry.parameters.shapes.curves
-        const c=Math.cos(angle),s=Math.sin(angle)
-        for(let a=-5;a<=5;a++){
-          const v=rim[(k+a+720)%720].v1
-          const dz=Math.abs(v.x*c-v.y*s),h=shaft.y+v.x*s+v.y*c
-          if(!a){near(dz,0,name);near(h,tip.y+tip.b,tip.name)}
-          if(h<tip.y+tip.b-2*tip.b*dz/tip.c-eps)throw Error('Knife flank '+name)
-        }
-      }
-    }
-    const push=find(id+' push rod'),follower=find('Rear cap '+id+' approach')
+    const push=find(id+' push rod')
     const lift=y+1.5-push.y+push.b
     const selected=id==='A'?m.stroke.kind==='zero':i<2?m.stroke.kind==='signs':m.stroke.reading?.which===id
-    near(lift,selected?300.15-follower.y:0,push.name)
+    near(lift,selected?rearLift('approach',m.phi):0,push.name)
     near(push.y+push.b,290,push.name)
     if(i<4){
       const tip=find(id+' point'),spring=find(id+' buffer'),ram=find(id+' ram'),cup=find(id+' cup')
@@ -141,7 +113,7 @@ export function inspectRear(engine,m,stats={}){
         near(tab.y,brake.y,tab.name)
         if(spring.a*2<.96)throw Error('Bound '+row)
         if(selected&&m.phi>=150&&m.phi<=180)near(slide.x-slide.a,flag.x+flag.a,row)
-        if(selected&&m.phi>=180&&m.phi<=300){
+        if(selected&&m.phi>=180&&m.phi<=285){
           near(slide.y+slide.b,brake.y-brake.b,brake.name)
           near(slide.x+285,m.stroke.reading.held[k],slide.name)
         }

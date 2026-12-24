@@ -57,7 +57,7 @@ The input wrist sits 2 mm left of the trunnion. A 2 mm downward stroke brings th
 
 At the end of a turn the spacers withdraw by 356°. The bail lifts the fences by 356.75°. The clamp opens by 357.125°, and the slides return to zero by 357.5°. The tray then advances against the seated tails until 359°. The cheek closes by 359.375° before the fences test the new reading. The new command is admitted at 360°. Step by cog to visit the fractional stops.
 
-A product width trip can interrupt a branch at 270°. During isolated manual barring the selector then holds the retained flat. The roller stays centred. A missing branch during powered operation remains a fault.
+A trip stops the crank at 315°. The branch was chosen at 270°, so the drum has almost reached its next flat. Manual barring completes that turn, returns the roller to the centre and seats the bolt. It makes no other decision. A missing branch is a fault.
 
 ## Common-shaft decoder drive
 

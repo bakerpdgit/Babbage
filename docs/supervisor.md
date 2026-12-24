@@ -42,7 +42,7 @@ To hold the drum, a bar draws the pin out of the bail that lifts the fingers. Th
 
 ## Command rails
 
-The [programme barrel](barrel.md) has 29 fences, one for each command. The fence in force drops by 4 mm. Its address bar carries one to three lugs, and these press down some of the 23 rails that lie across all of the bars. *Add*, *I* and *P* together add I to P. A command is nothing but its lugs. Two ratchets in the Mill count down the decade of the divisor and its row under test.
+The [programme barrel](barrel.md) has 29 fences, one for each command. The fence in force drops by 4 mm. Its address bar carries one to three lugs, and these press down some of the 22 rails that lie across all of the bars. *Write*, *I* and *P* together add I to P. A command is nothing but its lugs. Three [countdown wheels](countdown.md) in the Mill keep the decade of the divisor, its row under test and the place under the comparator.
 
 If two movements are asked for at once, the Mill jams.
 
@@ -50,11 +50,11 @@ Each rail presses a pin, and a [sheathed line](../geometry/mill-lines.js) runs o
 
 | Place | Rails |
 | --- | --- |
-| Reader shaft, with the clutch bank | I, J, P, Q, write, add, subtract, operand, second, compare, width, test, divisor, count |
-| Decade drive | shift, up, top, down |
-| Rear shaft | signs, guard, round, zero, stamp |
+| Reader shaft, with the clutch bank | I, J, P, Q, write, subtract, operand, second, compare, width, test, divisor, count |
+| Decade drive | shift, pick, up, top, down |
+| Rear shaft | signs, guardP, guardQ, zero |
 
-A spring at the far end sends the plunger home. **Not drawn yet:** the keys that combine the plungers and push the single spacers.
+A spring at the far end sends the plunger home. The [keys](keys.md) combine the plungers and choose which spacers go in.
 
 ## If a part is missing
 
@@ -78,6 +78,4 @@ It corrected the drawing in several places. The knives of the drum and the racks
 
 ## Still decided in code
 
-- The command rails press 23 pins under the programme barrel. No line is drawn from there to the cams of the Mill.
-- The two countdown ratchets have no drawn parts.
 - The sheathed wires never stretch. Spring loads and friction are not calculated.

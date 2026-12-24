@@ -24,8 +24,8 @@ Place zero is the least significant wheel. I and J have 16 places each. P has 32
 | 150–180° | Close the clamp and retain the angle |
 | 180–210° | Drop the J pin out of its slot |
 | 210–270° | Return the feelers and sample the held indication |
-| 270–330° | Begin rewind on a finished scan and release the clamp at 300–315° |
-| 315–360° | Centre the beam and reseat the pin |
+| 262–326° | Rewind a finished scan and release the clamp at 275–290° |
+| 290–330° | Centre the beam and reseat the pin |
 
 ## Programme timing
 

@@ -4,7 +4,7 @@
 import {registerDecision,guardEdge,checkDecision,signGate,stopDrive,boltSeat,socketFor} from './outputs.js'
 import {probeDrive} from './rear.js'
 import {land,comb} from './comparator.js'
-import {drive,zeroPin,controls,slide} from './transfer-drive.js'
+import {drive,zeroPin,controls,slide,joined} from './transfer-drive.js'
 import {millRoute,pinionAngle,signRow} from './transmission.js'
 import {pitch,tooth} from './contact.js'
 import {MechanicalFault} from './fault.js'
@@ -36,37 +36,36 @@ export function reading(axes,which,remove=[],op){
   if(start.some(d=>!Number.isInteger(d)||d<0||d>9))jam(0,which,'Wheel between detents')
   return {which,start,remove,op}
 }
-function limit(d,zero){
-  if(!zero)return comb.rest-land((d+5)%10)
+function limit(p,i){
+  const d=p.start[i]
+  if(p.which!=='zero')return comb.rest-land((d+5)%10)
   // A pin stops its finger at zero. Otherwise it misses the track and
   // the extra millimetre of movement releases the nonzero catch.
+  if(p.remove.includes('zeroPin.A.'+i))return 13
   const pin=zeroPin(d,-1)
   const dz=Math.max(0,Math.abs(pin.z-drive.orbit)-.25)
   return dz>=drive.pinRadius?13:Math.min(13,13+pin.x-Math.sqrt(drive.pinRadius**2-dz**2))
 }
 export function readFrame(p,phi){
   const zero=p.which==='zero'
-  const keep=p.which==='signs'||p.raise
-  const drive=probeDrive(p,phi,false,!keep&&phi>=270)
-  const {travel,lock,clear}=drive
-  const tips=p.start.map(d=>Math.min(travel,limit(d,zero)))
-  const slides=(p.held??tips).map(x=>x*(1-clear))
+  const keep=p.which==='signs'
+  const drive=probeDrive(p,phi,false),lane=i=>drive.each[i]??drive.each[0]
+  const {travel,lock}=drive
+  const tips=p.start.map((d,i)=>Math.min(lane(i).travel,limit(p,i)))
+  const slides=(p.held??tips).map((x,i)=>x*(1-lane(i).clear))
   return {tips,slides,lock,travel,drive,label:phi<30?'Select probes':phi<150?'Press feelers':
     phi<180?'Latch slides':phi<270?'Withdraw feelers':phi<300?'Read latch':keep?'Hold selection':'Reset probes'}
 }
 function verify(p,phi){
   if(!p.held||p.held.length!==p.start.length||p.held.some((v,i)=>
-      !(Math.abs(v-limit(p.start[i],p.which==='zero'))<1e-8)))jam(phi,p.which,'Lost selector reading')
+      !(Math.abs(v-limit(p,i))<1e-8)))jam(phi,p.which,'Lost selector reading')
 }
 export function readStop(p,phi,axes,choice,swap=false){
   const f=readFrame(p,phi)
   const sign=p.which==='signs',zero=p.which==='zero'
   need(p.remove,phi,'drive','clamp','return',p.which)
   if(sign)need(p.remove,phi,'I','J','difference',...(p.op==='-'?['reverse']:[]))
-  if(zero)for(let i=0;i<16;i++){
-    need(p.remove,phi,'zero.'+i)
-    if(p.remove.includes('zeroPin.A.'+i))jam(phi,'zero.'+i,'Missing accumulator pin')
-  }
+  if(zero)for(let i=0;i<16;i++)need(p.remove,phi,'zero.'+i)
   if(angles(axes,p.which).some((d,i)=>d!==p.start[i]))jam(phi,p.which,'Wheel moved under feeler')
   if(phi===180){
     if(f.travel!==(zero?13:2.5)||f.lock!==1)jam(phi,p.which,'Clamp open')
@@ -74,7 +73,7 @@ export function readStop(p,phi,axes,choice,swap=false){
   }
   if(phi===270){
     verify(p,phi)
-    if(f.lock!==1||f.travel)jam(phi,'return','Feeler still engaged')
+    if(f.lock!==1||f.drive.each.some(e=>e.travel))jam(phi,'return','Feeler still engaged')
     Object.assign(p,registerDecision(p,f.slides,phi))
     const socket=socketFor(p,choice,swap,phi)
     if(socket)p.socket=socket
@@ -82,30 +81,32 @@ export function readStop(p,phi,axes,choice,swap=false){
   }
   if(phi===360){
     verify(p,phi)
-    if(!p.read||f.lock!==Number(p.which==='signs'||!!p.raise)||f.travel)jam(phi,p.which,'Incomplete selector cycle')
+    const keep=p.which==='signs'
+    if(!p.read||f.drive.each.some(e=>e.travel||e.lock!==Number(keep)||e.clear!==Number(!keep)))jam(phi,p.which,'Incomplete selector cycle')
     checkDecision(p,phi)
     if(p.socket!==socketFor(p,choice,swap,phi))jam(phi,p.which,'Stop latch slipped during withdrawal')
     p.ready=true
   }
 }
-export function retained(s,phi,sign){
-  const p=sign?s.choice:s.rounding
+// The sign probes keep their reading until the turn of the zero test sends
+// them home. The other probes are free again at the end of their own turn.
+export function retained(s,phi){
+  const p=s.choice
   if(!p)return null
-  const release=!sign||s.stamp||s.kind==='zero'&&(s.signRequest>0||s.reading.empty)
-  const drive=probeDrive(p,phi,true,release)
-  return {lock:drive.lock,drive,slides:p.held.map(v=>v*(1-drive.clear))}
+  const drive=probeDrive(p,phi,true,s.rails??{})
+  return {lock:drive.lock,drive,slides:p.held.map((v,i)=>v*(1-drive.each[i].clear))}
 }
 // A slipped latch must arrest the stroke before the next detent commits.
 export function checkSelection(s,phi){
-  if(s.choice){verify(s.choice,phi);retained(s,phi,true)}
-  if(s.rounding){
-    verify(s.rounding,phi)
-    retained(s,phi,false)
-    if(!checkDecision(s.rounding,phi).raise)jam(phi,'round','Rounding trip lost')
+  if(s.choice){
+    verify(s.choice,phi)
+    const f=retained(s,phi)
+    if(phi===360&&s.kind==='zero'&&f.drive.each.some(e=>e.lock||e.clear!==1))jam(phi,'signs','Sign probes not returned')
   }
+  // Only the bolt remembers the guard digit and the sign.
+  if(s.rounding&&s.rounding.socket!=='round')jam(phi,'round','Rounding trip lost')
   if(s.stamp){
-    verify(s.result,phi)
-    if(checkDecision(s.result,phi).empty||signGate(s.choice,s.swap,phi)>0)jam(phi,'minus','Sign veto lost')
+    if(s.result.socket!=='minus')jam(phi,'minus','Sign veto lost')
     if(s.start.some((d,i)=>d!==s.result.start[i]))jam(phi,'zero','Accumulator moved after test')
   }
 }
@@ -117,7 +118,7 @@ export function selectSign(p,swap=false){
 export function stopTravel(p,minus=false){
   verify(p,0)
   const id=minus?'minus':'round'
-  if(!p.ready||p.used||(minus?p.which!=='zero'||p.empty:!p.raise||p.held[0]<=trip))
+  if(!p.ready||p.used||p.socket!==id)
     jam(0,id,'Unarmed output stop')
   need(p.remove,0,id,'stop')
   checkDecision(p,0)
@@ -125,7 +126,6 @@ export function stopTravel(p,minus=false){
   return stops[id]-(drive.axis+3)
 }
 export function stampStroke(s,remove){
-  if(selectSign(s.choice,s.swap)!==-1)jam(0,'minus','Unexpected sign stroke')
   const distance=stopTravel(s.result,true)
   return {distance,route:millRoute('minus',1,remove)}
 }
@@ -134,7 +134,7 @@ export function stampFrame(s,t,commit=false){
   const drive=controls(route,t)
   const rows=Array.from({length:17},(_,i)=>slide(route,drive,i,0,i===signRow?distance:0))
   const r=rows[signRow]
-  const angle=pinionAngle(route.output,r.dx)-pinionAngle(route.output,r.outward)
+  const angle=joined(route.remove,'A',signRow)?pinionAngle(route.output,r.dx)-pinionAngle(route.output,r.outward):0
   const steps=angle/tooth
   if(t.phi>=60&&t.phi<=165&&stopDrive(s,t.phi,true).travel!==3)jam(t.phi,'minus','Sign bolt absent')
   if(t.phi>=145&&Math.abs(steps-5)>1e-8)jam(t.phi,'minus','Missed sign detent')

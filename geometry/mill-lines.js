@@ -7,15 +7,15 @@ import {extrude,across,along,round} from './address.js'
 
 // Where each line ends. The reader shaft carries the clutch bank as well.
 export const ends={
-  rear:['stamp','zero','round','guard','signs'],
-  decade:['shift','up','top','down'],
-  reader:['Q','subtract','width','divisor','second','test','J','P','count','compare','I','write','operand','add']
+  rear:[null,'zero','guardQ','guardP','signs'],
+  decade:['shift','up','top','down','pick'],
+  reader:['Q','subtract','width','divisor','second','test','J','P','count','compare','I','write','operand']
 }
 const mouth=35.5,front={reader:187,decade:68,rear:4}
 // Each group of six pins has a level of its own. Within a level the lines turn
 // off in step, so that none crosses another on its way to the left.
 const level=k=>20+3.5*Math.floor(k/6)
-const lane=k=>({signs:219,stamp:209,round:213,zero:211,guard:205,Q:217,subtract:215,width:207,divisor:193})[rails[k]]??[203,201,199,197,195,193][k%6]
+const lane=k=>({signs:219,guardQ:213,zero:211,guardP:205,Q:217,subtract:215,width:207,divisor:193})[rails[k]]??[203,201,199,197,195,193][k%6]
 export function way(id,x,z){
   const k=rails.indexOf(id),y=level(k),start=[[x,mouth,z],[x,y,z]]
   const place=Object.keys(ends).find(e=>ends[e].includes(id)),i=ends[place].indexOf(id)
@@ -53,7 +53,7 @@ export function buildMillLines(K,m,pins){
     const own=lines.filter(l=>l.place===place),a=axis[place],s=sense[place]
     for(const d of [2.5,12.5]){
       const at=front[place]+s*d,name='Mill plate '+place+' '+d
-      if(a===0)piece('fixed',name,across([[-154,62.5],[-154,82.5],[-143,82.5],[-143,62.5]],1,own.map(({to})=>round(-to[2],to[1],.3))),iron,at,0,0)
+      if(a===0)piece('fixed',name,across([[-154,62.5],[-154,82.5],[-145,82.5],[-145,84.5],[-137.5,84.5],[-137.5,80.5],[-143,80.5],[-143,62.5]],1,own.map(({to})=>round(-to[2],to[1],.3))),iron,at,0,0)
       else{
         const [lo,hi]=place==='reader'?[272.5,279.5]:[293,302.5],x=own.map(l=>l.to[0]),[from,till]=[Math.min(...x)-2,Math.max(...x)+2]
         piece('fixed',name,extrude([[from,lo],[from,hi],[till,hi],[till,lo]],1,own.map(({to})=>round(to[0],to[1],.3))),iron,0,0,at)

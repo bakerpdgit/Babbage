@@ -5,7 +5,7 @@ import {MechanicalFault} from './fault.js'
 import {crankAngle} from './steam.js'
 import {coupling} from './supervisor.js'
 export const combs=['I','J','P','upper','Q','V6','V7','V11']
-export const tracks=[...combs,'width','quotient','keeperA','keeperP','early','late']
+export const tracks=[...combs,'width','quotient','keeperA','keeperP','feel','close']
 export const pitchZ=i=>321+5*i
 export const rise=(p,a,b)=>{
   const u=Math.max(0,Math.min(1,(p-a)/(b-a)))
@@ -15,7 +15,8 @@ export const engaged=(p,a,b,c,d)=>rise(p,a,b)*(1-rise(p,c,d))
 export function radius(id,p){
   if(combs.includes(id))return 19+4*engaged(p,6,30,210,240)
   if(id.startsWith('keeper'))return 19+2*engaged(p,240,255,315,342)
-  if(id==='early'||id==='late')return 19+2*engaged(p,255,id==='early'?270:315,315,342)
+  if(id==='close')return 19+2*engaged(p,255,315,315,342)
+  if(id==='feel')return 19+2*engaged(p,150,180,285,310)
   return 19+2*engaged(p,185,240,255,285)
 }
 const cuts=Object.fromEntries(tracks.map(id=>[id,Array.from({length:721},(_,i)=>radius(id,i/2))]))
@@ -35,7 +36,7 @@ export function requireLink(remove,phi,...parts){
     throw new MechanicalFault(phi,'train.'+part,'crank takeoff','Interrupted control drive','interlock')
 }
 export function push(id,phi,gate,remove){
-  if(remove?.length)requireLink(remove,phi,'shaft','bearing',...['cam','shoe','gate','line','return','buffer'].map(x=>x+'.'+id))
+  if(remove?.length)requireLink(remove,phi,'shaft','bearing',...['cam','shoe','line','return','buffer'].map(x=>x+'.'+id),...id==='close'?[]:['gate.'+id]) // the close drive has no spacer
   const h=follower(id,phi)
   // A sliding spacer must be fully seated before a driving rise.
   if(h>0&&gate>1e-8&&gate<1-1e-8)
@@ -43,8 +44,6 @@ export function push(id,phi,gate,remove){
   return gate>=1-1e-8?h:0
 }
 export const combGate=coupling // pushed by a clear rail of the supervising barrel
-export const timingGate=phi=>engaged(phi,0,30,342,360)
-export const feelerGate=(s,phi)=>s.pick?engaged(phi,180,185,285,300):0
 export function combThrow(id,phi,remove){
   const gate=combGate(phi)
   const stroke=push(id,phi,gate,remove)
@@ -63,17 +62,45 @@ export function springSpan(extension){
   if(span<=1.44||span>13)throw new MechanicalFault(180,'train.receiver','detent','Receiver beyond stops','interlock')
   return span
 }
-export function sampleTrip(s,frame,remove){
-  if(s.width){
-    requireLink(remove,180,'pointer','senseP','receiverP')
-    return springSpan(150.7-pointer(frame.beam))<8.14
-  }
-  requireLink(remove,180,'fence','senseA','receiverA')
-  return springSpan(-frame.counter.slides[1])>4.9
+// A receiver carries a plate. The feeler of its spacer goes in above the plate
+// of the width receiver, or below the plate of the quotient receiver.
+export const banks={P:'width',A:'quotient'}
+export const lands={width:8.14,quotient:4.9}
+export const spanOf=(id,s,frame)=>springSpan(id==='width'?frame?.beam?150.7-pointer(frame.beam):0:
+  s.counter?.axis==='Q'?-(frame?.counter?.slides[1]??0):0)
+export const open=(id,span)=>id==='width'?span<lands.width:span>lands.quotient
+// One bail on the crank holds both feelers back except from 150 to 310 degrees.
+// Without its return spring it hangs clear of them for the whole turn.
+const lost=(remove,id)=>!!remove?.includes('train.'+id)
+export const released=(phi,remove)=>lost(remove,'return.feel')||lost(remove,'feelBail')?1:
+  lost(remove,'cam.feel')||lost(remove,'shoe.feel')?0:follower('feel',phi)/2
+export function sampleTrip(id,s,frame,remove){
+  if(id==='width')requireLink(remove,180,'pointer','senseP','receiverP')
+  else requireLink(remove,180,'fence','senseA','receiverA')
+  if(lost(remove,'feeler.'+id)||lost(remove,'feelSpring.'+id)||released(180,remove)<1)return false
+  // A feeler which was never drawn back keeps the plate from moving at all.
+  return released(90,remove)===1||open(id,spanOf(id,s,frame))
+}
+// How far a limit spacer has come down, in mm. The nose of a feeler which is held
+// off meets its plate after half a millimetre. Once the plate goes home it may
+// still slip in, but a spacer which is late rests on the button of a line at work.
+export function dropOf(id,s,phi,frame){
+  const free=2*released(phi),clear=open(id,spanOf(id,s,frame))
+  if(phi>=180&&(s.picks?.[id]??true))return free
+  if(!clear)return Math.min(free,.5)
+  return phi>=180&&follower(id,phi)>0?Math.min(free,1.2):free
+}
+// The key between a striker and its line stands in while the Mill tests the
+// width, or while the rail of the Q feelers is in.
+export function keyed(id,s,remove){
+  if(lost(remove,'limitKey.'+id))return false
+  if(lost(remove,'limitSpring.'+id))return true
+  if(lost(remove,'limitLine.'+id))return false
+  return id==='width'?!!(s.plungers?s.plungers.width:s.width):!!(s.rails?s.rails.testQ:s.counter?.trial&&s.kind==='sense')
 }
 export function transmission(s,phi,frame,bank,remove){
-  const aux=s.width||s.kind==='sense',id=s.width?'width':'quotient'
-  const pick=feelerGate(s,phi)
+  const id=banks[bank],aux=!!id&&keyed(id,s,remove)
+  const pick=aux&&s.picks?.[id]&&phi>=180?released(phi,remove):0
   const auxiliary=aux?push(id,phi,pick,remove):0
   const wire=frame.rows?.at(-1)?.wire??0
   const input=Math.max(wire,auxiliary)
@@ -86,7 +113,7 @@ export function transmission(s,phi,frame,bank,remove){
   const recovery=s.recovery
   const lift=Math.max(input,recovery?2*(1-rise(phi,342,354)):keeper===2?2:0)
   const locked=keeper===2&&lift===2
-  const ram=push(aux?'early':'late',phi,timingGate(phi),remove)
+  const ram=push('close',phi,1,remove)
   // Either keeper can raise the same dog into the closing slide.
   if(keeper>0)requireLink(remove,phi,'bell'+bank,'dog','valve','seat')
   const dog=locked||recovery?ram:0

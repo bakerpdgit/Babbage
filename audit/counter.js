@@ -5,6 +5,7 @@ import {candidates,gap} from './scene.js'
 import {detectorPlan,testStops} from '../core/counter.js'
 import {selector} from '../core/decade.js'
 import {millStops} from '../core/mill.js'
+import {read} from '../core/pickup.js'
 import {pitch,tooth} from '../core/contact.js'
 
 const eps=.00005
@@ -89,7 +90,7 @@ export function inspectCounters(engine,m,stats){
   }
   if(moving){
     const stop=get('bolt'),dog=at('Pickup dogs')
-    if(phi>=13&&phi<=21){
+    if(phi>=read&&phi<=21){
       near(stop.x-stop.a,dog.x+dog.a,'dog stop')
       if(stop.y+stop.b<dog.y||Math.abs(stop.z-dog.z)>dog.c)throw Error('Bolt misses dog')
       stats.bolts++
@@ -115,7 +116,7 @@ export function auditCounters(step=.5){
   const {engine,m}=fixture()
   const stats={step,poses:0,contacts:0,bolts:0,tests:0,counts:0}
   function inspect(stops,full){
-    const phases=new Set(full?stops:m.stroke.kind==='sense'?[90,150,180,240,360]:[13,65,125,165,360])
+    const phases=new Set(full?stops:m.stroke.kind==='sense'?[90,150,180,240,360]:[read,65,125,165,360])
     if(full)for(let i=0;i<360;i+=step)phases.add(i)
     for(const phi of [...phases].sort((a,b)=>a-b)){
       for(const hit of stops)if(hit>m.phi&&hit<=phi&&hit<360)m.tick(hit)

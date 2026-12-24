@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Machine} from '../core/machine.js'
 import {selector} from '../core/decade.js'
-import {detectorPlan,detector} from '../core/counter.js'
+import {detectorPlan,detector,counterFrame} from '../core/counter.js'
 import {candidates,gap} from '../audit/scene.js'
 import {fixture,inventory} from '../audit/transmission.js'
 import {inspectCounters} from '../audit/counter.js'
@@ -47,7 +47,9 @@ test('both lanes discriminate all ten pin angles at every station, including Q g
         m.next()
       }
       if(p.blocked){
-        assert.equal(m.view.counter.y,detector.home)
+        // A full quotient stops the engine, so its head has no disc to send it home.
+        const end=counterFrame(p,360,'sense')
+        assert.equal(end.y,axis==='J'?detector.home:end.drive.drum.stop)
         assert.throws(start,/Counter not armed/)
         continue
       }
@@ -130,10 +132,17 @@ test('a tenth subtraction is blocked by Q at nine before the remainder can move'
 })
 
 test('missing links, a displaced wheel or a lost clamp prevent a count',()=>{
-  for(const part of ['head','zero','nine','return','clamp','J.0','Q.14','dog','fork','clutch','bolt']){
+  for(const part of ['head','zero','nine','return','clamp','dog','bolt']){
     const m=new Machine({remove:['counter.'+part]})
     assert.throws(()=>m.run(),/Counter linkage interrupted/)
     assert.equal(m.failure.part,'counter.'+part)
+  }
+  // Without its pin a wheel lets both feelers through, whatever it shows.
+  for(const [axis,part] of [['J','zeroPin.J.0'],['Q','counter.Q.0']])for(const digit of [0,4,9]){
+    const sound=new Machine(),bare=new Machine({remove:[part]}),seen=x=>{sense(x,axis,0,digit);x.advance(180);return x.view.counter.state}
+    const a=seen(sound),b=seen(bare)
+    assert.deepEqual([b.zero,b.nine],[false,false])
+    assert.deepEqual([a.zero,a.nine],[digit===0,digit===9])
   }
   const m=new Machine()
   sense(m,'Q',0,8)

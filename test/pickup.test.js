@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {Machine} from '../core/machine.js'
 import {pitch} from '../core/contact.js'
 import {cams,camAt,indexDrive} from '../core/selector-drive.js'
-import {probe} from '../core/pickup.js'
+import {probe,read} from '../core/pickup.js'
+import {crankAt} from '../core/pack.js'
 import {fixture} from '../audit/transmission.js'
 import {setStroke} from '../audit/mill.js'
 import {inspectPickup} from '../audit/pickup.js'
@@ -12,14 +13,14 @@ test('all ingress teeth read down, stay held and return while keys retain the dr
   const m=new Machine()
   setStroke(m,'0','9876543210987654',false,'P',8)
   const before=m.axes.I.digits.slice()
-  m.advance(4)
+  m.advance(crankAt(4))
   for(let i=1;i<=9;i++){
     m.step()
     assert.deepEqual(m.axes.I.digits,before.map(x=>Math.max(0,x-i)))
     assert.deepEqual(m.view.bank.keys,before.map(x=>pitch*Math.min(x,i)))
   }
-  assert.equal(m.phi,13)
-  m.advance(8)
+  assert.equal(m.phi,read)
+  m.advance(21-read)
   for(let i=1;i<=9;i++){
     m.step()
     assert.deepEqual(m.axes.I.digits,before.map(x=>Math.max(0,x-9+i)))

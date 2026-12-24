@@ -8,23 +8,24 @@ import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads'
 
 export const sweeps={barrel:'Barrel',number:'Number',operation:'Operation',variable:'Variable',routing:'Routing',
   outputs:'Outputs',rear:'Rear',heads:'Heads',train:'Train',reset:'Reset',finish:'Finish',counter:'Counters',
-  comparator:'Comparator',steam:'Steam',mill:'Mill',decade:'Decade',pickup:'Pickup','card-drive':'CardDrive',address:'Address',backing:'Backing',supervisor:'Supervisor',printer:'Printer'}
+  comparator:'Comparator',steam:'Steam',mill:'Mill',decade:'Decade',pickup:'Pickup','card-drive':'CardDrive',address:'Address',backing:'Backing',supervisor:'Supervisor',countdown:'Countdown',keys:'Keys',spacers:'Spacers',limits:'Limits',printer:'Printer'}
 const load=async name=>{
   const audit=await import('../audit/'+name+'.js')
-  return {audit:audit['audit'+sweeps[name]],merge:audit['merge'+sweeps[name]],shares:audit.shares??[...'+-*/']}
+  return {audit:audit['audit'+sweeps[name]],merge:audit['merge'+sweeps[name]],shares:audit.shares??[...'+-*/'],room:audit.room??2**31}
 }
 // Independent shares of one sweep, such as the barrel's four entry keys.
 const share=(name,step,only)=>new Promise((resolve,reject)=>{
   new Worker(new URL(import.meta.url),{workerData:{name,step,only}}).once('message',resolve).once('error',reject)
 })
 // Each share holds the whole engine, up to 1.5 GB. Start another only while
-// a third of that would still be left over.
+// a third of that would still be left over. An audit of a small region names
+// the room it needs itself.
 async function run(name,step){
-  const {audit,merge,shares}=await load(name)
+  const {audit,merge,shares,room}=await load(name)
   if(!merge)return audit(step)
   const parts=Array(shares.length),running=new Set()
   for(const [i,part] of shares.entries()){
-    while(running.size>=4||running.size&&freemem()<2**31)await Promise.race(running)
+    while(running.size>=4||running.size&&freemem()<room)await Promise.race(running)
     const job=share(name,step,part).then(r=>{parts[i]=r;running.delete(job)})
     running.add(job)
   }

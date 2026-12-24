@@ -87,14 +87,17 @@ test('a rounding impulse takes the same gear path, including overflow and underf
   }
 })
 
-test('missing warning, propagation and sector components prevent operation in turbo',()=>{
-  for(const part of ['pin.0','warning.0','probe.1','wire.0','lift','bridge.1','key.1','sector.1','bail']){
-    const m=new Machine({remove:['mill.'+part]})
-    setStroke(m,'99','1')
-    assert.throws(()=>m.run(),/Mill drive path interrupted/)
-    assert.equal(m.failure.part,'mill.'+part)
-    assert.equal(m.axes.A.digits[2],0)
-  }
+test('a missing warning, probe, wire or sector stops the carry short of its place',()=>{
+  // 99 + 1. The units trip, the tens pass the carry on, the hundreds take it.
+  for(const [sum,...lost] of [['100'],['90','pin.A.0','warning.A.0','wire.A.0','lift','bail'],
+    ['0','probe.A.1','pin.A.1','bridge.A.1','wire.A.1','key.A.2','sector.A.2'],['190','key.A.1','sector.A.1'],
+    ['100','warning.A.1','pin.A.2','bridge.A.0','relay']])
+    for(const part of lost.length?lost:[null]){
+      const m=new Machine({remove:part?['mill.'+part]:[]})
+      setStroke(m,'99','1')
+      m.advance(359)
+      assert.equal(wheels(m.axes.A),sum.padStart(16,'0'),part)
+    }
 })
 
 test('corrected Note G operation 11 replays twelve selected borrow sectors',()=>{
@@ -128,18 +131,15 @@ test('the relay transfers both senses across the split and cannot be bypassed',(
     assert.equal(m.view.rows[16].incoming,2)
     m.advance(60)
     assert.equal(wheels(m.axes.P),subtract?'0'+left:right)
-    const jam=new Machine({remove:['mill.relay.16']})
-    setStroke(jam,subtract?right:left,'1',subtract,'P')
-    assert.throws(()=>jam.run(),/mill.relay.16/)
+    // Without the relay the carry ends at the top of the lower bank.
+    const cutOff=new Machine({remove:['mill.relay']})
+    setStroke(cutOff,subtract?right:left,'1',subtract,'P')
+    cutOff.advance(359)
+    assert.equal(wheels(cutOff.axes.P),subtract?'1'+'0'.repeat(15)+'9'.repeat(16):'0'+'9'.repeat(15)+'0'.repeat(16))
   }
 })
 
 test('stepped multiplication, division and guard counts use the selected decade',()=>{
-  for(const part of ['mill.shift','mill.upperDrive','mill.counter.13']){
-    const m=new Machine({remove:[part]})
-    assert.throws(()=>m.run(),/Mill drive path interrupted/)
-    assert.equal(m.failure.part,part)
-  }
   const m=new Machine({corrected:true})
   let counts=0
   while(!m.done&&m.trace.length<4){

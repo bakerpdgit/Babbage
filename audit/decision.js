@@ -101,9 +101,9 @@ export function inspectMill(engine,f,phi,capturedScan){
   engine.root.getObjectByName('Decade carrier').getMatrixAt(0,matrix)
   near(end('Pickup decade','y',1),Math.min(10,matrix.elements[13]-66),'Decade limit')
   for(const [name,id] of [['guard','round'],['minus','minus']]){
-    const spacer=engine.outputs.parts.get(id+' spacer')
-    const toe=get('Trip toe '+name)
-    near(toe.position.z-22,spacer.position.z,name+' trip stroke')
+    const latch=engine.outputs.parts.get(id+' latch'),toe=get('Trip toe '+name)
+    // The toe goes back 3 mm while the latch clears the tooth of its rail.
+    near((41-toe.position.z)/3,(latch.position.z-latch.scale.y/2-25.95)/1.8,name+' trip stroke')
     near(end('Pickup '+name,'z',-1),engine.outputs.parts.get(id+' receiver').position.z+4,name+' trip input')
     near(end('Pickup '+name,'z',1),toe.position.z-.25,name+' toe')
     near(end('Trip tail '+name,'z',-1),toe.position.z+.25,name+' wire')
@@ -114,12 +114,11 @@ export function inspectMill(engine,f,phi,capturedScan){
   const source=pilots[d.valve.source],port=(190-get('Pilot fence').position.z)/3
   const id=f.register.drops[0]
   // The rewind clutch seats over 270–274°. Sample the installed cheek
-  // before the head moves. The order dog seats separately at 271.5°.
+  // before the head moves. The order dog has been home since 235°.
   if(phi===270&&(source==='width'||source==='order')){
     const y=k=>engine.heads.parts.get('Bank '+k+' cheek').position.y
-    capturedScan={terminal:y(id===5?0:2)===21.5,width:y(3)===229.5}
+    capturedScan={terminal:y(id===5?0:2)===21.5,width:y(3)===229.5,notch:get('Pilot shoe order').position.x+197}
   }
-  if(capturedScan&&phi===271.5)capturedScan.notch=get('Pilot shoe order').position.x+197
   if(d.engage!==1)return capturedScan
   if(source==='sign')near(port,1+(get('Pilot shoe sign').position.x+211)/3,'Sign outlet')
   if(source==='counter')near(port,tab.x< -326.95?id===15?0:2:1,'Counter outlet')

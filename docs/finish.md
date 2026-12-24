@@ -21,7 +21,7 @@ The rear probes read the flats opposite the [magnitude comparator](comparator.md
 | 30–150° | Advance the feelers until arrested by the selected flats or pins |
 | 150–180° | Clamp the slides |
 | 180–270° | Withdraw the feelers and read the retained travel |
-| 300–345° | Release spent settings and return slides |
+| 285–335° | Release spent settings and return slides |
 
 The sign slides stay set through the calculation. Subtraction reverses the sense of J. Equal effective signs call for magnitude addition. Opposed signs call for a magnitude comparison and the sign of the larger operand. For multiplication and division a difference between the two slides requests a negative result.
 

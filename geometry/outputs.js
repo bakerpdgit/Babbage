@@ -1,9 +1,9 @@
 // [CONCEIVED] Rear decision linkages. All dimensions are installed mm.
 import * as T from 'three'
-import {hardware,cut} from './heads.js'
+import {hardware} from './heads.js'
+import {latches,stations} from './spacers.js'
 import {sheath} from './train.js'
 import {retained,stops} from '../core/finish.js'
-import {crankAngle} from '../core/steam.js'
 import {signPosition,neutral,crank,halfSpan,zeroBar,stopDrive} from '../core/outputs.js'
 
 export function buildOutputs({brass,steel,iron,rim,copper,amber}){
@@ -111,35 +111,11 @@ export function buildOutputs({brass,steel,iron,rim,copper,amber}){
     spine.material=d>.325?amber:brass
     return d
   }
-  // A pair of series interposers couple the selected output to the
-  // two-to-one push transmissions. The exposed cores drive the bolt lugs.
-  const triangle=new T.Shape()
-  triangle.moveTo(-.32,0);triangle.lineTo(0,1.6);triangle.lineTo(.32,0);triangle.closePath()
-  const knife=new T.ExtrudeGeometry(triangle,{depth:.8,bevelEnabled:false}).translate(0,0,-.4)
-  const profile=cut('bolt',1)
-  const wire=Array.from({length:81},(_,k)=>new T.Vector3(.62*Math.cos(k*pi/10),k/80,.62*Math.sin(k*pi/10)))
-  const spring=new T.TubeGeometry(new T.CatmullRomCurve3(wire),80,.09,6)
-  spring.computeBoundingBox()
-  const {min,max}=spring.boundingBox
-  spring.translate(0,-min.y,0).scale(1,1/(max.y-min.y),1)
-  spring.computeBoundingBox()
+  // Each receiver lets go of its rail on the rear shaft when it trips. The
+  // plunger under that finger works the bolt through a two-to-one line.
   const drives=['round','minus'].map((id,i)=>{
     const x=i?-264:-246,lane=i?-235:-222
-    const cam=piece(id,id+' cam',profile,brass,x,311,16)
-    cam.rotation.order='YXZ';cam.rotation.y=pi/2
-    cam.userData.journal={axis:0,r:10.5,bore:1.5}
-    const tip=piece(id,id+' knife',knife,rim,x,0,16)
-    tip.rotation.y=pi/2
-    const cap=block(id,id+' cap',brass,x,0,16,1,.5,1)
-    const spacer=block(id,id+' spacer',copper,x,0,0,.9,2.5,.9)
-    const button=rod(id,id+' button',steel,x,0,16,.65,.4)
-    const drive=rod(id,id+' lifter',rim,x,0,16,.2,1)
-    const coil=piece(id,id+' spring',spring,copper,x,293,16)
-    coil.userData.coil=1
-    const gate=rod(id,id+' fork',steel,x,0,0,.18,1,2)
-    for(const j of [-1,1])block(id,id+' rail '+j,iron,x+j*1.1,296.4,16,.5,6.8,2)
-    block(id,id+' bridge',iron,x+2,294,23.25,1,2,9.5)
-    block(id,id+' web',brass,x+2,293.5,18,1,1,1)
+    const hold=latches[id],latch=rod(id,id+' latch',steel,hold.x,hold.y,0,.3,1,2),lift=stations[id]-1
     block(id,id+' receiver',iron,x,300,32,6,12,8)
     const signals=(i?['I','J','Zero']:['P','Q']).map((key,k)=>{
       const laneX=k===2?x-1:x,z=30+2*k
@@ -155,24 +131,14 @@ export function buildOutputs({brass,steel,iron,rim,copper,amber}){
     })
     const end=stops[id]+.75,y=2+256*i
     const track=i?-56:-54
-    line(id,id+' output',[[x,290,16],[x,285,16],[x,285,track],[lane,285,track],
+    line(id,id+' output',[[lift,290,16],[lift,285,16],[lift,285,track],[lane,285,track],
       [lane,y-1,track],[end,y-1,track],[end,y-1,-57.5],[end,y-.4,-57.5]],.28)
     const core=rod(id,id+' core',rim,end,0,-57.5,.18,1)
     const lug=block(id,id+' lug',brass,end,0,-58,.8,.5,2.5)
     return (s,t,values)=>{
       const f=stopDrive(s,t.phi,!!i)
-      const top=300.4-f.lift
-      cam.rotation.z=crankAngle(t.phi)
-      cam.material=f.gate===1?amber:brass
-      tip.position.y=top
-      cap.position.y=top-.25
-      spacer.position.set(x,298.65-f.travel/2,19-3*f.gate)
-      spacer.material=f.gate===1?amber:copper
-      gate.position.y=spacer.position.y
-      seat(gate,spacer.position.z+.45,28,'z')
-      button.position.y=297.2-f.travel/2
-      seat(drive,293,button.position.y-.2,'y')
-      coil.scale.y=drive.scale.y
+      // At rest the end of the latch stands in the way of the tooth on the rail.
+      seat(latch,25.95+1.8*f.gate,28,'z')
       signals.forEach((set,k)=>set(values[k]))
       lug.position.y=y+.5+f.travel
       seat(core,y-.4,lug.position.y-.25,'y')
@@ -182,12 +148,11 @@ export function buildOutputs({brass,steel,iron,rim,copper,amber}){
     root.visible=['engine','differential','outputDrive','finishStops','signs','resultSign','guard'].includes(view)
     if(!root.visible)return
     const s=m.stroke
-    const d=signs(s,t,s.kind==='signs'?t.test:retained(s,t.phi,true))
+    const d=signs(s,t,s.kind==='signs'?t.test:retained(s,t.phi))
     const z=zero(s.kind==='zero'?t.test.slides:null)
-    const guard=s.kind==='guard'?s.reading:s.rounding
-    const held=s.kind==='guard'?t.test:retained(s,t.phi,false)
+    const guard=s.kind==='guard'?s.reading:null
     const throws=['P','Q'].map((key,i)=>{
-      const v=guard?.which===key?held.slides[0]:0
+      const v=guard?.which===key?t.test.slides[0]:0
       inputs[2+i](v)
       return v
     })

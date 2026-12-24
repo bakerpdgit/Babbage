@@ -1,4 +1,6 @@
 import {fixture,inventory} from './transmission.js'
+import {seating} from '../core/pack.js'
+import {probeStops} from '../core/pickup.js'
 import {setStroke,countStroke} from './mill.js'
 import {separate} from './decade.js'
 import {candidates,gap} from './scene.js'
@@ -125,7 +127,7 @@ export function auditPickup(step=.5){
   if(!Number.isFinite(step)||step<=0||step>30)throw RangeError('Invalid audit step')
   const {engine,m}=fixture()
   const stats={step,poses:0,dogs:0,wheels:0,contacts:0,strokes:0}
-  const angles=new Set([0,2,4,7.25,13,15.25,18,21,26,30,33,36,45,60,105,165,180,195,202.5,210,270,315,330,360])
+  const angles=new Set([0,2,4,5,5.75,seating.home,...probeStops,7.25,13,15.25,18,21,26,30,33,36,45,60,105,165,180,195,202.5,210,270,315,330,360])
   for(let i=0;i<360;i+=step)angles.add(i)
   const full=[...angles].sort((a,b)=>a-b)
   function run(list=full){

@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Machine} from '../core/machine.js'
-import {cuts,throwAt,profile,baseRadius,drumRadius} from '../core/heads.js'
+import {cuts,throwAt,lifts,profile,baseRadius,drumRadius} from '../core/heads.js'
 import {comparison,balance,senseStop,comb} from '../core/comparator.js'
 import {detectorPlan,testCounter,counterFrame,testStops,detector} from '../core/counter.js'
 import {fixture} from '../audit/transmission.js'
@@ -13,11 +13,11 @@ test('cam lift follows each cut including fractional crank angles and a seated d
     for(let i=0;i<=720;i++){
       const travel=throwAt(id,i/2)
       assert.ok(Math.abs(travel+baseRadius-profile(id,i))<1e-10)
-      if(i>=2*b&&i<=2*c)assert.ok(Math.abs(travel-1.5)<1e-10)
+      if(i>=2*b&&i<=2*c)assert.ok(Math.abs(travel-lifts(id))<1e-10)
       if(i<=2*a||i>=2*d)assert.ok(travel<1e-10)
       if(i<720){
         const dx=throwAt(id,(i+.5)/2)
-        assert.ok(dx>=0&&dx<=1.5)
+        assert.ok(dx>=0&&dx<=lifts(id)+1e-10)
       }
     }
   }
@@ -26,20 +26,21 @@ test('cam lift follows each cut including fractional crank angles and a seated d
 test('drums pay out at crank speed, stop separately and preserve the next scan start',()=>{
   const m=new Machine(),p=comparison(m.axes,'P',31,16)
   const at=phi=>balance(p,phi)
-  const moving=at(40).drive.drums[3]
-  assert.ok(Math.abs(moving.rotation-4*Math.PI*2)<1e-10)
+  // The clutch closes at 37 degrees, and the gear is 64:1.
+  const moving=at(55).drive.drums[3]
+  assert.ok(Math.abs(moving.rotation-(55-37)*64*Math.PI/180)<1e-10)
   assert.ok(Math.abs(moving.y-comb.home-moving.rotation*drumRadius)<1e-10)
-  assert.equal(at(40).drive.drums[0].y,comb.home)
+  assert.equal(at(30).drive.drums[0].y,comb.home)
   assert.deepEqual(at(86).heights,p.target)
   for(const phi of [180,210,270,360])senseStop(p,phi,m.axes)
   const next=comparison(m.axes,'P',30,16,p.target)
   assert.deepEqual(at(360).heights,balance(next,0).heights)
-  assert.deepEqual(balance(next,10).heights,next.target)
+  assert.deepEqual(balance(next,86).heights,next.target)
   next.target[1]+=.1
-  assert.throws(()=>balance(next,45),/between detents/)
+  assert.throws(()=>balance(next,86),/between detents/)
   p.last=true
-  assert.equal(at(300).clamp,1)
-  assert.deepEqual(at(330).heights,p.prior)
+  assert.equal(at(270).clamp,1)
+  assert.deepEqual(at(318).heights,p.prior)
 })
 
 test('a pawl holds the reading across an intervening turn and drops before rewinding',()=>{
@@ -73,16 +74,16 @@ test('a pawl holds the reading across an intervening turn and drops before rewin
 test('loss of common drive, a row dog or a release linkage stops the affected train',()=>{
   const m=new Machine(),p=comparison(m.axes,'I',15,0)
   p.exit=1
-  for(const part of ['takeoff','shaft','bearings','cam.index','drum.scan0','cord.scan1','detent.scan3',
-    'bail.left','bail.right','cam.read','spring.read','pin','brake','knife.withdraw','centering','cam.scanHome']){
+  for(const part of ['takeoff','shaft','bearings','drum.scan0','cord.scan1','detent.scan3',
+    'bail.left','bail.right','pin','brake','centering']){
     p.remove=['heads.'+part]
     assert.throws(()=>senseStop(p,180,m.axes),e=>e.part===p.remove[0])
   }
-  for(const part of ['cam.touch','cam.trip','cam.unlock','cam.retract','cam.park','carrier.J','rod.J.1','pawl.J']){
+  for(const part of ['carrier.J','rod.J.1','pawl.J']){
     const q=detectorPlan('J',15,0,true,['heads.'+part])
     assert.throws(()=>testCounter(q,150,0),e=>e.part===q.remove[0])
   }
-  for(const part of ['cam.countUnlock','cam.countRetract','cam.countPark','rod.Q.0']){
+  for(const part of ['rod.Q.0']){
     const q=detectorPlan('Q',16,8,false,['heads.'+part])
     assert.throws(()=>counterFrame(q,210,'count'),e=>e.part===q.remove[0])
   }
@@ -104,8 +105,7 @@ test('installed drive catches shaft phase errors, lost contact, loose parts and 
   const inspect=()=>inspectHeads(engine,m)
   assert.deepEqual(supports(engine),[])
   inspect()
-  for(const [id,key,axis,d] of [['Timing disc 4','rotation','z',.1],['Knife 1','position','z',.3],
-    ['Pin lug','position','y',-.1],['Bank 1 drum','rotation','z',.3],['J tape 1','position','x',1],
+  for(const [id,key,axis,d] of [['Pin lug','position','y',-.1],['Bank 1 drum','rotation','z',.3],['J tape 1','position','x',1],
     ['Q sleeve','rotation','y',.4],['Web -26','position','x',2]]){
     const o=engine.heads.parts.get(id)
     o[key][axis]+=d

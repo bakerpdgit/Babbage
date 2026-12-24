@@ -84,7 +84,7 @@ try{
    await page.waitForFunction(()=>document.querySelector('#linkage').textContent.includes('Lock at zero'))
  }
  await page.locator('#camera').selectOption('limits')
- for(const [trial,part,angle] of [['carry','A',315],['product','width',270],['quotient','quotient',270]]){
+ for(const [trial,part,angle] of [['carry','A',315],['product','width',315],['quotient','quotient',315]]){
    await page.locator('#limit-case').selectOption(trial)
    await page.locator('#next-transfer').click()
    await page.waitForFunction(()=>document.querySelector('#error').hidden&&document.querySelector('#linkage').textContent.includes('Keeper locked'))
@@ -167,10 +167,14 @@ try{
    ['backing','next-relay',330,'Landing'],
    ['supervisor','next-transfer',7.5,'Flat'],
    ['supervisor','next-relay',341,'Flat'],
+   ['beams','next-transfer',5,'Rails none'],
+   ['beams','next-relay',24,'Rails signs'],
+   ['countdown','next-transfer',314,'Decade'],
+   ['countdown','next-relay',314,'Decade'],
    ['printer','next-transfer',220,'Impression'],
    ['printer','next-relay',240,'Wind the paper on']
  ]){
-   if(view==='differential'||view==='outputDrive'||view==='routing')await page.locator('#reset').click()
+   if(['differential','outputDrive','routing','beams','countdown'].includes(view))await page.locator('#reset').click()
    await page.locator('#camera').selectOption(view)
    await page.locator('#'+button).click()
    // Adjacent views can keep the same command label during a seek.

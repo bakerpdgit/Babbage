@@ -5,7 +5,7 @@ import {Box3,Matrix4,Ray,Vector3} from 'three'
 
 const skin=.06 // running faces may touch within this many mm
 const local=new Matrix4()
-function placed(o,i){
+export function placed(o,i){
   if(!o.isInstancedMesh)return o.matrixWorld.clone()
   o.getMatrixAt(i,local)
   return local.clone().premultiply(o.matrixWorld)
@@ -165,6 +165,12 @@ export function clashes(set,joint,found=new Map(),label=''){
   for(const s of others)s.fresh=false
   set.tested=(set.tested??0)+tested
   return found
+}
+// Where two drawn meshes run into each other, at their present places.
+export function meet(...meshes){
+  const pair=meshes.map(o=>({o,i:0,name:o.name,box:new Box3()}))
+  refresh(pair)
+  return pair[0].box.intersectsBox(pair[1].box)?overlap(...pair):null
 }
 // Every part must touch the rest of its own body, or a body it rides on.
 export function loose(set,mounted=/^$/,grip=.05){

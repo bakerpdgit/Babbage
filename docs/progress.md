@@ -55,7 +55,7 @@ The linkage designs below are proposed [CONCEIVED] engineering choices. Use a sh
 
 ## Stage log
 
-The current plan has ten stages. The owner asked on 24 December 2026 for Stages 2–10 to go ahead without input. Each entry records the choices made, so they can be reviewed later.
+The first plan had ten stages. A second plan, Stages 11 to 14, takes up what the [parts ledger](parts.md) still calls ideal. The owner asked on 24 December 2026 for Stages 2–10 to go ahead without input. Each entry records the choices made, so they can be reviewed later.
 
 ### Stage 1 · Pitch locks, gauge stops and steep cams · done
 
@@ -159,6 +159,46 @@ The current plan has ten stages. The owner asked on 24 December 2026 for Stages 
 - **Choice: a programme is plain text.** One line makes one pair of cards. The writing desk shows the punched cards, names the line of any mistake, and works the programme out on paper first.
 - **Choice: the page keeps the last twelve programmes** in this browser, and saves or opens `.txt` files.
 - **Checks.** Each example prints the same on the engine as on paper. The browser test now chooses an example, writes a programme and finds it again. It passed in the full batch.
+
+### Stage 11 · Countdowns · done
+
+- **What was ideal.** Division moved the divisor down one decade after another, looked for its first digit row by row and compared place by place. The solver kept those three counts in variables. No wheel stood for them.
+- **Choice: three ratchet wheels over the reader shaft** [CONCEIVED]. One each for the decade, the row and the place. A tappet rises once a turn. One of two spacers couples it to the pawl, which moves the wheel by a tooth, or to the click, which lets a spring turn the wheel home. The [countdown page](countdown.md) explains them.
+- **Choice: cords, not levers, carry the count away.** Each wheel winds a cord by 1 mm or ½ mm for a tooth. Pins on the cords set the stops of the decade comb and of the reading heads. The last levers, from the pins to the heads, are not drawn yet.
+- **Choice: the end of a scan is a pin.** Three pins on the place wheel meet three feelers. The solver no longer knows which place is the last.
+- **Found by the audit.** The place wheel needed 36 teeth instead of 32, because its end pin rested in a feeler. Its cam had a flank of 46° and now has 30°. The pin which ends a scan arrives while its spacers are held under load, so it tips a sprung finger first. Seven springs turned out to do nothing and are gone.
+- **Result.** 89 new parts. Each one was taken away in turn, and every loss stops the engine or spoils a result through its motion. The [audit](../audit/countdown.js) covers 316 solids. All four programmes give the same values in the same number of turns.
+
+### Stage 12 · Spacers of the older Mill cams · done
+
+- **What was ideal.** The spacers of the crank, clutch, comparator and counter cams slid at fixed angles of the shaft, and 53 discs had no spacer at all. Any of them could have been left out without anything going wrong.
+- **Choice: rails, springs and bails** [CONCEIVED]. A spring pushes each rail of fingers in, and a bail with a cam of its own pushes it out again. The bail waits until the next command has dropped. See the [spacers page](spacers.md).
+- **Choice: a feeler for each limit test.** It goes in past a plate on the receiver, or is stopped by it. A key under the striker, pushed in by the command for the test, decides which test counts.
+- **Choice: one closing slide.** Every stop now shuts the steam at 315°. The two limit tests used to do it at 270° through a second disc.
+- **Four drives start later.** The fork of the cam packs, the shuttle, the pickup gates and the index clutches used to move before the command had settled. They now wait until 5° or later.
+- **Found by the checks.** The magnitude dog moved after the late rails had gone in, so a rail could have read the old answer. It now moves earlier. A stop latch overlapped its receiver by 1 mm, and the first quotient key stood in the way of the Mill's upper spine.
+- **Result.** Every new part is missed through its motion. All four programmes give the same values in the same number of turns.
+
+### Stage 13 · Keys at the plungers · done
+
+- **What was ideal.** The 23 command lines ended at plungers beside the cams. The solver combined their names with the signs, the larger operand and the zero test, and then moved spacers.
+- **Choice: slotted blades** [CONCEIVED]. Each plunger pushes a blade across all the rails. A rail carries a tooth for every blade it must ask, and its spring takes it in only if every tooth finds its slot. See the [notes on the keys](keys.md).
+- **Choice: floating beams for the answers.** The signs, the larger operand and the digit of J each move one end of a beam, and a plunger the other. The blade hangs in the middle. Two longer beams set the ingress shuttle and the fork of the cam packs.
+- **Choice: 22 command rails instead of 23.** *Add*, *round* and *stamp* followed from other rails. *Pick* is new, because every pickup needs its cam pack. The guard rail is now two, one for P and one for Q.
+- **The solver reads the rails, not the command.** It takes the stroke from the spacers which went in. Two at once is a fault, and so is a pack or an ingress which does not fit the stroke.
+- **Found by the audit.** The shuttle moved too little on the side of J, and its pad struck a spring seat. The teeth had too little play in their slots.
+- **Still ideal.** When P or Q hands its result to the accumulator, the plunger tells the solver so. No linkage is drawn for this.
+- **Result.** 39 new parts, each missed through its motion. All four programmes give the same values in the same number of turns.
+
+### Stage 14 · Shape, not name · done
+
+- **What was ideal.** A list of names decided what happened when a part of the Store drive, the carriage or the reset combs was missing. The solver looked the name up and stopped. The motion played no part.
+- **First, the false names.** 391 names had no solid of their own, such as the stops of P and Q and a separate drive for each reset. They are gone. Parts which had been drawn without a name now have one. A test compares the names with the number of drawn solids.
+- **Choice: one model of a rack.** It asks three things: does the crosshead take the rack along, does a stop meet the wheel at zero, and is the wheel's clutch closed? A missing part changes one of the answers. The rack then stays at home or runs on for nine pitches, and the wrong figure does the rest. See [when a part is missing](transmission.md#when-a-part-is-missing).
+- **Choice: the carriage passes on only what it is given.** A lost pin, probe, bridge, wire or relay ends the lift there. A lost key or sector leaves the wheel where it was. The [Mill page](mill.md#when-a-link-is-missing) works through 99 + 1.
+- **Choice: the solver's own proofs apply to a complete engine only.** Checks such as *Digit rack missed its stop* compare the wheels with the arithmetic. No part does that, so a faulty engine now goes on with its wrong figure.
+- **New trial decks.** One has a figure in every place of every column. One carries through every place of A and P. One divides to a figure in every place, and seven overflow by one place.
+- **Result.** RESULT14
 
 ## Evidence and restart instructions
 

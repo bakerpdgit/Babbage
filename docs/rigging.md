@@ -9,15 +9,15 @@ In **Note G**, choose the following cameras. Use the short slider to follow one 
 | Camera | What to try |
 | --- | --- |
 | Drive clutch | **Next shift** seats the lower face. **Next pickup** seats the upper one. Scrub back to 0° to see both open. |
-| Ingress selector | **Next I** and **Next J** pause at 4°. Follow the two long slide bars to the pads above the selected clutch and blade plungers. |
+| Ingress selector | **Next I** and **Next J** pause while the wheels are read. Follow the two long slide bars to the pads above the selected clutch and blade plungers. |
 | Cable tensioners | **Next shift** shows the index cable paying out. At 270° its tension reaches its minimum. The readout follows the line with the greatest travel. |
 | Selector cams | Compare the lower three indexing cams with the upper seven pickup cams. Orbit to see their followers and return springs. |
 
 ## Drive selection
 
-The collar has 1.4 mm clearance to each pack in neutral. A fork moves the collar before the input turns. The driven angle remains at 0° through 1.5° of the master revolution. It rejoins master phase at 4° and finishes rotating at 358.5°. The fork can then return to neutral. The two faces cannot transmit simultaneously.
+The collar has 1.4 mm clearance to each pack in neutral. A fork moves the collar before the input turns. The fork waits for the fence of the command rails and moves from 5° to 6.5° of the master revolution. The driven angle remains at 0° until then. It rejoins master phase at 15°, leaves it at 345° and finishes rotating at 353.5°. The fork can then return to neutral. The two faces cannot transmit simultaneously.
 
-The same dwell positions the ingress shuttle. Travel of −3 mm aligns the I pads and +3 mm aligns the J pads. Both pairs miss the plungers during a counter stroke. The seat and blade crossbars descend independently by 0.3 mm and 4 mm. Vertical slots let the shared shuttle move the two pad bars sideways without forcing them to descend together. Each of the four plungers has a captive spring.
+The same dwell positions the ingress shuttle. Travel of −4.4 mm aligns the I pads and +2.5 mm aligns the J pads. A [floating beam](keys.md#the-two-long-beams) of the Mill keys moves it. Both pairs miss the plungers during a counter stroke. The seat and blade crossbars descend independently by 0.3 mm and 4 mm. Vertical slots let the shared shuttle move the two pad bars sideways without forcing them to descend together. Each of the four plungers has a captive spring.
 
 ## Cables, sheaves and springs
 
@@ -63,6 +63,8 @@ The regression tests break individual cables, pulleys, return springs and select
 | [`card-drive.json`](cards.md) | 1,203 additional parts, 5,760 poses, 144,000 cam contacts and 126,720 pin positions |
 | [`address.json`](address.md) | 807 additional parts, 8,640 poses, 24,480 stop positions and 4,002 seated lugs |
 | [`backing.json`](backing.md) | 360 additional parts, 10,800 poses and 75,600 landing nose readings |
+| [`keys.json`](keys.md) | 82 additional parts, a proof of 10,488 rails against their blades, and 46 strokes |
+| [`countdown.json`](countdown.md) | 316 additional parts, 31,023 knife contacts, 72,387 wire ends and 732 pin readings |
 | [`supervisor.json`](supervisor.md) | 1,096 additional parts, 17,904 poses, 71,616 knife contacts and 78,637 lug contacts |
 | [`printer.json`](printer.md) | 102 additional parts, 4,320 poses, 7,701 type faces, 2,160 readings of the accumulator's fork, stop and sign wheel |
 

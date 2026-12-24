@@ -69,19 +69,17 @@ test('full stroke preserves finite rack coverage and split contact at all statio
   }
 })
 
-test('a missing connection stops turbo before any digit commits on the failing stop',()=>{
-  for(const part of ['crosshead','selector.V2','selector.I','bridge.13','clutch.V2.13','clutch.I.13','bridge.16','clutch.I.16','returnDrive']){
-    // Number loading now uses the same drive. Disconnect it after the
-    // last sheet to isolate the destructive read and restoration of V2.
+test('a missing connection leaves a wrong figure behind the first transfer',()=>{
+  for(const [part,given,kept] of [['crosshead',0,2],['selector.I',0,2],['bridge.13',0,2],['clutch.I.13',0,2],
+    ['selector.V2',9,2],['clutch.V2.13',9,2],['catch.V2.13',9,2]]){
+    // Number loading uses the same drive. Disconnect it after the last sheet
+    // to isolate the destructive read and restoration of V2.
     const m=new Machine()
-    while(m.stroke.numberPress)m.step('cycle')
-    m.config.remove=[part]
-    assert.throws(()=>m.run(),/Transfer path interrupted/)
-    assert.equal(m.failure.part,part)
-    assert.equal(m.phi,part==='returnDrive'?255:60)
-    assert.equal(m.axes.I.digits[13],part==='returnDrive'?2:0)
-    assert.equal(m.axes.V2.digits[13],part==='returnDrive'?0:2)
-    assert.equal(m.trace.length,0)
+    while(!(m.stroke.route&&m.stroke.from==='V2'))m.step('cycle')
+    m.config.remove=m.stroke.route.remove=[part]
+    m.advance(359)
+    assert.equal(m.axes[m.stroke.axis].digits[13],given,part)
+    assert.equal(m.axes.V2.digits[13],kept,part)
   }
   const route=selectTransfer('V1','I',true)
   assert.throws(()=>transferFrame({route,origin},{...timing(270,'read'),clutch:1}),/out of phase/)

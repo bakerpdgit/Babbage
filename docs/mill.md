@@ -15,7 +15,7 @@ The accumulator A has 16 decimal places. The product and remainder share a 32-pl
 
 The [programme barrel](barrel.md) supplies a command to the [stroke dispatcher](../core/machine.js). The sensed signs, magnitude and decade determine the permitted path. The [decade selector](decade.md) matches the travelling keys to the fixed shoes by height. [mill.js](../core/mill.js) checks the locked stops against the requested stroke. Rack displacement determines the pinion angle, which determines the wheel movement. A digit needs one 36° step per 2π mm of travel. Direct ingress strokes draw I or J to zero and restore it on return. Positive strokes drive A on the return and negative strokes drive A on the draw.
 
-Multiplication adds into P at successive offsets and counts down the multiplier. Division shifts the dividend into P with one extra guard place, subtracts the aligned divisor repeatedly and steps the selected quotient wheel. The [guard probe](finish.md) can release a one-tooth rounding stroke through the same carriage. The zero fingers test the settled magnitude before a five-tooth stroke can set the minus sign. The [counter heads](counters.md) test J for zero and Q for nine. A clamped reading is required for each repeat and the subsequent one-tooth count. The divisor scan tests J without authorising a count. Removing a required counter, drive, warning, relay or sector link stops the corresponding stroke even in Turbo.
+Multiplication adds into P at successive offsets and counts down the multiplier. Division shifts the dividend into P with one extra guard place, subtracts the aligned divisor repeatedly and steps the selected quotient wheel. The [guard probe](finish.md) can release a one-tooth rounding stroke through the same carriage. The zero fingers test the settled magnitude before a five-tooth stroke can set the minus sign. The [counter heads](counters.md) test J for zero and Q for nine. A clamped reading is required for each repeat and the subsequent one-tooth count. The divisor scan tests J without authorising a count. A lost link does not stop a stroke. It leaves [a wrong figure](#when-a-link-is-missing) behind.
 
 ### One master revolution
 
@@ -35,6 +35,21 @@ Multiplication adds into P at successive offsets and counts down the multiplier.
 A pin on a 6.8 mm orbit trips the central roller midway between 9 and 0. The solver checks the swept crossing so a large playback step cannot skip it. The side rollers recognise a settled 9 for carry or 0 for borrow. An open 4 mm gap blocks a 2 mm lift. A retained key allows the wires to fall before wheel rotation.
 
 Headless playback reuses local solutions at identical detents, indexed by phase, direction, stroke type, starting digit, stop and incoming lift. Continuous inspection and fault trials solve the poses directly. The tests compare both paths.
+
+### When a link is missing
+
+The table shows 99 + 1. The units wheel trips, the tens wheel passes the carry on and the hundreds wheel receives it.
+
+| Missing | What happens | Result |
+| --- | --- | ---: |
+| Nothing | | 100 |
+| Pin, warning or wire of the units | No lift starts | 90 |
+| Lift bar or bail | No wire rises, or no sector turns | 90 |
+| Pin, probe, bridge or wire of the tens | The lift stops at the tens | 0 |
+| Key or sector of the hundreds | The lift arrives, but the wheel stays | 0 |
+| Key or sector of the tens | The lift passes, but the tens wheel stays | 190 |
+
+Without its relay a carry never leaves the lower bank of P. Without the upper drive, places 16 to 31 of P take no part in a stroke. A [test](../test/mill.test.js) works through these cases.
 
 ## Verification and limits
 

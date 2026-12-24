@@ -3,7 +3,7 @@
 import {columns} from './program.js'
 import {pitch,tooth,rackPreload,rackContact} from './contact.js'
 import {MechanicalFault} from './fault.js'
-import {controls,slide} from './transfer-drive.js'
+import {controls,slide,joined} from './transfer-drive.js'
 import {stopTeeth} from './number.js'
 
 export const store={x:0,z:-96,side:1,teeth:145}
@@ -57,7 +57,7 @@ export function selectTransfer(from,to,restore,remove=[],state=null){
   if(!input||!output||input.bank===output.bank||
     (input.bank===mill && from!=='A')||(output.bank===mill && !['I','J'].includes(to)))
     throw new MechanicalFault(0,from,to,'Invalid transfer selection','selector')
-  return {input,output,restore,remove,...(state?{store:{state,kind:input.bank===store?'read':'write'}}:{})}
+  return {input,output,from,restore,remove,...(state?{store:{state,kind:input.bank===store?'read':'write'}}:{})}
 }
 
 export function millRoute(driver,direction,remove=[],axis='A'){
@@ -65,11 +65,11 @@ export function millRoute(driver,direction,remove=[],axis='A'){
   // their destructive read and restoration on the shared transfer rods.
   const direct=axis==='A'&&(driver==='I'||driver==='J')
   const input=direct?ports.get(driver):{id:driver??'round',bank:mill}
-  return {input,output:ports.get(axis),restore:true,mill:direction,direct,remove}
+  return {input,output:ports.get(axis),from:direct?driver:null,restore:true,mill:direction,direct,remove}
 }
 
 export function transferFrame(s,t){
-  const {input,output,restore}=s.route
+  const {input,output,restore,remove}=s.route
   const {phi}=t
   const drive=controls(s.route,t)
   const sourcePlate=drive.source.seat,targetPlate=drive.receiver.seat
@@ -80,13 +80,16 @@ export function transferFrame(s,t){
     const row=slide(s.route,drive,i,initial)
     const {dx,outward,stop}=row
     const rotation=(port,distance)=>nearInteger((pinionAngle(port,distance)-pinionAngle(port,0))/tooth)
-    const forward=rotation(output,outward)
-    const restored=restore?rotation(input,dx-outward):0
-    const source=nearInteger(stop+rotation(input,outward)+restored)
-    if(source<0||forward<0||forward>stop||Math.abs(dx)>9*pitch+1e-8)
+    // A wheel which is not coupled stays where it is.
+    const from=joined(remove,input.id,i)
+    const forward=joined(remove,output.id,i)?rotation(output,outward):0
+    const spent=from?-rotation(input,outward):0
+    const restored=restore&&from?rotation(input,dx-outward):0
+    const source=nearInteger(stop-spent+restored)
+    if(!remove.length&&(source<0||forward<0||forward>stop)||Math.abs(dx)>9*pitch+1e-8)
       throw new MechanicalFault(phi,input.id,output.id,'Slide beyond stop','interlock')
     if((drive.forward&&!row.stopped)||(drive.back&&!row.home))active++
-    rows.push({...row,forward,restored,source})
+    rows.push({...row,forward,spent,restored,source})
   }
   const digits=rows.slice(0,signRow)
   const label=phi<30?'Select '+input.id+' → '+output.id:phi<60?'Seat clutches':
@@ -101,7 +104,7 @@ export function transferFrame(s,t){
 export function settingRoute(axis,remove=[],state=null){
   const output=ports.get(axis)
   if(output?.bank!==store)throw new MechanicalFault(0,'number',axis,'Invalid number receiver')
-  return {setting:true,output,remove,restore:false,...(state?{store:{state,kind:'load'}}:{})}
+  return {setting:true,output,from:null,remove,restore:false,...(state?{store:{state,kind:'load'}}:{})}
 }
 export function settingFrame(s,t){
   const route=s.setting,port=route.output
@@ -111,7 +114,7 @@ export function settingFrame(s,t){
     // From 180 degrees the friction bars hold each rack where it stopped.
     const stop=stopTeeth(s.numberPress,i,Math.min(180,Math.max(60,t.phi)))??9
     const r=slide(route,drive,i,stop,pitch*stop)
-    const forward=nearInteger((pinionAngle(port,r.outward)-pinionAngle(port,0))/tooth)
+    const forward=joined(route.remove,port.id,i)?nearInteger((pinionAngle(port,r.outward)-pinionAngle(port,0))/tooth):0
     if(forward<0||forward>stop||!Number.isFinite(forward)||port.id!==s.axis)
       throw new MechanicalFault(t.phi,'number',s.axis,'Invalid setting travel')
     rows.push({...r,forward})

@@ -3,6 +3,12 @@
 import {rise} from './control-train.js'
 import {MechanicalFault} from './fault.js'
 
+// How far the fence of the address stands down, in mm. It rests on the bars for
+// the first 2 mm. The last 2 mm press the command rails, with .1 mm of play.
+export const ramp=(a,b,c,d)=>u=>rise(u,a,b)*(1-rise(u,c,d))
+export const fence=u=>2+2*ramp(0,5,355,356)(u)-2*ramp(356,356.75,359.375,360)(u)
+export const plunge=phi=>Math.max(0,fence(phi)-2.1)
+
 export const sequencing=[
   {signal:[0,5,252.5,257.5],press:[5,6.5,251,252.5],tap:[6.5,7.5,250,251],search:[7.5,13,232,250],lock:[13,15,230,232]},
   {signal:[270,271.5,353.5,355],press:[271.5,273,352,353.5],tap:[273,274,350.5,352],search:[274,277.5,345.5,350.5],lock:[277.5,278,345,345.5]}
