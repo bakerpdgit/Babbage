@@ -28,9 +28,16 @@ On the accumulator, a zero pin limits a slide to 12.35 mm. Each of sixteen toes 
 | 180–210°, then 210–222° | Return the lifter before the bail fetches the finger back |
 | 300–315° of the final consuming turn | Lift the sign shoes before erasing the slides. Return the J selector at 345–360° |
 
+## If a part is missing
+
+- **A sign slide, the beam or its pivot:** the crosshead comes to rest between its two lands, and no bolt can enter it.
+- **A toe, the decision bar or its line:** a figure in that place no longer asks for a minus. The result prints without its sign.
+- **The guard line of P or Q:** the result is never rounded up. Without the latch of the rounding bolt it always is.
+- **The core of a bolt:** the crossbar goes on to its full travel instead of stopping after one unit.
+
 ## Verification
 
-Run `node --test test/outputs.test.js test/finish.test.js` for sign combinations, the zero veto, all guard digits, stroke timing, deliberately broken links and displaced meshes. Run `npm run audit:outputs` for the [installed sweep](../audit/outputs.js), or `npm run audit:integrated` for [all eighteen reports](rigging.md#recorded-coverage).
+Run `node --test test/outputs.test.js test/finish.test.js` for sign combinations, the zero veto, all guard digits, stroke timing, lost links and displaced meshes. Run `npm run audit:outputs` for the [installed sweep](../audit/outputs.js), or `npm run audit:integrated` for [all eighteen reports](rigging.md#recorded-coverage).
 
 The dedicated sweep adds 117 parts and checks 6,135 poses. Seven strokes use half-degree sampling. A further 26 use 22 event positions each. The audit also takes twelve samples from each of 43 service cases encountered during a published single pass. There were 196 observations of a crossbar seated at its stop. The counts include repeated configurations.
 

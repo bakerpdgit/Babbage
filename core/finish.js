@@ -2,7 +2,7 @@
 // digit 0 presents land 5 and digit 5 presents land 0. The trip lies
 // midway between lands 4 and 5. The same reversed sense reads ± wheels.
 import {registerDecision,guardEdge,checkDecision,signGate,stopDrive,boltSeat,socketFor} from './outputs.js'
-import {probeDrive} from './rear.js'
+import {probeDrive,reports} from './rear.js'
 import {land,comb} from './comparator.js'
 import {drive,zeroPin,controls,slide,joined} from './transfer-drive.js'
 import {millRoute,pinionAngle,signRow} from './transmission.js'
@@ -19,9 +19,7 @@ export const trip=guardEdge
 function jam(phi,id,reason){
   throw new MechanicalFault(phi,'finish.'+id,'Mill selector',reason,'interlock')
 }
-function need(remove,phi,...ids){
-  for(const id of ids)if(remove.includes('finish.'+id))jam(phi,id,'Mill selector disconnected')
-}
+const lost=(p,id)=>!!p.remove?.length&&p.remove.includes('finish.'+id)
 function angles(axes,which){
   if(which==='signs')return ['I','J'].map(id=>{
     const sign=axes[id].sign
@@ -38,6 +36,8 @@ export function reading(axes,which,remove=[],op){
 }
 function limit(p,i){
   const d=p.start[i]
+  // A feeler which has lost its point meets nothing.
+  if(p.which!=='zero'&&lost(p,p.which==='signs'?['I','J'][i]:p.which))return 2.5
   if(p.which!=='zero')return comb.rest-land((d+5)%10)
   // A pin stops its finger at zero. Otherwise it misses the track and
   // the extra millimetre of movement releases the nonzero catch.
@@ -51,24 +51,22 @@ export function readFrame(p,phi){
   const keep=p.which==='signs'
   const drive=probeDrive(p,phi,false),lane=i=>drive.each[i]??drive.each[0]
   const {travel,lock}=drive
-  const tips=p.start.map((d,i)=>Math.min(lane(i).travel,limit(p,i)))
+  const id=i=>zero?'A':keep?['I','J'][i]:p.which
+  const tips=p.start.map((d,i)=>!reports(p,id(i),zero?i:0)||zero&&lost(p,'zero.'+i)?0:Math.min(lane(i).travel,limit(p,i)))
   const slides=(p.held??tips).map((x,i)=>x*(1-lane(i).clear))
   return {tips,slides,lock,travel,drive,label:phi<30?'Select probes':phi<150?'Press feelers':
     phi<180?'Latch slides':phi<270?'Withdraw feelers':phi<300?'Read latch':keep?'Hold selection':'Reset probes'}
 }
 function verify(p,phi){
-  if(!p.held||p.held.length!==p.start.length||p.held.some((v,i)=>
-      !(Math.abs(v-limit(p,i))<1e-8)))jam(phi,p.which,'Lost selector reading')
+  if(!p.held||p.held.length!==p.start.length||!p.remove?.length&&p.held.some((v,i)=>
+      !(Math.abs(v-limit(p,i))<1e-8)))jam(phi,'probe '+p.which,'Lost selector reading')
 }
 export function readStop(p,phi,axes,choice,swap=false){
   const f=readFrame(p,phi)
-  const sign=p.which==='signs',zero=p.which==='zero'
-  need(p.remove,phi,'drive','clamp','return',p.which)
-  if(sign)need(p.remove,phi,'I','J','difference',...(p.op==='-'?['reverse']:[]))
-  if(zero)for(let i=0;i<16;i++)need(p.remove,phi,'zero.'+i)
-  if(angles(axes,p.which).some((d,i)=>d!==p.start[i]))jam(phi,p.which,'Wheel moved under feeler')
+  const zero=p.which==='zero',place='probe '+p.which
+  if(angles(axes,p.which).some((d,i)=>d!==p.start[i]))jam(phi,place,'Wheel moved under feeler')
   if(phi===180){
-    if(f.travel!==(zero?13:2.5)||f.lock!==1)jam(phi,p.which,'Clamp open')
+    if(f.travel!==(zero?13:2.5)||f.lock!==1)jam(phi,place,'Clamp open')
     p.held=f.tips.slice()
   }
   if(phi===270){
@@ -82,9 +80,9 @@ export function readStop(p,phi,axes,choice,swap=false){
   if(phi===360){
     verify(p,phi)
     const keep=p.which==='signs'
-    if(!p.read||f.drive.each.some(e=>e.travel||e.lock!==Number(keep)||e.clear!==Number(!keep)))jam(phi,p.which,'Incomplete selector cycle')
+    if(!p.read||f.drive.each.some(e=>e.travel||e.lock!==Number(keep)||e.clear!==Number(!keep)))jam(phi,place,'Incomplete selector cycle')
     checkDecision(p,phi)
-    if(p.socket!==socketFor(p,choice,swap,phi))jam(phi,p.which,'Stop latch slipped during withdrawal')
+    if(p.socket!==socketFor(p,choice,swap,phi))jam(phi,place,'Stop latch slipped during withdrawal')
     p.ready=true
   }
 }
@@ -120,9 +118,10 @@ export function stopTravel(p,minus=false){
   const id=minus?'minus':'round'
   if(!p.ready||p.used||p.socket!==id)
     jam(0,id,'Unarmed output stop')
-  need(p.remove,0,id,'stop')
   checkDecision(p,0)
   boltSeat(p,minus,0)
+  // Without the bolt, or without the lug which meets it, the racks run on.
+  if(lost(p,'stop')||p.remove?.includes('output.'+id+'Lug'))return drive.halfStroke
   return stops[id]-(drive.axis+3)
 }
 export function stampStroke(s,remove){

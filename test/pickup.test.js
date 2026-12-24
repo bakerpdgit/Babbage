@@ -6,6 +6,7 @@ import {cams,camAt,indexDrive} from '../core/selector-drive.js'
 import {probe,read} from '../core/pickup.js'
 import {crankAt} from '../core/pack.js'
 import {fixture} from '../audit/transmission.js'
+import {programmes,remove} from '../audit/ablation.js'
 import {setStroke} from '../audit/mill.js'
 import {inspectPickup} from '../audit/pickup.js'
 
@@ -49,16 +50,30 @@ test('division probes J independently and a snapshot during restoration replays 
   assert.deepEqual(m.axes.J,J)
 })
 
-test('each cam, follower, transmission and rack pickup is required in Turbo',()=>{
-  for(const part of [...cams.flatMap(c=>['cam','follower','link'].map(stage=>'control.'+stage+'.'+c.id)),
-    'control.shaft','pickup.gate','pickup.clamp',...['stud','dog','fan','tongue','pushrod'].map(n=>'pickup.'+n+'.13')]){
-    const m=new Machine({remove:[part]})
-    if(part.startsWith('pickup.')||cams.some(c=>!c.shift&&part.endsWith('.'+c.id))){
-      setStroke(m,'0','9999999999999999',false,'P',6)
-    }
-    assert.throws(()=>m.run(),/interrupted/)
-    assert.equal(m.failure.part,part)
-    assert.ok(m.axes.P.digits.every(x=>!x))
+test('a lost link leaves its key at zero, and a lost pad lets every rack run on',()=>{
+  const add=(remove,shift=6)=>{
+    const m=new Machine({remove})
+    setStroke(m,'0','9876543210987654',false,'P',shift)
+    m.advance(360)
+    return [...m.axes.P.digits].reverse().join('')
+  }
+  assert.equal(add([]),'00000000009876543210987654000000')
+  for(const part of ['pickup.gate','pickup.clamp','control.cam.gate','tensioner.clamp','cable.bail','control.link.draw'])
+    assert.equal(add([part]),'0'.repeat(32),part)
+  // Tooth 13 of the operand is the third figure.
+  for(const name of ['stud','dog','fan','tongue','pushrod'])assert.equal(add(['pickup.'+name+'.13']),'00000000009806543210987654000000',name)
+  for(const part of ['drive.I','control.cam.seat','control.link.blade','pulley.blade.I.0'])
+    assert.equal(add([part]),'0'.repeat(10)+'9'.repeat(16)+'0'.repeat(6),part)
+  for(const [part,at] of [['spring.clamp','pickup.keys'],['cable.gate','pickup.dogs'],['spring.draw','crossbar'],['cable.seat','ingress bars'],['returnDrive','crossbar']])
+    assert.throws(()=>add([part]),{part:at},part)
+})
+
+test('each part of the pack which moves the comb is missed',()=>{
+  const config=programmes.carries,good=new Machine(config).run(),like=good.trace.map(t=>t.result)
+  for(const part of [...cams.filter(c=>c.shift&&c.id!=='bolt').flatMap(c=>['cam','follower','link'].map(stage=>'control.'+stage+'.'+c.id)),'control.shaft','drive.index']){
+    const r=remove(new Machine(config),part,0,90,like)
+    assert.equal(r.effect,'acts',part)
+    assert.notEqual(r.at,part)
   }
 })
 

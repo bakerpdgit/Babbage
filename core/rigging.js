@@ -12,28 +12,17 @@ export const spring={
   follower:{free:23,installed:16.6,turns:12,gauge:.18,rate:.75},
   takeup:{free:37,installed:18,turns:22,gauge:.22,rate:.18}
 }
-function missing(remove,phi,id,mate){
-  if(remove?.includes(id))throw new MechanicalFault(phi,id,mate,'Control drive interrupted')
-}
-export function power(shift,phi,port,remove){
-  const phase=packPhase(phi)
-  const {fork,slide}=pilot(shift,port,plunge(phi)/press,remove,phi)
+// A pack stands still if anything between the crank and its shaft is missing,
+// or if the keys have left the fork in the middle.
+const turned=(remove,idle)=>!idle&&!(remove?.length&&['control.shaft','drive.input','drive.fork','drive.collar','route.pack'].some(id=>remove.includes(id)))
+// `port` is where the shuttle goes, and `idle` tells that no pack is coupled.
+export function power(shift,phi,port,remove,idle=false){
+  const turning=turned(remove,idle),phase=turning?packPhase(phi):0
+  const {fork,slide}=pilot(shift,port,turning?plunge(phi)/press:0)
   const lower=Math.abs(fork+throwY)<eps,upper=Math.abs(fork-throwY)<eps
   const branch=Object.keys(shuttleThrow).find(id=>Math.abs(slide-shuttleThrow[id])<eps)??null
-  if(phi>=seating.home&&phi<=360-seating.home){
-    for(const name of ['input','fork','collar',shift?'index':'pickup'])
-      missing(remove,phi,'drive.'+name,'cam pack')
-    if(port){
-      for(const id of ['seat','blade']){
-        missing(remove,phi,'buffer.'+id+'.'+port,'return spring')
-        if(id==='blade')missing(remove,phi,'pulley.blade.'+port+'.0','blade')
-      }
-      missing(remove,phi,'drive.shuttle','ingress')
-      missing(remove,phi,'drive.'+port,'interposer')
-    }
-    if(lower===upper||lower!==shift||branch!==(port??null))
-      throw new MechanicalFault(phi,'drive.fork','cam pack','Conflicting drive selection','interlock')
-  }
+  if(turning&&phi>=seating.home&&phi<=360-seating.home&&(lower===upper||lower!==shift||branch!==(port??null)))
+    throw new MechanicalFault(phi,'cam packs','clutch faces','Conflicting drive selection','interlock')
   return {phase,fork,slide,branch,lower,upper}
 }
 
@@ -80,13 +69,19 @@ export function path(id,points,radius){
   return {id,turns,runs,length:runs.reduce((s,r)=>s+r.length,0)+turns.reduce((s,t)=>s+t.r*Math.PI/2,0)}
 }
 
-export function lineState(route,phi,lift,remove,trim=0){
+// What a missing part leaves of the stroke of a line. The follower pays the
+// line out and the take-up draws it on. So a line which has lost its hold on
+// the follower runs out to the end of its stroke and stays there. Without its
+// take-up, or without the arm at the far end, it moves nothing.
+export function delivered(route,lift,most,remove){
+  const {id}=route,lost=ids=>ids.some(part=>remove.includes(part))
+  if(lost(['tensioner.'+id,'control.link.'+id]))return 0
+  if(lost(['control.follower.'+id,'spring.'+id,'cable.'+id,'adjuster.'+id,...route.turns.map(t=>'pulley.'+t.id)]))return most
+  return lost(['control.cam.'+id])?0:lift
+}
+
+export function lineState(route,phi,lift,trim=0){
   const id=route.id
-  if(remove?.length&&lift){
-    for(const t of route.turns)missing(remove,phi,'pulley.'+t.id,id)
-    for(const name of ['cable','spring','tensioner','adjuster'])
-      missing(remove,phi,name+'.'+id,'control line')
-  }
   const follower=spring.follower.installed-lift
   const takeup=spring.takeup.installed+lift-trim
   const check=(s,length,part)=>{

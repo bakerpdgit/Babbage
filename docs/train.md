@@ -33,11 +33,18 @@ The reset blades stay in place until after clutch release. They withdraw between
 
 Both receiver heads have a lost-motion spring and a small plate. From 150° a [bail](spacers.md#the-two-limits) lets a feeler go in past each plate. If the plate is in the way, the feeler stops and its spacer stays clear of the striker cam. A feeler that has passed its plate stays there when the receiver follows the returning probe, so the trip is not cancelled. The line of a test lifts its striker only through a key, which the command for that test pushes in.
 
-**Keeper and cut-off.** Either the raised terminal wire or the striker pushes the cap up. A cable from the flag then inserts the keeper spacer. The keeper moves under the cap and its side lug raises a dog at a separate valve in the common steam supply. Either keeper can lift this dog. The closing slide passes over a lowered dog without touching the valve stem. When the dog is raised the same slide depresses the stem by 2 mm, closing the series stop. The [steam drive](../core/steam.js) latches off and rejects further admission and stepping pulses. An open connection instead produces an interlock fault. See [reset and overflow](reset.md) for the trial operands and wheel states.
+**Keeper and cut-off.** Either the raised terminal wire or the striker pushes the cap up. A cable from the flag then inserts the keeper spacer. The keeper moves under the cap and its side lug raises a dog at a separate valve in the common steam supply. Either keeper can lift this dog. The closing slide passes over a lowered dog without touching the valve stem. When the dog is raised the same slide depresses the stem by 2 mm, closing the series stop. The [steam drive](../core/steam.js) latches off and rejects further admission and stepping pulses. A connection which is broken leaves the valve open, and the engine then runs past its limit. See [reset and overflow](reset.md) for the trial operands and wheel states.
+
+## If a part is missing
+
+- **Without its cam, shoe, line or spacer** a comb never comes in. Its wheels then find no stop at zero.
+- **Without its return spring** a follower stays up. Its spacer meets it at the next change and cannot get in.
+- **Without the spring at its far end** a comb stays where it was last pushed.
+- **Without the plate of a receiver** its feeler always goes in. The valve then shuts at a figure which is within the limit.
 
 ## Evidence and limits
 
-Run `node --test test/train.test.js` for the [fault and replay tests](../test/train.test.js). They interrupt the shaft, bearing, followers, spacers, cables, springs, pickups, keeper outputs, dog and valve. They also displace rendered components to check that the inspection detects the change.
+Run `node --test test/train.test.js` for the [fault and replay tests](../test/train.test.js). They take out the shaft, bearing, followers, spacers, cables, springs, pickups, keeper outputs, dog and valve, and check what follows. They also displace rendered components to check that the inspection detects the change.
 
 Run `npm run audit:train` for the [combined inspection](../audit/train.js) and `npm run audit:integrated` for [the full set of reports](rigging.md#recorded-coverage). This mechanism spans the upper and steam assemblies, so it has its own inventory. The inspection uses the full engine view, including the valve cheek hidden in the close-up.
 

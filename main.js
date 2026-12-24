@@ -530,7 +530,7 @@ function transferPanel(){
       const driver=turn?.entry?selection('+-*/'[turn.lane-1])+' key':name(m.barrel.command)
       title=turn?driver+' → '+(turn.to===null?'Await test':name(turn.to)):
         m.barrel.command?driver+' held':'Barrel at home'
-      detail=turn?b.label+' · '+(b.seat===1?b.bits.toString(2).padStart(16,'0'):
+      detail=turn?b.label+' · '+(b.seat===1?b.bits.toString(2).padStart(15,'0'):
         'Bolt '+(4*b.bolt).toFixed(1)+' mm · '+(b.position*11.25).toFixed(1)+'°'):
         m.barrel.command?'Waiting for the second operand':'Choose Seat key '+two(shown())+' to follow the selector'
       if(driveView()){
@@ -570,7 +570,7 @@ function transferPanel(){
         else if(view==='decoder'){
           const r=b.register
           detail=r.depth===0?'Fences lifted · Changing slides':
-            'Command '+r.drops[0]+' · Next '+r.drops[1]+' · Alternate '+r.drops[2]
+            'Command '+r.drops[0]+' · Next '+r.drops[1]+' · Alternate '+(r.drops[2]<0?'none':r.drops[2])
         }else if(view==='ratioLever')detail='Pickup '+d.pickup.toFixed(3)+' mm · Beam '+(d.tilt*180/Math.PI).toFixed(1)+'° · Radius '+d.radius.toFixed(3)+' mm'
         else if(view==='bankLever')detail='Early '+d.rails[0].toFixed(2)+' mm · Late '+d.rails[1].toFixed(2)+' mm'
         else if(view==='barrelRods')detail='Comb '+d.outputs.comb.toFixed(2)+' mm · Bolt '+d.outputs.bolt.toFixed(2)+' mm'

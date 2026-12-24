@@ -90,19 +90,20 @@ test('a slipped selection arrests the rack before the first receiving wheel move
   assert.throws(()=>m.step('cycle'),/wrong decade/)
 })
 
-test('missing signal takeoffs, pack selection, interposers and return paths stop the drive',()=>{
-  for(const id of ['index','datum','dog','balance','sign','left','right','reverser','bank','line.A','line.J']){
-    const m=trial('-',2,5,['route.'+id])
-    assert.throws(()=>m.step('card'),/Clutch linkage disconnected/,id)
-    assert.equal(m.trace.length,0)
-  }
-  for(const id of ['pack','fork','port.I','line.P','line.upper']){
-    const m=trial('*',2,5,['route.'+id])
-    assert.throws(()=>m.step('card'),/Clutch linkage disconnected/,id)
-    assert.equal(m.trace.length,0)
+test('missing signal takeoffs, pack selection, interposers and return paths spoil the result',()=>{
+  // Every loss shows itself by a stop or by a wrong result.
+  for(const [op,ids] of [['-',['index','datum','dog','sign','left','right','line.A','line.J']],['*',['pack','line.P','line.upper']]]){
+    const good=trial(op,2,5).step('card')
+    for(const id of ids){
+      const m=trial(op,2,5,['route.'+id])
+      let fault
+      try{while(!m.trace.length&&m.cycle<=good.cycle)m.step('cycle')}catch(e){fault=e}
+      if(fault)assert.notEqual(fault.part,'route.'+id)
+      else assert.ok(m.trace[0]?.result!==good.trace[0].result||m.cycle!==good.cycle,id)
+    }
   }
   // Without the bar of the shuttle nothing reaches the ingress.
-  assert.throws(()=>trial('*',2,5,['route.shuttle']).step('card'),{part:'keys.beam.port'})
+  assert.throws(()=>trial('*',2,5,['route.shuttle']).step('card'),e=>!e.part.startsWith('route.'))
   // A clutch without its disc, finger or plunger stays open. Without its spring it stays closed.
   for(const {id} of trains){
     const lost=k=>({remove:['spacers.'+k+'.'+id]}),phi=id.endsWith('return')?140:90

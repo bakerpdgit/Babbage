@@ -41,15 +41,33 @@ test('a shifted operand seats on the correct physical stops in both banks',()=>{
   }
 })
 
-test('missing indexing, probing and stop links interrupt Turbo even after warming the detent cache',()=>{
-  new Machine().run()
-  for(const id of ['clutch','pinion','shaft','rack','bolt','carrier','bail','lock','zero',
-    'key.13','shoe.31','counter']){
-    const part='decade.'+id,m=new Machine({remove:[part]})
-    assert.throws(()=>m.run(),/Selector path interrupted/)
-    assert.equal(m.failure.part,part)
-    assert.equal(m.done,false)
+test('a lost shoe, key or comb sends the racks too far or stops them short',()=>{
+  const add=(id,digits='9876543210987654')=>{
+    const m=new Machine({remove:id?['decade.'+id]:[]})
+    setStroke(m,'0',digits,false,'P',8)
+    m.advance(360)
+    return [...m.axes.P.digits].reverse().join('')
   }
+  assert.equal(add(),'00000000987654321098765400000000')
+  assert.equal(add('carrier'),'0'.repeat(32))
+  assert.equal(add('bail'),'0'.repeat(32))
+  assert.equal(add('lock'),'9'.repeat(32))
+  assert.equal(add('key.13'),'00000000980654321098765400000000')
+  assert.equal(add('shoe.31'),'90000000987654321098765400000000')
+})
+
+test('a comb which nothing carries falls to the bottom and one which nothing drives stays',()=>{
+  const lift=(from,to,...remove)=>{
+    const s={lift:8*from,shift:to,remove}
+    return [180,360].map(phi=>shiftFrame(s,phi).lift/8)
+  }
+  assert.deepEqual(lift(3,7,'none').at(-1),7)
+  for(const id of ['clutch','shaft','pinion','rack'])assert.deepEqual(lift(3,7,'decade.'+id),[0,0],id)
+  assert.equal(lift(3,7,'decade.bolt')[1],0)
+  assert.equal(lift(3,7,'cable.bolt')[1],0)
+  for(const id of ['control.cam.index','cable.index','drive.input'])assert.deepEqual(lift(3,7,id),[3,3],id)
+  assert.throws(()=>shiftFrame({lift:24,shift:7,remove:['control.cam.bolt']},120),{part:'decade.comb'})
+  assert.throws(()=>shiftFrame({lift:24,shift:7,remove:['cable.clutch']},330),{part:'decade.comb'})
 })
 
 test('a displaced key cannot reuse a cached detent or advance a single wheel',()=>{

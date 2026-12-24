@@ -132,11 +132,10 @@ test('a tenth subtraction is blocked by Q at nine before the remainder can move'
 })
 
 test('missing links, a displaced wheel or a lost clamp prevent a count',()=>{
-  for(const part of ['head','zero','nine','return','clamp','dog','bolt']){
-    const m=new Machine({remove:['counter.'+part]})
-    assert.throws(()=>m.run(),/Counter linkage interrupted/)
-    assert.equal(m.failure.part,'counter.'+part)
-  }
+  for(const [part,why] of [['head',/Invalid counter reading/],['nine',/Invalid counter reading/],['clamp',/Premature reading/],['bolt',/Counter beyond stop/]])
+    assert.throws(()=>new Machine({remove:['counter.'+part]}).run(),why,part)
+  // Without its slide no place of the divisor shows a nought.
+  assert.notEqual(new Machine({remove:['counter.zero']}).step('card').trace[0].result,new Machine().step('card').trace[0].result)
   // Without its pin a wheel lets both feelers through, whatever it shows.
   for(const [axis,part] of [['J','zeroPin.J.0'],['Q','counter.Q.0']])for(const digit of [0,4,9]){
     const sound=new Machine(),bare=new Machine({remove:[part]}),seen=x=>{sense(x,axis,0,digit);x.advance(180);return x.view.counter.state}

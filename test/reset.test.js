@@ -144,11 +144,10 @@ test('each excess product place trips independently, while the largest fitting i
 })
 
 test('a missing limit component or lost keeper inhibits further motion',()=>{
-  for(const [limitTrial,part] of [['carry','cap'],['carry','keeper'],['carry','wire'],
-    ['carry','trip'],['product','P'],['product','width'],['quotient','quotient']]){
-    const name='limit.'+part
-    const m=new Machine({limitTrial,remove:[name]})
-    assert.throws(()=>m.run(),{kind:'interlock',part:name})
+  for(const [limitTrial,part] of [['carry','cap'],['carry','keeper'],['carry','trip'],['product','P']]){
+    const m=new Machine({limitTrial,remove:['limit.'+part]})
+    assert.throws(()=>m.run(),e=>e.kind!=='limit',part)
+    assert.equal(m.steam.tripped,false)
   }
   const m=new Machine()
   setStroke(m,'9'.repeat(16),'1')

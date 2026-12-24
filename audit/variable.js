@@ -114,11 +114,9 @@ export function inspectPress(v,p,f,phi,stats,capture=phi===270){
   const front=frames.get('Extraction plate').max.z,back=frames.get('Spring bed').min.z
   near(back-front,6,'Spring cavity')
   for(const side of [-1,1]){
-    const heel=frames.get('Keeper '+side),rail=frames.get('Slide '+side)
-    near(heel.min.z,front+4,'Withdrawal keeper')
+    const rail=frames.get('Slide '+side)
     near(rail.min.z,front-.5,'Slide')
     near(rail.max.z,back+1,'Slide')
-    if(heel.min.z<lock.max.z-eps)throw Error('Detent fouled')
   }
   const turning=phi>60&&phi<180
   // The variable pins stay in the outgoing sheet until its next turn.
@@ -153,13 +151,13 @@ export function inspectPress(v,p,f,phi,stats,capture=phi===270){
     }
   }
   const bits=[]
-  for(const [i,{x,y}] of points.entries()){
+  for(const [i,{x,y,at}] of points.entries()){
     const pin=pins(i),ring=rings(i),spring=springs(i),tail=tails(i)
     for(const a of [pin,ring,spring,tail]){
       near(a.x,x,'Pin column '+i);near(a.y,y,'Pin row '+i)
     }
     const stem=length*pin.length
-    near(stem,v.bankStops||v.selector&&i>=6?38:26,'Stem length '+i)
+    near(stem,v.bankStops||v.selector?38:26,'Stem length '+i)
     const tip=pin.z-stem/2
     for(const plate of plates)clears(plate.holes[i],x-plate.x,y-plate.y,paper.pin,'guide '+i)
     if(tip>plates[0].z||tail.z-.22<back+1)throw Error('Unguided pin '+i)
@@ -171,7 +169,7 @@ export function inspectPress(v,p,f,phi,stats,capture=phi===270){
     if(turning&&tip<=sweep)throw Error('Pin in hinge orbit '+i)
     if(engaged){
       const hole=sheet.holes.slice(2).find(h=>Math.hypot(h.x+sheet.x-x,h.y+sheet.y-y)<.5)
-      if(!!hole!==holes[i])throw Error('Punch mismatch '+i)
+      if(!!hole!==holes[at])throw Error('Punch mismatch '+i)
       if(hole){
         clears(hole,x-sheet.x,y-sheet.y,paper.pin,'paper '+i)
         clears(face.holes[i+2],x-face.x,y-face.y,paper.pin,'prism relief '+i)
@@ -180,7 +178,7 @@ export function inspectPress(v,p,f,phi,stats,capture=phi===270){
       near(tip,Math.max(front-15,hole?0:stop),'Pin contact '+i)
       if(capture){
         bits.push(tip<face.z)
-        if(bits[i]!==p.held[i])throw Error('Latch disagrees with pin '+i)
+        if(bits[i]!==p.held[at])throw Error('Latch disagrees with pin '+i)
         if(bits[i])stats.passed=(stats.passed??0)+1
         else stats.stopped=(stats.stopped??0)+1
       }
@@ -279,7 +277,7 @@ export function auditVariable(step=.5){
   const edited=new Machine({corrected:true})
   while(edited.stroke.reader?.number!==4)edited.step('cycle')
   sample(edited,true)
-  if(stats.full!==4||stats.cases!==121||stats.passed+stats.stopped!==120*stats.cases)
+  if(stats.full!==4||stats.cases!==121||stats.passed+stats.stopped!==engine.readers.variable.points.length*stats.cases)
     throw Error('Incomplete variable reader coverage')
   return stats
 }

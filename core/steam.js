@@ -21,7 +21,9 @@ export function enginePose(phi){
     leverage:Math.abs(cylinders[0].arm)+Math.abs(cylinders[1].arm)}
 }
 
-const path=['regulator','manifold','rearRod','frontRod','crank','bearings','flywheel','shaft','cones','spindle','indexer']
+// A missing pipe, or a cylinder open at one end, lets the pressure go. Any
+// other missing link leaves the spindle at rest.
+const steamway=['regulator','manifold','rearRod','frontRod'],train=['crank','bearings','shaft','cones','spindle','indexer']
 export class SteamDrive {
   constructor(remove=[]){
     this.remove=remove
@@ -38,10 +40,13 @@ export class SteamDrive {
   close(){this.valve=0}
   // The series trip remains seated even when the operator calls for
   // admission. Manual barring and pin release are in limits.js.
+  // The pin behind the stem holds the valve shut. The flywheel then carries
+  // the shaft on to its rest.
   trip(stroke,coast=0){
-    if(stroke>=2){
+    const holds=!['tripPin','pinGuide','pinSpring'].some(k=>this.remove.includes('train.'+k))
+    if(stroke>=2&&holds){
       this.tripped=true
-      this.coast=coast
+      this.coast=this.remove.includes('steam.flywheel')?0:coast
       this.close()
     }
     return this.tripped
@@ -85,13 +90,13 @@ export class SteamDrive {
       this.coast-=angle
       return angle
     }
-    if(this.tripped)throw new MechanicalFault(phi,'train.valve','steam pipe','Trip valve shut','interlock')
+    if(this.tripped)throw new MechanicalFault(phi,'steam supply','engine','Trip valve shut','interlock')
     const admission=pulse?1:Math.min(this.valve,opening)
     if(!admission)return 0
-    for(const part of path)if(this.remove.includes('steam.'+part))
-      throw new MechanicalFault(phi,'steam.'+part,'input spindle','Steam transmission interrupted')
-    const effort=enginePose(phi).leverage*this.pressure*admission
-    if(!(effort>0))throw new MechanicalFault(phi,'steam.pressure','crank','No driving effort','interlock')
+    const lost=list=>list.some(part=>this.remove.includes('steam.'+part))
+    const effort=lost(steamway)?0:enginePose(phi).leverage*this.pressure*admission
+    if(!(effort>0))throw new MechanicalFault(phi,'steam pressure','crank','No driving effort','interlock')
+    if(lost(train))throw new MechanicalFault(phi,'input spindle','engine','The engine turns nothing','interlock')
     const crank=-degrees*admission
     // A friction pair, with no slip at the common generator.
     return -(crank*bed.pitch)/bed.pitch

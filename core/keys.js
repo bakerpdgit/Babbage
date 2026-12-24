@@ -66,7 +66,7 @@ export function free(r,q,remove=[]){
 // What the late blades say once the readings are clamped.
 export function answered(id,p){
   const {remove=[]}=p,at=stand({divisor:p.divisor},{digit:p.blocked===false,
-    home:thrown(Number.isFinite(p.latch)?verdict(p.latch)!==0:!!p.exit,!!p.last,remove)},remove)
+    home:thrown(Number.isFinite(p.latch)?(p.order?p.order.notch:verdict(p.latch))!==0:!!p.exit,!!p.last,remove)},remove)
   return allows(id,at,k=>late.includes(k))
 }
 
@@ -75,7 +75,6 @@ export function answered(id,p){
 // it turns with it and moves the fork of the cam packs. The second lies between
 // I and the subtraction, and reaches far beyond I. Its end moves the shuttle one
 // way for I and the other way for the subtraction.
-const jam=(phi,id,reason)=>{throw new MechanicalFault(phi,'keys.'+id,'command plungers',reason,'interlock')}
 export function packs(r,remove=[]){
   const has=(...ids)=>!ids.some(k=>lost(remove,k)),key=(id,arm)=>r[id]&&(!arm||has(arm))?press:0
   const tilt=has('beam.pack','spring.pack','wire.pack')?key('pick')-key('shift','arm.shift'):0
@@ -84,8 +83,10 @@ export function packs(r,remove=[]){
   const slide=!has('beam.port','wire.port')||remove.includes('route.shuttle')?0:has('spring.port')?b*overhang-a*(1+overhang):-press
   return {fork:Math.sign(tilt),port:Object.keys(shuttleThrow).find(k=>Math.abs(shuttleThrow[k]-slide)<1e-9)??null}
 }
-// A stroke must find the pack and the ingress which it needs, and no other.
+// A stroke must find no other pack or ingress than the one it needs. If it
+// finds none at all, the pack stands still or the pads miss the plungers.
 export function coupled(packed,fork,port){
-  if(packed.fork!==fork)jam(5,'beam.pack',fork?'No cam pack coupled':'Cam pack coupled to a stroke without a stop')
-  if(fork>0&&packed.port!==port)jam(5,'beam.port','Shuttle stands at the wrong ingress')
+  if(packed.fork&&packed.fork!==fork)throw new MechanicalFault(5,'cam packs','fork','Cam pack coupled to a stroke of another kind','interlock')
+  if(fork>0&&packed.port&&packed.port!==port)throw new MechanicalFault(5,'ingress bars','shuttle','Shuttle stands at the wrong ingress','interlock')
+  return {...(packed.fork===fork?{}:{idle:true}),...(fork>0&&packed.port!==port?{port:null}:{})}
 }

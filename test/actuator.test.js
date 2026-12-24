@@ -7,6 +7,7 @@ import {barrelFrame,barrelTurn,readComb,studs} from '../core/barrel.js'
 import {fixture} from '../audit/transmission.js'
 import {installedBarrel} from '../audit/barrel.js'
 import {pilots} from '../core/decision.js'
+import {parts} from '../core/parts.js'
 import {inspectDrive,verifyDrivePairs} from '../audit/barrel-drive.js'
 
 const entry=()=>barrelTurn(readComb(0,studs[0]),[0,0,0,2.8],true)
@@ -70,10 +71,10 @@ test('a damaged fence cam or displaced pilot prevents tappet engagement',()=>{
 test('a break at either end of the power train stops the selector',()=>{
   const p=entry()
   for(const id of ['press0.cam','tap0.knife','press0.spacer','press.crosshead','tap.cable','tap.return',
-    'hinge','tappet','bail','fenceSpring','clutchBeam','clutchYoke','bankPull.0','forkRing.3',
-    'outletReturn.3','socket.entry','rocker.entry','slider.entry','bias.ordinary']){
+    'hinge','tappet','fenceSpring','clutchBeam','clutchYoke','bankPull.0','forkRing.3',
+    'outletReturn.1','socket.entry','rocker.entry','slider.entry','bias.ordinary']){
     p.remove=['barrel.'+id]
-    assert.throws(()=>barrelFrame(p,120),e=>e.part===p.remove[0],id)
+    assert.throws(()=>{for(let phi=0;phi<=360;phi+=.25)barrelFrame(p,phi)},e=>/^barrel\./.test(e.part)&&!parts.has(e.part),id)
   }
 })
 

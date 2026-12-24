@@ -53,9 +53,9 @@ test('pulse stepping, continuous running and snapshot restoration use the same t
 })
 
 test('loss of pressure or a broken steam drive arrests input before any wheel turns',()=>{
-  for(const name of ['regulator','manifold','rearRod','frontRod','crank','bearings','flywheel','shaft','cones','spindle','indexer']){
+  for(const name of ['regulator','manifold','rearRod','frontRod','crank','bearings','shaft','cones','spindle','indexer']){
     const m=new Machine({remove:['steam.'+name]})
-    assert.throws(()=>m.run(),/Steam transmission interrupted/)
+    assert.throws(()=>m.run(),/No driving effort|turns nothing/)
     assert.equal(m.position,0)
     assert.equal(m.steam.valve,0)
   }

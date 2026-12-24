@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Machine} from '../core/machine.js'
-import {power,lineState,spring} from '../core/rigging.js'
+import {power,lineState,spring,delivered} from '../core/rigging.js'
+import {programmes} from '../audit/ablation.js'
 import {seating,packPhase,crankAt} from '../core/pack.js'
 import {cams,routes} from '../core/selector-drive.js'
 import {fixture} from '../audit/transmission.js'
@@ -63,19 +64,28 @@ test('all main lines retain tension and knife contact through maximum travel',()
     }
   }
   const route=routes[2]
-  assert.throws(()=>lineState(route,180,12.8,[],-8),/Lost preload/)
-  assert.throws(()=>lineState(route,0,0,[],14),/Spring bound/)
-  assert.throws(()=>lineState(route,0,0,[],9),/Lost preload/)
+  assert.throws(()=>lineState(route,180,12.8,-8),/Lost preload/)
+  assert.throws(()=>lineState(route,0,0,14),/Spring bound/)
+  assert.throws(()=>lineState(route,0,0,9),/Lost preload/)
 })
 
-test('broken lines, take-ups, selectors and branch springs arrest the commanded stroke',()=>{
-  for(const id of ['drive.input','drive.collar','drive.fork','drive.index','drive.pickup',
-    'drive.shuttle','drive.I','drive.J','pulley.blade.I.0','buffer.blade.J','buffer.seat.I',
-    'pulley.index.2','pulley.bail.4','cable.seat','spring.lock','tensioner.gate','adjuster.draw']){
-    const m=new Machine({remove:[id]})
-    assert.throws(()=>m.run(),/interrupted/)
-    assert.equal(m.failure.part,id)
-    assert.equal(m.done,false)
+test('a line runs out when it breaks and stops short without its take-up',()=>{
+  const route=routes[7],most=cams[7].throwMm,ends=remove=>[0,most].map(x=>delivered(route,x,most,remove))
+  assert.equal(route.id,'clamp')
+  assert.deepEqual(ends([]),[0,most])
+  for(const id of ['cable.clamp','adjuster.clamp','spring.clamp','control.follower.clamp','pulley.clamp.3'])assert.deepEqual(ends([id]),[most,most],id)
+  for(const id of ['tensioner.clamp','control.link.clamp','control.cam.clamp'])assert.deepEqual(ends([id]),[0,0],id)
+  assert.deepEqual(ends(['cable.bail']),[0,most])
+})
+
+test('broken lines, take-ups, selectors and branch springs spoil the commanded stroke',()=>{
+  // What goes out of place is at fault, never the lost part.
+  const at={'drive.input':'counter.J','drive.collar':'counter.J','drive.fork':'counter.J','buffer.blade.I':'zero blades','buffer.seat.I':'I.source',
+    'pulley.bail.4':'counter.dog','cable.seat':'ingress bars','spring.lock':'decade.shoes','tensioner.gate':'counter.dog','adjuster.draw':'crossbar'}
+  for(const [id,part] of Object.entries(at)){
+    const m=new Machine({...programmes.carries,remove:[id]})
+    assert.throws(()=>m.run(),{part},id)
+    assert.ok(m.cycle<60,id)
   }
 })
 

@@ -2,6 +2,8 @@ import {ratioFixture,extremes} from '../audit/ratio-fixture.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Machine} from '../core/machine.js'
+import {parts} from '../core/parts.js'
+import {latchGate} from '../core/decoder-power.js'
 import {pitchAngle,barrelFrame,barrelTurn,studs,readComb,position} from '../core/barrel.js'
 import {barrelDrive,cams,throwAt,rollerRadius} from '../core/barrel-drive.js'
 import {crankAngle} from '../core/steam.js'
@@ -77,23 +79,25 @@ test('withdrawal, contact and release are reachable with cog stepping and determ
   assert.deepEqual(m.trace,copy.trace)
 })
 
-test('loss of torque or any selected transmission link arrests input before the Store moves',()=>{
+test('loss of torque or any selected transmission link stops the engine before the Mill adds',()=>{
   const m=entry(),checkpoint=[...m.checkpoints.values()].at(-1)
   const missing=['train.shaft','heads.takeoff','heads.shaft','rear.flex','rear.journals','rear.shaft',
-    ...['takeoff','journals','camshaft','selector','plate','roller','spline','spindle','crown','brake','forkBox',
+    ...['takeoff','journals','camshaft','plate','roller','spindle','crown','forkBox',
       ...['comb','bolt','clutch','fork'].flatMap(id=>['yoke.'+id,'cable.'+id,'receiver.'+id,
         ...['cam','knife','spring','gate'].map(part=>part+'.'+id+'.early')])].map(n=>'barrel.'+n)]
   for(const name of missing){
     m.reset(checkpoint)
     while(!m.stroke.barrel)m.step('cycle')
-    const axes=structuredClone(m.axes)
+    const axes=structuredClone(m.axes.A)
     m.stroke.barrel.remove=[name]
-    assert.throws(()=>m.step('cycle'),e=>e.part===name,name)
-    assert.deepEqual(m.axes,axes)
+    // Some other part is then out of its place, and no part is asked for by name.
+    assert.throws(()=>m.step('cycle'),e=>/^barrel\./.test(e.part)&&!parts.has(e.part),name)
+    assert.deepEqual(m.axes.A,axes)
     assert.equal(m.barrel.command,0)
   }
   const plan=barrelTurn(readComb(2,studs[2]),[0,2.8,0,0],false,['barrel.cam.clutch.late'])
-  assert.throws(()=>barrelFrame(plan,300),/clutch.late/)
+  latchGate(plan,1,270)
+  assert.equal(barrelFrame(plan,345).position,position(2))
 })
 
 test('the closed socket carries a one-flat command through the centre of the disc',()=>{

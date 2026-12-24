@@ -52,7 +52,7 @@ export function registerSlides(p,phi,bank,drive,full,geared,lifts){
   datum+=a*play
   pickup+=b*play
   const stops=lanes.map(l=>l.stops[bank])
-  const push=side=>lost(n+(side?'.bail':'.driver'))||lost(n+'.blade.'+side)||lost(n+'.spring.'+side)?0:strokes[bank]
+  const push=side=>lost(n+(side?'.bail':'.driver'))||lost(n+'.blade.'+side)||lost(n+'.spring.'+side)||lost('scale')||side&&lost('crossSlide')?0:strokes[bank]
   const upper=nearest(stops,-datum)
   const high=enter(push(0),datum+upper,!lost(n+'.leaf.0'))
   datum=high.error-upper

@@ -26,46 +26,48 @@ export const selectorCuts=cuts.flatMap(([kind,h,x,step,w])=>sequencing.map((seq,
 function jam(phi,id,message){
   throw new MechanicalFault(phi,'barrel.'+id,'selector power',message,'interlock')
 }
-export function proveActuator(p,phi){
-  const bank=Number(p.late)
-  const need=id=>{if(p.remove.includes('barrel.'+id))jam(phi,id,'Broken selector actuator')}
-  for(const id of ['press','tap']){
-    for(const part of ['cam','knife','spacer'])need(id+bank+'.'+part)
-    for(const part of ['crosshead','cable','return'])need(id+'.'+part)
-  }
-  for(const id of ['hinge','tappet','bail','fenceSpring','clutchBeam','clutchYoke','bankPull.'+bank])need(id)
-  for(let i=0;i<4;i++)need('forkRing.'+i)
-  if(p.gate!=null)need('outletReturn.'+p.gate)
-  if(p.pilot)for(const part of ['socket','rocker','slider'])need(part+'.'+p.pilot.source)
+const lost=(p,...ids)=>!!p?.remove.length&&ids.some(id=>p.remove.includes('barrel.'+id))
+// What reaches the pilots from a pair of discs. Without its spring the
+// crosshead stays up.
+function reaches(p,kind,bank,phi,v,most){
+  if(!lost(p,...['cam','knife','spacer'].map(k=>kind+bank+'.'+k),kind+'.crosshead',kind+'.cable'))
+    return lost(p,kind+'.return')&&phi>=sequencing[bank][kind][1]?most:v
+  return 0
 }
 
 // The two bank rods pull opposite ends of one push-pull line.
 // Two slots on a common beam reduce ±4 mm to ±0.3 mm. A sun is
 // driven only when the sleeve face actually meets a change wheel.
-export function clutchFrame(rails,phi){
-  if(rails[0]&&rails[1])jam(phi,'clutchBeam','Opposed bank pulls')
-  const pull=rails[1]-rails[0],angle=Math.atan2(pull,40)
+export function clutchFrame(rails,phi,p){
+  if(rails[0]&&rails[1])jam(phi,'pitch clutch','Opposed bank pulls')
+  const broken=lost(p,'clutchBeam','clutchYoke','pitchSleeve','forkRing.0','forkRing.1','forkRing.2','forkRing.3')
+  const pull=broken?0:(lost(p,'bankPull.1')?0:rails[1])-(lost(p,'bankPull.0')?0:rails[0]),angle=Math.atan2(pull,40)
   const shift=3*Math.tan(angle)
   const gaps=[.3+shift,.3-shift]
-  if(Math.min(...gaps)<-1e-9)jam(phi,'clutchYoke','Sleeve overtravel')
+  if(Math.min(...gaps)<-1e-9)jam(phi,'pitch clutch','Sleeve overtravel')
   const seat=gaps.findIndex(g=>Math.abs(g)<1e-10)
   return {angle,shift,pull,seat}
 }
 
-export function actuation(phi,gear,bank){
-  const rails=[0,1].map(i=>i===bank?2*Math.max(0,gear.depth-2):0)
-  const clutch=clutchFrame(rails,phi)
+export function actuation(phi,gear,bank,p){
+  const rails=[0,1].map(i=>i===bank&&!lost(p,'bank.'+i)?2*Math.max(0,gear.depth-2):0)
+  const clutch=clutchFrame(rails,phi,p)
   const lifts=gear.auxiliary
   const cross=lifts.map((v,i)=>{
     const travel=rails[i%2]
-    if(v&&travel&&travel!==4)jam(phi,'spacer','Loaded selector spacer')
+    if(v&&travel&&travel!==4)jam(phi,'spacers','Loaded selector spacer')
     return travel===4?v:0
   })
-  const press=cross[0]+cross[1],tap=cross[2]+cross[3],locks=cross.slice(4)
-  if(press<0||press>.5||tap<0||tap>.25)jam(phi,'tappet','Selector cam overtravel')
-  if(tap&&press!==.5)jam(phi,'tappet','Tappet descending before fence seat')
+  let press=cross[0]+cross[1],tap=cross[2]+cross[3]
+  const locks=cross.slice(4)
+  if(p?.remove.length&&bank>=0&&rails[bank]===4){
+    press=lost(p,'hinge')?0:reaches(p,'press',bank,phi,press,.5)
+    tap=reaches(p,'tap',bank,phi,tap,.25)
+  }
+  if(press<0||press>.5||tap<0||tap>.25)jam(phi,'tappets','Selector cam overtravel')
+  if(tap&&press!==.5)jam(phi,'tappets','Tappet descending before fence seat')
   const rock=-Math.atan2(press,1),pitch=Math.atan2(tap,1.5)
-  const lift=12*Math.tan(pitch)
-  if((press||tap||locks.some(Boolean))&&clutch.seat!==bank)jam(phi,'clutchBeam','Unseated pitch clutch')
+  const lift=lost(p,'tappet')?0:12*Math.tan(pitch)
+  if((press||tap||locks.some(Boolean))&&clutch.seat!==bank)jam(phi,'pitch clutch','Unseated pitch clutch')
   return {clutch,cross,press,tap,locks,rock,pitch,lift}
 }

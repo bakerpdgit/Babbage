@@ -41,10 +41,10 @@ test('only the long pin under the punch admits its Mill sequence',()=>{
 
 test('blank, double, blocked and out-of-register cards stop before the Store moves',()=>{
   for(const [damage,reason] of [
-    [p=>p.holes[9]=false,/Exactly one/],[p=>p.holes[7]=true,/Exactly one/],
-    [p=>p.remove=['operation.block.9'],/Exactly one/],
-    [p=>p.prior=2,/out of step/],[p=>p.holes[0]=true,/out of step/],[p=>p.offset=.6,/out of register/],
-    [p=>p.remove=['operation.stuck.9'],/Trapped pin/]
+    [p=>p.holes[3]=false,/Exactly one/],[p=>p.holes[1]=true,/Exactly one/],
+
+    [p=>p.prior=2,/out of step/],[p=>p.offset=.6,/out of register/],
+    [p=>p.remove=['operation.stuck.3'],/Trapped pin/]
   ]){
     const m=atFour(),before=structuredClone(m.axes)
     damage(m.stroke.operation)
@@ -55,12 +55,23 @@ test('blank, double, blocked and out-of-register cards stop before the Store mov
 })
 
 test('every break in the operation key path arrests the selection',()=>{
-  for(const part of ['reset','release','prism','guide','detent','withdrawal','pin.9',
-    'spring.9','wing.3','key.3','keeper','guides','output.3']){
-    const m=atFour(),p=m.stroke.operation
-    p.remove=['operation.'+part]
-    assert.throws(()=>m.step('cycle'),e=>e.part==='operation.'+part)
+  // Nothing asks for the lost part, nor for the key. The card is not read, or
+  // no entry pin goes in, and the lock tongue then holds the disc back.
+  const fit=id=>{const m=atFour();m.config.remove=m.stroke.operation.remove=['operation.'+id];return m}
+  for(const [lost,part] of [['detent','operation.card'],['withdrawal','operation.pins'],['block.3','barrel.disc yoke'],['guide','barrel.disc yoke'],
+    ['pin.3','barrel.disc yoke'],['spring.3','barrel.disc yoke'],['wing.3','barrel.disc yoke'],['key.3','barrel.disc yoke'],
+    ['keeper','barrel.disc yoke'],['output.3','barrel.disc yoke']]){
+    const m=fit(lost)
+    assert.throws(()=>m.step('card'),{part},lost)
     assert.equal(m.trace.length,3)
+  }
+  // With no paper in the way, or with the last key still in, two keys stand
+  // in. The gauge stops at the pin of the last of them.
+  for(const lost of ['prism','link.5','reset']){
+    const m=fit(lost)
+    m.step('cycle')
+    assert.ok(m.operation.keys.filter(Boolean).length>1,lost)
+    assert.equal(m.card.op,'/')
   }
   const m=atFour()
   m.step('cycle')
@@ -89,7 +100,7 @@ test('the installed selector detects collisions, displaced contacts and lost out
   engine.update(m,true,'engine')
   inspectOperation(engine,m)
   const v=engine.readers.operation
-  assert.equal(v.links[4].card.geometry.parameters.shapes.holes.length,4)
+  assert.equal(v.links[4].card.geometry.parameters.shapes.holes.length,3)
   for(const [name,axis,delta] of [['Wing 3','z',.25],['Dog 3','z',.1],['Latch bar','z',-.2],
     ['Key 1','x',.2],['Return comb','z',.1],['Output 3','z',.2],['Guide 55.7 -1','y',.4]]){
     const o=v.selector.parts.get(name)

@@ -82,28 +82,32 @@ test('guard cables admit one interposer across the turn boundary, with no shift 
   assert.throws(()=>readStop(p,360,axes),/Stop latch slipped/)
 })
 
-test('broken linkages block the selected path before output',()=>{
+test('a broken linkage puts the crosshead off its land or gives the wrong answer',()=>{
   const {axes}=new Machine()
   axes.I.sign=-1;axes.Q.digits[0]=5;axes.P.digits[12]=5;axes.A.digits[3]=1
-  for(const [id,op,parts] of [
-    ['signs','+',['I','J','shuttle','beam','pivot','fork','direct']],
-    ['signs','-',['reverse']],
-    ['zero','+',['bar','zeroReturn','zeroLine','veto',...axes.A.digits.map((_,i)=>'toe.'+i)]],
-    ['P','*',['guard.P','line.P','roundTrip']],['Q','/',['guard.Q','line.Q']]
-  ])for(const part of parts){
-    assert.throws(()=>sense(axes,id,op,['output.'+part]),/Output linkage disconnected/,part)
+  axes.J.sign=1
+  for(const [op,parts] of [['+',['I','beam','pivot']],['-',['J','reverse']]])for(const part of parts)
+    assert.throws(()=>sense(axes,'signs',op,['output.'+part]),/crosshead off its land/,part)
+  axes.J.sign=-1
+  for(const part of ['J','fork','direct'])assert.throws(()=>sense(axes,'signs','+',['output.'+part]),/crosshead off its land/,part)
+  // Only figure 3 of A stands. A bar which its finger cannot push asks for no minus.
+  const signs=sense(axes,'signs')
+  const zero=(...remove)=>sense(axes,'zero','+',remove.map(k=>'output.'+k),signs)
+  assert.equal(zero().empty,false)
+  for(const part of ['bar','zeroLine','toe.3'])assert.equal(zero(part).empty,true,part)
+  assert.equal(zero('toe.4').empty,false)
+  for(const [id,op,parts] of [['P','*',['guard.P','line.P']],['Q','/',['guard.Q','line.Q']]]){
+    assert.equal(sense(axes,id,op).raise,true)
+    for(const part of parts)assert.equal(sense(axes,id,op,['output.'+part]).raise,false,part)
   }
-  for(const part of ['selector','signLine']){
-    const choice=sense(axes,'signs','+',['output.'+part])
-    assert.throws(()=>selectSign(choice),/Output linkage disconnected/)
-  }
-  for(const minus of [false,true])for(const part of ['Trip','Core','Lug']){
-    const remove=['output.'+(minus?'minus':'round')+part]
-    assert.throws(()=>{
-      const s=minus?{stamp:true,result:sense(axes,'zero','+',remove,sense(axes,'signs'))}:
-        {rounding:sense(axes,'Q','/',remove)}
-      stopDrive(s,60,minus)
-    },/Output linkage disconnected/,part)
+  // A bolt goes in without its latch, and never without its core.
+  axes.P.digits[12]=0
+  assert.equal(sense(axes,'P','*').raise,false)
+  assert.equal(sense(axes,'P','*',['output.roundTrip']).raise,true)
+  for(const minus of [false,true]){
+    const stop=remove=>stopDrive(minus?{stamp:true,result:sense(axes,'zero','+',remove,signs)}:{rounding:sense(axes,'Q','/',remove)},60,minus).lift
+    assert.ok(stop([])>0)
+    assert.equal(stop(['output.'+(minus?'minus':'round')+'Core']),0)
   }
 })
 

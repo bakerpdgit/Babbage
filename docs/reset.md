@@ -25,7 +25,7 @@ Two additional limits use auxiliary strikers.
 - **Product width.** P has 26 fractional places. Its places 13–28 fit in A. Before output, the comparator probes places 31, 30 and 29 in order against the vacant J stop. A positive tilt raises the P cap.
 - **Quotient.** After a successful remainder comparison, the Q counter tests the chosen wheel. A retained nine raises the A cap. This prevents another subtraction from changing the remainder. A nine on its own is legal when no further subtraction is required.
 
-Both strikers stop the machine at 315° after sensing and before any further arithmetic. See the [limit feelers](spacers.md#the-two-limits). The keeper has to be present and its retained state must agree with the sensed lift.
+Both strikers stop the machine at 315° after sensing and before any further arithmetic. See the [limit feelers](spacers.md#the-two-limits). Without the cap, the keeper or their line the valve stays open and the engine runs past its limit.
 
 ## How a register clears
 

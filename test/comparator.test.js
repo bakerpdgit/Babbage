@@ -88,11 +88,22 @@ test('equality releases one subtraction, then the smaller remainder selects a sh
 })
 
 test('faults in the comparison path block execution and the wheels remain locked',()=>{
-  for(const id of ['left','right','drive','pivot','pin','clamp','return','trip','zero','0.15','3.15']){
-    const m=new Machine({remove:['compare.'+id]})
-    assert.throws(()=>m.run(),/Comparator path interrupted/)
-    assert.equal(m.failure.part,'compare.'+id)
+  // Without one of its links the beam does not tell which figure is larger.
+  const {axes}=new Machine()
+  const read=(id,left,place,offset,x,y)=>{
+    axes[left].digits[place]=x;axes.J.digits[15]=y
+    const p=comparison(axes,left,place,offset,null,id?['compare.'+id]:[],true)
+    for(const phi of compareStops)senseStop(p,phi,axes)
+    return p.exit
   }
+  for(const [x,y] of [[8,3],[3,8]])assert.equal(read(null,'I',15,0,x,y),Math.sign(x-y))
+  for(const id of ['left','right','drive','pivot','pin','clamp','0.15'])
+    assert.ok([[8,3],[3,8]].some(([x,y])=>read(id,'I',15,0,x,y)!==Math.sign(x-y)),id)
+  assert.equal(read(null,'P',31,16,2,2),0)
+  assert.notEqual(read('3.15','P',31,16,2,2),0)
+  // Below the lowest figure of J stands a shoe which always shows a nought.
+  assert.equal(read(null,'P',3,16,0,2),0)
+  assert.notEqual(read('zero','P',3,16,0,2),0)
   const m=new Machine()
   setComparison(m,'P',4,17,8,9)
   m.advance(150)

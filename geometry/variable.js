@@ -26,9 +26,9 @@ const registration=openings(pilots,paper.eye)
 
 // Print from the actual punches, including the outgoing sheet of a loop.
 // This caption never supplies the Store selection or the sensed readout.
-function caption(holes,number){
+function caption(holes){
   try{
-    const {a,b,dest}=decodeVariable(holes,number)
+    const {a,b,dest}=decodeVariable(holes)
     const field=v=>'V'+v.id+(v.restore?' R':' C')
     return field(a)+'   '+field(b)+'   →   '+dest.map(id=>'V'+id).join(', ')
   }catch(error){
@@ -48,7 +48,7 @@ export function punchedSheet(mesh,surface,holes,number,active,bank){
     if(mesh.userData.pattern)mesh.geometry.dispose()
     mesh.geometry=geo
     mesh.userData.pattern=key
-    mesh.userData.caption=numeric?numberCaption(holes):operation?'OPERATION   '+String(number).padStart(2,'0'):caption(holes,number)
+    mesh.userData.caption=numeric?numberCaption(holes):operation?'OPERATION   '+String(number).padStart(2,'0'):caption(holes)
   }
   surface.print(key+active,ctx=>{
     ctx.strokeStyle=active?'#ae4725':'#a57c4b'
@@ -58,13 +58,14 @@ export function punchedSheet(mesh,surface,holes,number,active,bank){
     ctx.fillText(mesh.userData.caption,270,42,420)
     if(numeric)fieldLines(ctx)
     else ctx.fillRect(24,76,492,2)
-    for(const [i,{x,y}] of points.entries()){
-      if(operation&&i>=6){
+    for(const [i,{x,y,spare}] of points.entries()){
+      if(spare)continue
+      if(operation){
         ctx.fillStyle=holes[i]?'#ae4725':'#432c1d'
         ctx.font='bold 54px Georgia'
-        ctx.fillText('+−×÷'[i-6],540*(.5+x/50.8),132)
+        ctx.fillText('+−×÷'[i],540*(.5+x/50.8),132)
         ctx.font='bold 16px Georgia'
-        ctx.fillText(['ADD','SUBTRACT','MULTIPLY','DIVIDE'][i-6],540*(.5+x/50.8),248,84)
+        ctx.fillText(['ADD','SUBTRACT','MULTIPLY','DIVIDE'][i],540*(.5+x/50.8),248,84)
       }
       ctx.beginPath()
       ctx.arc(540*(.5+x/50.8),320*(.5-y/30.8),8.4,0,2*Math.PI)
@@ -110,7 +111,9 @@ export function readerSupports(frame,lower,{iron,bronze,brass,gold}){
 export function buildPress(frame,drum,materials,bank){
   const {gold,steel,brass,iron,bronze,red}=materials
   const operation=bank==='operation',numeric=bank==='number'
-  const points=numeric?numberGrid:operation?operationGrid:grid
+  // Only the places which a card can use have a pin and its bores.
+  const points=(numeric?numberGrid:operation?operationGrid:grid).map((p,at)=>({...p,at})).filter(p=>!p.spare)
+  // The long stems reach through the frame of the selector or of the stops.
   const length=operation||numeric?38:26
   const group=new T.Group()
   frame.add(group);group.position.y=134
@@ -150,17 +153,12 @@ export function buildPress(frame,drum,materials,bank){
   const stops=[]
   for(const side of [-1,1]){
     const x=side*26
-    // Two shoes on the extraction frame physically bar the detent
-    // crosshead from leaving its seats with the bank advanced.
     block('Guide end '+side,iron,x,0,26.7,2,30,1.4)
     block('Bridge '+side,brass,side*29,0,26.7,4,7,1.4)
     block('Bracket '+side,iron,side*31,0,15.5,2,7,21)
     const rail=block('Slide '+side,steel,x,-4,0,2,22,7.5)
-    const heel=block('Keeper '+side,red,side*24,9.5,0,2,5,1)
-    // The near end of the keeper must cover the crosshead's edge.
-    const ear=block('Keeper ear '+side,brass,x,9.5,0,2,5,1)
     block('Slideway '+side,iron,side*27.5,-7,38,1,4,22.6)
-    stops.push({rail,heel,ear})
+    stops.push(rail)
   }
   const wire=Array.from({length:61},(_,i)=>new T.Vector3(
     .675*Math.cos(i*Math.PI/6),.675*Math.sin(i*Math.PI/6),i/60))
@@ -198,21 +196,16 @@ export function buildPress(frame,drum,materials,bank){
     back.position.z=46.5-drive
     lock.position.z=44-pilot
     for(const bolt of bolts)bolt.position.z=paper.park-pilot+9
-    for(const {rail,heel,ear} of stops){
-      rail.position.z=43.75-drive
-      heel.position.z=ear.position.z=45-drive
-    }
+    for(const rail of stops)rail.position.z=43.75-drive
     // Retain a translucent outline of the guides in the section.
     for(const [o,material] of covers)o.material=section?sectionMaterial:material
     if(f||previous!==null){
-      points.forEach(({x,y},i)=>{
-        const tip=paper.park-(f?.tips[i]??0)
-        // Only the four operator stems reach through the selector frame.
-        const stem=numeric||operation&&i>=6?38:26
-        pins.setMatrixAt(i,matrix.makeScale(1,1,stem/length).setPosition(x,y,tip+stem/2))
+      points.forEach(({x,y,at},i)=>{
+        const tip=paper.park-(f?.tips[at]??0)
+        pins.setMatrixAt(i,matrix.makeTranslation(x,y,tip+length/2))
         shoulders.setMatrixAt(i,matrix.makeTranslation(x,y,tip+15.25))
         coils.setMatrixAt(i,matrix.makeScale(1,1,31-drive-tip).setPosition(x,y,tip+15.5))
-        tails.setMatrixAt(i,matrix.makeTranslation(x,y,tip+stem+.22))
+        tails.setMatrixAt(i,matrix.makeTranslation(x,y,tip+length+.22))
         tails.setColorAt(i,drive>8&&tip<paper.front-.1?red.color:gold.color)
       })
       for(const o of [pins,shoulders,coils,tails])o.instanceMatrix.needsUpdate=true

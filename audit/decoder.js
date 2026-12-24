@@ -1,13 +1,14 @@
 // [CONCEIVED] Derive all three readings again from installed faces.
 // Reject a missing or displaced tooth even if its fence was blocked.
 import {near} from './variable.js'
-import {rowY} from '../core/barrel.js'
+import {rowY,rows} from '../core/barrel.js'
+import {fitted} from '../core/decoder.js'
 import {tracks} from '../core/barrel-drive.js'
 
 export function installDecoder(v){
   const get=n=>v.parts.get(n)
   const bank=[]
-  for(let j=0;j<3;j++)for(let id=0;id<29;id++){
+  for(let j=0;j<3;j++)for(const id of fitted[j]){
     const n=j+'.'+id
     const teeth=Array.from({length:5},(_,i)=>{
       const t=get('Tooth '+n+'.'+i),c=get('Crook '+n+'.'+i)
@@ -30,7 +31,7 @@ export function inspectDecoder(engine,f,bank,stats){
   const back=at('Gate guide 0').z-125
   near(back,r.back,'Tray travel')
   near(137-at('Retainer').x,r.open,'Code lock')
-  for(let i=0;i<16;i++){
+  for(let i=0;i<rows;i++){
     const slide=at('Code slide '+i),anvil=at('Anvil '+i)
     const tail=engine.readers.barrel.parts.get('Tail '+i).matrixWorld.elements
     near(anvil.x,tail[12],'Anvil line')

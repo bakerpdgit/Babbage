@@ -115,7 +115,7 @@ export function millFrame(s,t,commit=false){
   const drive=controls(route,t)
   const plan=s.mill.plan
   const bank=plan&&(!commit||phi<=210||route.remove.length)?stopFrame(plan,phi):null
-  if(plan&&phi===read&&commit)plan.captured=bank.probe.dx.slice()
+  if(plan&&phi===read&&commit)plan.captured=bank.probe.set.slice()
   if(plan&&commit&&phi>=18&&phi<=195){
     const bad=plan.keys.findIndex((x,i)=>!plan.captured||Math.abs(x-plan.captured[i])>epsilon)
     if(bad>=0)throw new MechanicalFault(phi,'decade.shoe.'+plan.slots.indexOf(bad),'rack','Stop moved after selection','interlock')

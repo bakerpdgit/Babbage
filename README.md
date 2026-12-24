@@ -144,7 +144,7 @@ Choose **Number card → Read V22** in single pass or **Read V3** in bootstrap. 
 
 Choose **Operation card → Read card 04** and switch to **Operation keys**. At 270° the division pin has pressed its selector. Choose **Withdraw** to watch the red locking bar hold the key while the pins retract. See the [operation reader guide](docs/operation.md).
 
-Choose **Barrel selector → Seat key 04** to follow the selected rod to its lug. In **Barrel & comb**, choose **Read studs** and drag the slider back to inspect withdrawal, indexing and locking. Step by cycle to follow the division. See the [barrel guide](docs/barrel.md).
+Choose **Barrel selector → Seat key 04** to follow the selected rod to its bridge. In **Barrel & comb**, choose **Read studs** and drag the slider back to inspect withdrawal, indexing and locking. Step by cycle to follow the division. See the [barrel guide](docs/barrel.md).
 
 Choose **Barrel cams → Index 04** to watch the ordinary bank take power from the rear shaft. Switch to **Index roller → Late index** for a conditional move with the roller on the opposite side of the centre. **Comb & bolt drive** shows the two pull rods and their return springs.
 

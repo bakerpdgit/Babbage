@@ -48,14 +48,17 @@ test('every set of bars admits one plate at most, whatever the figures behind it
 })
 
 test('the feelers read the punched words in order, with the sixth hole beside them',()=>{
-  const card={number:4,a:{id:5,restore:false},b:{id:24,restore:true},dest:columns.toReversed()}
-  const tips=pins(card)
-  let state=parked()
-  for(const want of [card.a,card.b,...card.dest.map((id,i)=>({id,restore:i<16}))]){
-    state=turn(state,tips)
-    assert.deepEqual(selected(state),want)
+  let card
+  for(const dest of [columns.toReversed().slice(0,12),columns.slice(0,12)]){
+    card={number:4,a:{id:5,restore:false},b:{id:24,restore:true},dest}
+    const tips=pins(card)
+    let state=parked()
+    for(const want of [card.a,card.b,...dest.map((id,i)=>({id,restore:i<11}))]){
+      state=turn(state,tips)
+      assert.deepEqual(selected(state),want)
+    }
+    assert.equal(state.word,14)
   }
-  assert.equal(state.word,19)
   assert.equal(punchVariable(card).filter(Boolean).length>0,true)
 })
 

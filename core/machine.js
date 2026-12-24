@@ -3,7 +3,7 @@
 import {driveStops} from './barrel-drive.js'
 import {home,barrelTurn,proveBarrel,barrelStop,barrelFrame} from './barrel.js'
 import {prepareNumber,numberDeck,numberStop,numberFrame,readNumber,loadStops,closeDeck,last} from './number.js'
-import {operators,keyTravel,prepareOperation,operationStop,readOperation} from './operation.js'
+import {operators,keyTravel,prepareOperation,operationStop,readOperation,outputs} from './operation.js'
 import {prepareVariable,punchVariable,variableStop,cardStops,readerFrame,face} from './variable.js'
 import {engaged,hooked,gear,prepareJudge,judgeStop,judgeFrame,landingFrame,prepareLanding,landingStop,thrown,restBacking,start,direction} from './backing.js'
 import {engaged as seated,follow,single,latched,start as home0,decide,flats,supervisorFrame} from './supervisor.js'
@@ -151,7 +151,7 @@ const works={
     if(!empty(m.axes[to]))throw Error('Destination '+to+' must be cleared before transfer')
     const route=selectTransfer(from,to,restore,m.config.remove,m.store)
     const s=stroke('read',to,null,{from,restore,sign:m.axes[from].sign,route})
-    if(r.entry)s.barrel=barrelTurn(m.barrel,m.operation?.keys,true,m.config.remove,m.config.slack)
+    if(r.entry)s.barrel=barrelTurn(m.barrel,outputs(m.operation),true,m.config.remove,m.config.slack)
     if(bank==='A')m.note.dest.push(id)
     else m.note[bank==='I'?'a':'b']={id,restore}
     return [s]
@@ -161,7 +161,7 @@ const works={
     if(!m.barrel.command)throw Error('Premature barrel return')
     if(!m.note.op){
       const op=operators[m.barrel.command-1]
-      if(m.operation&&op!==readOperation(m.operation))throw Error('Wrong barrel entry')
+      if(m.operation&&!m.config.remove?.length&&op!==readOperation(m.operation))throw Error('Wrong barrel entry')
       Object.assign(m.note,{op,left:readout(m.axes.I),right:readout(m.axes.J)})
     }
     // The keys of the plungers let some rails go in, and these make the stroke.
@@ -171,7 +171,7 @@ const works={
     s.rails=set
     for(const p of [s.probe,s.counter,s.reading])if(p)p.rails=s.rails
     if(!entry)s.choice=m.work.choice
-    s.barrel=barrelTurn(m.barrel,m.operation?.keys??m.serviceKeys,false,m.config.remove,m.config.slack)
+    s.barrel=barrelTurn(m.barrel,outputs(m.operation)??m.serviceKeys,false,m.config.remove,m.config.slack)
     return [s,()=>{
       settled(m,s,r)
       m.spacers=remaining(s.rails,s.probe??s.counter??s.reading,m.config.remove)
@@ -206,7 +206,7 @@ const works={
 // What the feelers of the supervising barrel find late in a stroke. The run
 // rocker and the drum of the programme barrel have then come to rest.
 export function conditions(m){
-  const {remove}=m.config,keys=m.operation?.keys??[],tips=m.variable&&readerFrame(m.variable,360).tips,s=m.stroke
+  const {remove}=m.config,keys=outputs(m.operation)??[],tips=m.variable&&readerFrame(m.variable,360).tips,s=m.stroke
   // The rocker as it stands, not as it will be recorded at the turn's end.
   const {run}=s.judge?judgeFrame(s.judge,decide):s.landing?landingFrame(s.landing,decide,readerFrame(s.reader,decide).tips):m.backing
   return {run:Math.abs(run)>.5,mill:(s.barrel?barrelFrame(s.barrel,decide,m.barrel):m.barrel).address!==0,more:m.store.restore===1,
@@ -242,7 +242,7 @@ function* programme(m,resume){
     s.supervisor={flat,remove,rails}
     // The held press still has its pins down, and the load rail lets the
     // end pin trip its latch.
-    if(rails.load)m.supervisor=latched(m.supervisor,last(m.press,remove),remove)
+    if(rails.load)m.supervisor=latched(m.supervisor,last(m.press),remove)
     yield s
     after?.()
     if(rails.card&&!m.backing.run&&m.point)m.point.pc=m.variable.number
@@ -469,7 +469,7 @@ export class Machine {
     }
     else if(s.kind==='shift'){
       const frame=shiftFrame(s,phi)
-      if(phi===315&&frame.locked)this.lift=frame.lift
+      if(phi===315&&frame.locked||phi===360)this.lift=frame.lift
     }
     else if(s.route) transmit(this,s,t)
     else if(s.mill){
@@ -481,7 +481,7 @@ export class Machine {
       if(frame.probe?.port&&phi<=36){
         const plan=s.mill.plan
         this.axes[plan.port].digits=plan.digits.map((d,i)=>{
-          if(!joined(this.config.remove,plan.port,i))return d
+          if(!frame.probe.turns||!joined(this.config.remove,plan.port,i))return d
           const teeth=frame.probe.dx[i]/pitch
           return (d-(phi<21?Math.floor(teeth+1e-8):Math.ceil(teeth-1e-8))+20)%10
         })

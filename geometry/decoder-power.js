@@ -6,7 +6,7 @@ import * as T from 'three'
 import {profiles,baseCircle,gaugeY,nose,park,buffer,zero} from '../core/decoder-power.js'
 import {winder,differentialCase} from './gearing.js'
 import {reelY} from '../core/gearing.js'
-import {lanes} from '../core/decoder.js'
+import {lanes,fitted} from '../core/decoder.js'
 
 function annularCam(c){
   const points=[],indices=[],w=(c.w??2)/2
@@ -78,7 +78,7 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
   // Graduated pins follow the three retained fence banks. A gauge can
   // reach only a pin lowered through the full four millimetre stroke.
   const probes=[]
-  for(let j=0;j<3;j++)for(const {id,x} of lanes){
+  for(let j=0;j<3;j++)for(const {id,x} of fitted[j].map(id=>lanes[id])){
     const end=nose(id)-5
     const o=box('Address '+j+'.'+id,brass,x,0,0,.54,.6,end-124.5)
     probes.push({j,id,end,o})

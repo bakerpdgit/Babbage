@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {Machine} from '../core/machine.js'
 import {studs,position,barrelTurn,barrelFrame,readComb} from '../core/barrel.js'
 import {latchGate} from '../core/decoder-power.js'
-import {lanes,decode} from '../core/decoder.js'
+import {lanes,decode,fitted,instructions} from '../core/decoder.js'
+import {parts} from '../core/parts.js'
 import {slideLoss} from '../core/gearing.js'
 import {fixture} from '../audit/transmission.js'
 import {installedBarrel} from '../audit/barrel.js'
@@ -15,20 +16,27 @@ function plan(id=15){
   return p
 }
 
-test('each of the three fence banks admits exactly one of the 29 occupied codes',()=>{
+test('each of the three fence banks admits only the codes which some track uses',()=>{
+  const code=ids=>ids.flatMap(id=>Array.from({length:5},(_,j)=>id&(1<<j)?2.5:0))
+  assert.equal(fitted[0].length,29)
   for(let i=0;i<32;i++){
-    const slides=Array.from({length:16},(_,j)=>i&(1<<(j%5))?2.5:0)
-    if(i>28)assert.throws(()=>decode(slides,360),/no fence admitted/)
-    else assert.deepEqual(decode(slides,360),[i,i,i])
+    for(const j of [0,1,2]){
+      const ids=[0,0,0];ids[j]=i
+      if(j===2&&i===0)assert.deepEqual(decode(code(ids),360),[0,0,-1])
+      else if(!fitted[j].includes(i))assert.throws(()=>decode(code(ids),360),/no fence admitted/)
+      else assert.equal(decode(code(ids),360)[j],i)
+    }
   }
+  // Every successor has its fence, and no fence stands idle.
+  for(const j of [1,2])assert.deepEqual([...new Set(instructions.map(t=>t[j]).filter(id=>id!==undefined))].sort((a,b)=>a-b),fitted[j])
   for(const [i,bits] of studs.entries()){
     const w=readComb(i,bits)
-    assert.deepEqual(w.drops,[i,bits>>5&31,bits>>10&31])
-    assert.equal(w.slides.length,16)
+    assert.deepEqual(w.drops,[i,bits>>5&31,bits>>10||-1])
+    assert.equal(w.slides.length,15)
     assert.ok(Object.isFrozen(w.slides))
     for(const [k,unit] of [.46875,1.25].entries())assert.equal(lanes[i].stops[k],position(i)*unit)
   }
-  assert.throws(()=>decode([.4,...Array(15).fill(0)],360),/slide travel/)
+  assert.throws(()=>decode([.4,...Array(14).fill(0)],360),/slide travel/)
 })
 
 test('fences stay on the old word until both banks release, then read the seated tails',()=>{
@@ -75,21 +83,25 @@ test('the real branch can move the shoe only after sensing and before the beam i
   assert.throws(()=>f(280),/successor stop/)
 })
 
-test('broken retention, selected rail or fork blocks the first Store movement',()=>{
+test('broken retention, selected rail or fork stops the engine before the Mill adds',()=>{
   const m=new Machine()
   while(!m.stroke.barrel)m.step('cycle')
   const initial=m.snapshot()
-  for(const part of ['retainer','bail','bank.0','slide.0','slide.15','fence.0.0','fence.1.0','fence.2.0',
-    'scale','datum','crossSlide','trunnion','inputPin','pickup','beam','crosshead']){
+  for(const part of ['bail','bank.0','slide.0','fence.0.3','fence.0.0',
+    'scale','crossSlide','trunnion','inputPin','pickup','beam','crosshead']){
     m.restore(initial)
-    const axes=structuredClone(m.axes)
+    const axes=structuredClone(m.axes.A)
     m.stroke.barrel.remove=['barrel.'+part]
-    assert.throws(()=>m.step('cycle'),e=>e.part==='barrel.'+part,part)
-    assert.deepEqual(m.axes,axes)
+    assert.throws(()=>m.step('cycle'),e=>/^barrel\./.test(e.part)&&!parts.has(e.part),part)
+    assert.deepEqual(m.axes.A,axes)
   }
+  // The cheek holds the slides off the teeth while a track is in force.
+  const q=plan()
+  q.remove=['barrel.retainer']
+  assert.throws(()=>barrelFrame(q,5),/pinched by its slides/)
   const p=plan()
   p.remove=['barrel.bank.1']
-  assert.throws(()=>barrelFrame(p,1),/bank.1/)
+  assert.throws(()=>barrelFrame(p,280),/before pitch selection/)
   p.remove=[]
   p.late=false
   assert.throws(()=>barrelFrame(p,1),/instruction fence/)

@@ -54,8 +54,7 @@ test('blank, doubled, misregistered and unsupported selections fail before loadi
     [p=>p.holes[at(2,0)]=false,/Exactly one/],
     [p=>p.holes[at(18,8)]=true,/Exactly one/],
     [p=>p.holes[at(1,1)]=false,/Exactly one/],
-    [p=>p.remove=['number.block.'+at(5,1)],/Exactly one/],
-    [p=>{p.holes[at(0,0)]=false;p.holes[at(0,5)]=true},/No such Store/],
+    [p=>{p.holes[at(0,0)]=false;p.holes[at(0,2)]=true;p.holes[at(1,1)]=false;p.holes[at(1,9)]=true},/No such Store/],
     [p=>p.offset=.6,/out of register/]
   ]){
     const m=one(),before=structuredClone(m.axes)
@@ -69,16 +68,22 @@ test('blank, doubled, misregistered and unsupported selections fail before loadi
 })
 
 test('lost guides, setting links, drive and release arrest the number bank',()=>{
-  for(const id of ['number.detent','number.pin.0','number.spring.1','number.slide.4',
-    'number.rail','number.guide']){
-    const m=new Machine({remove:[id]})
-    assert.throws(()=>{m.step('cycle');m.step('cycle')},e=>e.part===id,id)
+  // The card reads V01 + 001.0… A slide which finds no pin hangs on the rail.
+  for(const [id,part] of [['detent','card'],['withdrawal','pins'],['drive','bed'],]){
+    const m=new Machine({remove:['number.'+id]})
+    assert.throws(()=>{m.step('cycle');m.step('cycle')},{part:'number.'+part},id)
     assert.equal(readout(m.axes.V1),'0.0000000000000')
   }
+  for(const [id,shown,card='1'] of [['spring.'+at(2,5),'1.0000000000000','-1'],['spring.'+at(3,0),'901.0000000000000'],['block.'+at(5,1),'9.0000000000000']]){
+    const m=new Machine({numberCards:[punchNumber(1,card)],remove:['number.'+id]})
+    m.step('cycle');m.step('cycle')
+    assert.equal(readout(m.axes.V1),shown,id)
+  }
+  assert.throws(()=>new Machine({remove:['number.pin.3']}),/Unknown part/)
   // The card says 1. A rack without its stop runs on to nine, and a wheel
   // which nothing takes along stays at zero.
   const one13='0010000000000000',zero='0'.repeat(16),nines='9'.repeat(16)
-  for(const [word,...ids] of [[one13,'number.pinion.16','clutch.V1.16'],['0019000000000000','number.stop.12'],['0010000000000009','number.line.0'],
+  for(const [word,...ids] of [[one13,'number.pinion.16','clutch.V1.16'],['0019000000000000','number.stop.12'],['0010000000000009','number.line.0','number.slide.18'],
     [nines,'number.bank','cards.lever.nmStops'],
     [zero,'drivePinion','crosshead','rod.V1','selector.V1','shoe.13','bridge.13','drawbar.13','fork.V1.13','clutch.V1.13','groove.V1.13']])
     for(const id of ids){
@@ -87,12 +92,12 @@ test('lost guides, setting links, drive and release arrest the number bank',()=>
       assert.equal([...m.axes.V1.digits].reverse().join(''),word,id)
     }
   // With a line to the selector gone, no plate finds its notches.
-  for(const id of ['address.line.tens','address.line.units','address.bar.units','address.plate.24']){
+  for(const id of ['number.slide.0','number.slide.1','number.rail','number.guide','number.prism','number.link.3','number.pin.0','number.pin.11','address.line.tens','address.line.units','address.bar.units','address.plate.24']){
     const m=new Machine({remove:[id]})
     assert.throws(()=>m.step('cycle'),/No such Store column/,id)
     assert.equal(m.stroke.kind,'number')
   }
-  for(const id of ['number.stuck.0','number.lift','number.withdraw','returnDrive']){
+  for(const id of ['number.stuck.0','cards.rod.railUp','number.withdraw','returnDrive']){
     const m=new Machine({remove:[id]})
     m.step('cycle')
     assert.throws(()=>m.step('cycle'))

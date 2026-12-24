@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Machine} from '../core/machine.js'
-import {cuts,throwAt,lifts,profile,baseRadius,drumRadius} from '../core/heads.js'
+import {cuts,throwAt,lifts,profile,baseRadius,drumRadius,scanDrive} from '../core/heads.js'
 import {comparison,balance,senseStop,comb} from '../core/comparator.js'
 import {detectorPlan,testCounter,counterFrame,testStops,detector} from '../core/counter.js'
 import {fixture} from '../audit/transmission.js'
@@ -74,26 +74,26 @@ test('a pawl holds the reading across an intervening turn and drops before rewin
 test('loss of common drive, a row dog or a release linkage stops the affected train',()=>{
   const m=new Machine(),p=comparison(m.axes,'I',15,0)
   p.exit=1
-  for(const part of ['takeoff','shaft','bearings','drum.scan0','cord.scan1','detent.scan3',
-    'bail.left','bail.right','pin','brake','centering']){
+  // A head without its cord or drum, or without the fork of them all, stays below.
+  for(const part of ['drum.scan0','cord.scan0','scan']){
     p.remove=['heads.'+part]
-    assert.throws(()=>senseStop(p,180,m.axes),e=>e.part===p.remove[0])
+    assert.throws(()=>senseStop(p,180,m.axes),/Unseated row dog/,part)
   }
-  for(const part of ['carrier.J','rod.J.1','pawl.J']){
+  const frame=(phi,...ids)=>scanDrive({...p,remove:ids.map(k=>'heads.'+k)},phi,comb.home)
+  for(const [part,side] of [['bail.left','left'],['bail.right','right']]){
+    assert.equal(frame(165)[side],3)
+    assert.equal(frame(165,part)[side],0)
+  }
+  assert.equal(frame(300).left,0);assert.throws(()=>frame(300,'centering'),/engaged plunger/)
+  assert.equal(frame(200).clamp,1);assert.equal(frame(200,'brake').clamp,0)
+  assert.equal(frame(260).pin,1);assert.equal(frame(260,'pin').pin,0)
+  for(const [part,why] of [['carrier.J',/Unseated row dog/],['rod.J.1',null],['pawl.J',null]]){
     const q=detectorPlan('J',15,0,true,['heads.'+part])
-    assert.throws(()=>testCounter(q,150,0),e=>e.part===q.remove[0])
-  }
-  for(const part of ['rod.Q.0']){
-    const q=detectorPlan('Q',16,8,false,['heads.'+part])
-    assert.throws(()=>counterFrame(q,210,'count'),e=>e.part===q.remove[0])
-  }
-  for(const part of ['train.shaft','train.bearing']){
-    p.remove=[part]
-    assert.throws(()=>senseStop(p,180,m.axes),{part})
+    if(why)assert.throws(()=>testCounter(q,150,0),why,part)
+    else assert.notDeepEqual(counterFrame(q,200,'sense').drive,counterFrame({...q,remove:[]},200,'sense').drive,part)
   }
   const broken=new Machine({remove:['heads.shaft']})
-  assert.throws(()=>broken.run(),/Head drive disconnected/)
-  assert.equal(broken.failure.part,'heads.shaft')
+  assert.throws(()=>broken.run(),{part:'barrel.fences'})
   assert.equal(broken.steam.valve,0)
 })
 

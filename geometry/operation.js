@@ -25,7 +25,7 @@ export function buildKeys(group,{iron,brass,steel,red,gold}){
   }
   const keeper=block('Latch bar',red,0,0,58.9,50,1.6,1.4)
   const reset=block('Return comb',steel,0,-2.3,0,50,1.6,.8)
-  const keys=operationGrid.slice(6).map(({x,y},i)=>{
+  const keys=operationGrid.map(({x,y},i)=>{
     const k=x+3.1
     for(const z of [55.7,65])for(const s of [-1,1]){
       block('Land '+i+' '+z+' '+s,iron,k+s*.95,y,z,.7,1.6,1)

@@ -12,6 +12,7 @@ export const comb={radius:11.1,step:.15,rest:13.4,play:.6,home:13.5,pivot:12,arm
 export const compareStops=[0,45,90,120,150,165,180,195,210,240,255,270,300,315,330,345,360]
 const eps=1e-8
 export const land=d=>comb.radius+comb.step*d
+const lost=(p,...ids)=>!!p.remove?.length&&ids.some(id=>p.remove.includes('compare.'+id))
 function jam(phi,id,reason){
   throw new MechanicalFault(phi,'compare.'+id,'magnitude beam',reason,'interlock')
 }
@@ -42,10 +43,14 @@ export const verdict=angle=>{
 }
 export function balance(p,phi){
   const drive=scanDrive(p,phi,comb.home)
-  const {press,clamp,pin}=drive
-  const left=Math.min(drive.left,limit(p.a)),right=Math.min(drive.right,limit(p.b))
-  const angle=phi>=180?(p.latch??Math.atan2(right-left,comb.pivot))*(1-drive.centre):
-    Math.atan2(right-left,comb.pivot)
+  const {press,pin}=drive,clamp=lost(p,'clamp')?0:drive.clamp
+  // A feeler or a snail which is missing lets its bail go through. Without the
+  // shoes neither feeler moves.
+  const tip=t=>lost(p,t.blank?'zero':t.bank+'.'+t.row)?Infinity:limit(t)
+  const left=lost(p,'left','drive')?0:Math.min(drive.left,tip(p.a)),right=lost(p,'right','drive')?0:Math.min(drive.right,tip(p.b))
+  // The left feeler carries the pivot, the right one the pin 12 mm from it.
+  const tilt=lost(p,'pivot','pin')?0:Math.atan2(right-left,comb.pivot)
+  const angle=phi>=180?(p.latch??tilt)*(1-drive.centre):tilt
   const heights=drive.drums.map(d=>d.y)
   const label=phi<90?'Index shoes':phi<150?'Read collars':phi<180?'Clamp beam':
     phi<210?'Withdraw pin':phi<270?'Release feelers':phi<290?'Test latch':'Reset beam'
@@ -57,10 +62,6 @@ export function balance(p,phi){
 // retained lever position. There is no direct digit comparison fallback.
 export function senseStop(p,phi,axes){
   const state=balance(p,phi)
-  if(p.remove.length)for(const id of ['drive','left','right','pivot','pin','clamp','return','trip',
-    p.a.bank+'.'+p.a.row,p.b.blank?'zero':p.b.bank+'.'+p.b.row]){
-    if(p.remove.includes('compare.'+id))jam(phi,id,'Comparator path interrupted')
-  }
   for(const tip of [p.a,p.b])if(!tip.blank){
     const bank=banks[tip.bank]
     if(axes[bank.id].digits[tip.row+bank.offset]*tooth!==tip.angle)
@@ -68,17 +69,21 @@ export function senseStop(p,phi,axes){
     if(state.press>0&&Math.abs(state.heights[tip.bank]-tip.y)>eps)jam(phi,'guide','Misaligned feeler')
   }
   if(phi===180){
-    if(state.clamp!==1||state.pin||state.left!==limit(p.a)||state.right!==limit(p.b))
-      jam(phi,'clamp','Unseated comparison')
-    p.latch=state.angle
+    const whole=!p.remove.length
+    if(state.pin||whole&&(state.clamp!==1||state.left!==limit(p.a)||state.right!==limit(p.b)))
+      jam(phi,'beam','Unseated comparison')
+    // A beam which is not clamped swings back when the feelers withdraw.
+    p.latch=state.clamp===1?state.angle:0
+    if(!whole)p.scale=state.left
   }
-  if(phi>180&&phi<=270&&!Number.isFinite(p.latch))jam(phi,'trip','Unlatched comparison')
+  if(phi>180&&phi<=270&&!Number.isFinite(p.latch))jam(phi,'beam','Unlatched comparison')
   if(phi===270){
-    if(state.press||state.pin!==1||state.clamp!==1)
-      jam(phi,'trip','Unlatched comparison')
-    p.exit=state.decision
+    if(state.press||state.pin!==1||!p.remove.length&&state.clamp!==1)
+      jam(phi,'beam','Unlatched comparison')
+    // Every follower asks the dog, which has kept what the beam showed.
+    p.exit=p.remove.length&&p.order?p.order.notch:state.decision
   }
   if(phi===360&&(!Number.isInteger(p.exit)||state.left||state.right||state.angle||state.clamp||state.pin||
     state.heights.some((y,i)=>y!==(state.drive.finished?comb.home:p.target[i]))))
-    jam(phi,'return','Incomplete comparison')
+    jam(phi,'beam','Incomplete comparison')
 }

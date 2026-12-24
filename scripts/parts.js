@@ -6,7 +6,7 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {availableParallelism} from 'node:os'
 import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads'
 import {Machine} from '../core/machine.js'
-import {programmes,asked,remove,cut,outcome} from '../audit/ablation.js'
+import {programmes,asked,remove,outcome,stopped} from '../audit/ablation.js'
 
 const kind=id=>id.replace(/\d+/g,'#')
 if(!isMainThread){
@@ -60,7 +60,7 @@ async function main(){
   // First the 300 turns after a part is first needed, in every programme.
   for(const [programme,config] of Object.entries(programmes)){
     const m=new Machine(config)
-    try{m.run()}catch(e){if(e.kind!=='limit')throw e}
+    try{m.run()}catch(e){if(!stopped(e,config))throw e}
     const points=[{cycle:0,start:true},...m.checkpoints.values()]
     const run={programme,config,points,results:m.trace.map(r=>r.result),reference:outcome(m).join(),turns:m.cycle,ends:m.done,open:[]};runs.push(run)
     const lists=await pool('ask',run,points.map((_,i)=>({i})))

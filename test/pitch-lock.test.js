@@ -44,7 +44,8 @@ test('a blade never crosses its slot walls and one resting on a tooth stays shor
 })
 
 test('lost motion in either direction leaves every coded move exact',()=>{
-  for(const slack of sides)for(const [id,[,next,other=next]] of instructions.entries())for(const [field,to] of [[0,id],[1,next],[2,other]]){
+  for(const slack of sides)for(const [id,[,next,other]] of instructions.entries())for(const [field,to] of [[0,id],[1,next],[2,other]]){
+    if(to===undefined)continue
     // Home moves only on an entry stroke. An ordinary track has one successor.
     if(!lanes[id].bank&&field!==1)continue
     const p=barrelTurn(readComb(id,studs[id]),[0,0,0,2.8],id===0,[],slack)
@@ -66,7 +67,7 @@ test('any broken link to a blade leaves the tongue in and the barrel still',()=>
       const p=ratioFixture(late,5)
       edit(p)
       assert.equal(barrelFrame(p,stop[0]).drive.steps,0,label)
-      assert.throws(()=>barrelFrame(p,stop[1]),e=>e.part==='barrel.tongue',label)
+      assert.throws(()=>barrelFrame(p,stop[1]),e=>e.part==='barrel.disc yoke',label)
     }
     for(const id of parts(Number(late)))blocked(p=>p.remove=['barrel.'+id],id)
     // Worn gears: the play is wide enough for a blade to meet a tooth.
@@ -109,7 +110,9 @@ test('each gauge slows evenly on its cushion and stops on the hard face',()=>{
 
 test('a programme with worn gears stops before the Store moves',()=>{
   const m=new Machine({slack:[0,4]}),axes=structuredClone(m.axes)
-  assert.throws(()=>m.run(),e=>e.part==='barrel.tongue')
+  assert.throws(()=>m.run(),e=>e.part==='barrel.disc yoke')
+  // Without the tongue, or with its spring gone, the disc runs in and the drum overruns.
+  for(const id of ['tongue','tongueSpring'])assert.throws(()=>new Machine({slack:[0,4],remove:['barrel.'+id]}).run(),e=>e.part==='barrel.drum')
   assert.equal(m.barrel.command,0)
   for(const id in axes)if(m.axes[id].digits.every(v=>v===0))assert.deepEqual(m.axes[id].digits,axes[id].digits)
 })

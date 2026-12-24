@@ -59,7 +59,7 @@ export function noteG({corrected=false, negate=true}={}) {
 export function swap(card) { [card.a,card.b]=[card.b,card.a] }
 
 export function validate(cards) {
-  // Six holes number a card, and a chain needs two cards to turn on.
+  // A chain needs two cards to turn on, and the camshaft carries its weight.
   if (!(cards.length>=2&&cards.length<=mostCards)) throw Error('A programme needs 2 to '+mostCards+' cards')
   cards.forEach(({number,op,a,b,dest,control=[]},i)=>{
     if (number!==i+1 || !['+','-','*','/'].includes(op) ||

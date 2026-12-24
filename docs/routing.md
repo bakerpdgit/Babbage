@@ -25,7 +25,7 @@ The other two takeoffs follow the [comparator](comparator.md) index and its movi
 | Remainder below shifted J | No subtraction | Move to the next decade |
 | Remainder at least shifted J | Test Q for nine | If permitted, subtract J from P, then advance Q |
 
-An equal place with lower places outstanding requests another comparison. Only equality at the last place can authorise a subtraction. A division latch belongs to its measured decade. A shifted or lost setting blocks the drive. The [zero bar](outputs.md) still prevents a negative zero after cancellation.
+An equal place with lower places outstanding requests another comparison. Only equality at the last place can authorise a subtraction. A division latch belongs to its measured decade. A shifted setting blocks the drive. If a line, a tie or the datum of the balance is lost, the wrong train closes or two of them do. The result is then wrong, or two clutches meet. The [zero bar](outputs.md) still prevents a negative zero after cancellation.
 
 ## How power reaches the rods
 
@@ -45,7 +45,7 @@ The [pack fork and shuttle](rigging.md) hang on two [floating beams](keys.md#the
 
 ## Verification
 
-Run `node --test test/routing.test.js` to exercise the 100 digit pairs, both signs and operand orders, equality, missing controls, wrong-decade trials, altered clutch settings, replay and deliberate displacements. Run `npm run audit:routing` to regenerate `test-results/routing.json` or `npm run audit:integrated` for [all eighteen reports](rigging.md#recorded-coverage).
+Run `node --test test/routing.test.js` to exercise the 100 digit pairs, both signs and operand orders, equality, lost controls, wrong-decade trials, altered clutch settings, replay and deliberate displacements. Run `npm run audit:routing` to regenerate `test-results/routing.json` or `npm run audit:integrated` for [all eighteen reports](rigging.md#recorded-coverage).
 
 The sweep checks 147 additional parts in 6,890 poses across 66 cases. Seven strokes use half-degree sampling plus additional event angles. The other cases use 31 event angles each. Both extremes of the comparator arc are included. There were 3,200 observations of seated keys, including repeated positions during dwell.
 

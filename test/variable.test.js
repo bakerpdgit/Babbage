@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Machine,readout} from '../core/machine.js'
 import {noteG,columns,swap} from '../core/program.js'
-import {prepareVariable,punchVariable,readerFrame,variableStop,cardStops,readVariable,checkReader} from '../core/variable.js'
+import {grid,prepareVariable,punchVariable,readerFrame,variableStop,cardStops,readVariable,checkReader} from '../core/variable.js'
 import {fixture} from '../audit/transmission.js'
 import {inspectVariable,checkChain} from '../audit/variable.js'
 
@@ -67,16 +67,25 @@ test('a blocked hole changes the sensed address, an impossible one stops before 
   assert.deepEqual(n.axes,before)
 })
 
-test('registration, withdrawal and latch faults inhibit the following transfer',()=>{
-  for(const [fault,pattern] of [
-    ['detent',/linkage disconnected/],['pin.9',/linkage disconnected/],
-    ['spring.6',/linkage disconnected/],['withdrawal',/linkage disconnected/],
-    ['latch',/linkage disconnected/]
-  ]){
-    const p=prepareVariable(noteG()[3],3,['variable.'+fault])
-    assert.throws(()=>{for(const phi of cardStops)variableStop(p,phi)},pattern)
-    assert.throws(()=>readVariable(p),/No retained/)
+test('a lost part of the press leaves the others out of place, and no check names it',()=>{
+  // The card selects V5 and V4, so its first two words are 5 and 4.
+  const run=id=>{
+    const p=prepareVariable(noteG()[3],3,['variable.'+id])
+    for(const phi of cardStops)variableStop(p,phi)
+    return readVariable(p)
   }
+  for(const [id,part,pattern] of [['detent','prism',/detent open/],['withdrawal','pins',/Trapped pin/],['drive','bed',/Incomplete sensing/]])
+    assert.throws(()=>run(id),e=>e.part==='variable.'+part&&pattern.test(e.message),id)
+  for(const id of ['pin.6','spring.6'])assert.equal(run(id).a.id,4)
+  for(const id of ['pin.8','spring.8'])assert.equal(run(id).a.id,1)
+  // Pins which miss every hole read nothing, and a bare prism stops none.
+  for(const id of ['pin.14','guide','prism','link.0','link.7'])assert.throws(()=>run(id),e=>e.part==='variable.address',id)
+  // No pin stands where no card can have a hole.
+  assert.equal(grid.filter(p=>!p.spare).length,91)
+  assert.throws(()=>new Machine({remove:['variable.pin.0']}),/Unknown part/)
+})
+
+test('registration and withdrawal faults inhibit the following transfer',()=>{
   const held=atFour()
   held.config.remove=held.stroke.reader.remove=['variable.stuck.6']
   assert.throws(()=>held.step('card'),/Trapped pin/)
@@ -89,9 +98,8 @@ test('registration, withdrawal and latch faults inhibit the following transfer',
   const n=atFour()
   n.advance(300)
   n.stroke.reader.offset=.6
-  assert.throws(()=>n.step('cycle'),/Keeper blocks/)
+  assert.throws(()=>n.step('cycle'),/Pins down/)
   const f=readerFrame(prepareVariable(noteG()[3],3),270)
-  assert.throws(()=>checkReader({...f,keeperGap:-.1},285),/Keeper blocks/)
   assert.throws(()=>checkReader(f,90),/obstructs indexing/)
 })
 
@@ -105,7 +113,7 @@ test('the installed reader replays a partial stroke and detects moved hardware',
   const v=engine.readers.variable
   inspectVariable(engine,m)
   checkChain(v)
-  assert.equal(v.links[4].card.geometry.parameters.shapes.holes.length,9)
+  assert.equal(v.links[4].card.geometry.parameters.shapes.holes.length,8)
   const sheet=v.links[4].card
   assert.match(sheet.userData.caption,/V4 C +V5 C/)
   const prior=v.links[3].card
@@ -116,7 +124,7 @@ test('the installed reader replays a partial stroke and detects moved hardware',
   m.variable.holes=original
   engine.readers.update(m,'engine')
   for(const [name,axis] of [['Pin guide','x'],['Pilot 0','z'],['Variable pins','x'],
-    ['Pin collars','y'],['Pin springs','z'],['Keeper 1','z'],['Relief 0','x']]){
+    ['Pin collars','y'],['Pin springs','z'],['Slide 1','z'],['Relief 0','x']]){
     const o=v.parts.get(name)
     o.position[axis]+=.6
     assert.throws(()=>inspectVariable(engine,m),Error,name)

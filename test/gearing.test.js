@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {drivers,winding,differential} from '../core/gearing.js'
-import {barrelFrame,barrelTurn,readComb,studs} from '../core/barrel.js'
+import {barrelFrame,barrelTurn,readComb,studs,position} from '../core/barrel.js'
+import {parts as register} from '../core/parts.js'
 import {latchGate} from '../core/decoder-power.js'
 import {Machine} from '../core/machine.js'
 import {inspectDrive} from '../audit/barrel-drive.js'
@@ -14,6 +15,12 @@ const entry=k=>barrelTurn(readComb(0,studs[0]),[0,1,2,3].map(j=>k===j?2.8:0),tru
 function decision(){
   const p=barrelTurn(readComb(19,studs[19]),[0,0,0,2.8],false)
   latchGate(p,2,270,{source:'order',travel:6,stroke:2.25})
+  return p
+}
+
+function home(){
+  const p=barrelTurn(readComb(26,studs[26]),[0,0,0,2.8],false)
+  latchGate(p,1,270)
   return p
 }
 
@@ -67,12 +74,17 @@ test('the bail cannot push a rod while the distributor is moving or releasing',(
 
 test('broken pilot, gear or key links arrest the active path',()=>{
   for(const [p,parts] of [[entry(3),['entryPin.3','pilot.entry','reel.origin','rack.tray','spur0.clamp',
-    'spur1.lift','spur2.ordinary','datum.change0','shoe.carrier']],
+    'spur1.lift','spur2.ordinary','shoe.carrier']],
     [decision(),['distributor','pilot.order','spur2.conditional','reel.zero','reel.selected','shoe.sun1',
-      'shoe.planet0','datum.planet1','datum.sun0','shoe.change1']]]){
+      'shoe.planet0','shoe.change1']],
+    // The scale has as many slots on one side as the longest call home needs.
+    [home(),['datum.planet1','datum.sun0','datum.carrier','datum.change1','datumLine']]]){
     for(const part of parts){
       p.remove=['barrel.'+part]
-      assert.throws(()=>barrelFrame(p,p.late?300:120),e=>e.part===p.remove[0],part)
+      const run=()=>{for(let phi=0;phi<360;phi+=.25)barrelFrame(p,phi);return barrelFrame(p,360)}
+      let f
+      try{f=run()}catch(e){assert.ok(/^barrel\./.test(e.part)&&!register.has(e.part),part+' '+e.part);continue}
+      assert.notEqual(f.position,position(p.to),part)
     }
   }
   const m=new Machine()
@@ -80,7 +92,7 @@ test('broken pilot, gear or key links arrest the active path',()=>{
   m.advance(270)
   const p=m.stroke.barrel
   p.remove=['barrel.pilot.'+p.pilot.source]
-  assert.throws(()=>m.step('cycle'),e=>e.part===p.remove[0])
+  assert.throws(()=>m.step('cycle'),e=>e.part==='barrel.disc yoke')
   assert.equal(m.barrel.address,p.word.address)
 })
 

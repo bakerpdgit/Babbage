@@ -4,7 +4,7 @@
 import {MechanicalFault} from './fault.js'
 import {comparison} from './comparator.js'
 import {detectorPlan} from './counter.js'
-import {operandPath,scanComplete} from './routing.js'
+import {operandPath,opposition,scanComplete} from './routing.js'
 import {reading,selectSign} from './finish.js'
 import {station} from './decade.js'
 import {operators,keyTravel} from './operation.js'
@@ -64,7 +64,7 @@ const align=(d,n,shift=0)=>{
 const zeros=n=>Array(n).fill(0)
 // What the dogs of the clutch case tell the keys. The magnitude dog keeps the
 // answer of the last comparison until the signs of the next pair are read.
-export const latches=q=>({opposed:!!q.choice?.opposed,less:(q.order??q.choice?.order)?.notch<0})
+export const latches=q=>({opposed:q.choice?.held&&q.choice.remove.length?opposition(q.choice):!!q.choice?.opposed,less:(q.order??q.choice?.order)?.notch<0})
 // One turn of the Mill. `set` are the spacer rails which have gone in, and
 // `pack` is what the fork and the shuttle have coupled. The plungers `r` still
 // speak for themselves where they work a stop or a register directly.
@@ -76,13 +76,14 @@ export function command(m,r,set,pack,stroke){
   if(moves.length>1)jam('Two movements of the Mill at once')
   const [move]=moves,armed=['round','minus'].find(id=>set[id]==='armed')
   const ports=set.Preturn?'I':set.Pdraw?'J':null
-  coupled(pack,move==='P'||move==='count'?1:move?0:-1,ports)
+  // What the fork and the shuttle fail to do goes with the stroke.
+  const astray=coupled(pack,move==='P'||move==='count'?1:move?0:-1,ports)
   if(!move){
     if(stops.filter(k=>r[k]).length>1)jam('Decade comb between two stops')
     // The pawl has moved the wheel before the comb is free to follow it.
     const wheel=()=>cord({decade:step('decade',counts.decade,asked(r,{},remove).decade,remove).at},'decade',remove)
     const to=r.up?(shift+1)%N:r.top?top:r.down?wheel():jam('Decade comb without a stop')
-    return stroke('shift','P',zeros(32),{shift:to})
+    return stroke('shift','P',zeros(32),{shift:to,...astray})
   }
   if(set.signs){
     Object.assign(q,fresh())
@@ -115,12 +116,12 @@ export function command(m,r,set,pack,stroke){
     if(q.counter.trial)q.counter.order=q.order
     return stroke('sense',move,zeros(size(move)),{counter:q.counter})
   }
-  if(move==='count')return stroke('count',set.countJ?'J':'Q',null,{...(set.countJ?{direction:-1}:{}),counter:q.counter})
+  if(move==='count')return stroke('count',set.countJ?'J':'Q',null,{...(set.countJ?{direction:-1}:{}),counter:q.counter,...astray})
   if(move==='P'){
     // The dividend and every partial product go in the same way. Only the comb
     // stands at another place.
     const first=q.choice?.op==='/'&&!!set.Preturn
-    return stroke(set.Pdraw?'subtract':first?'write':'add','P',align(digits(ports),32,shift),{driver:ports,shift,...(first?{}:{counter:q.counter})})
+    return stroke(set.Pdraw?'subtract':first?'write':'add','P',align(digits(ports),32,shift),{driver:ports,shift,...(first?{}:{counter:q.counter}),...astray})
   }
   const driver=set.Isource?'I':set.Jsource?'J':null,direction=set.Adraw?-1:set.Areturn?1:jam('No receiver under the racks')
   if(driver){

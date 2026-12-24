@@ -286,7 +286,7 @@ Cord (tray|clamp|lift|ordinary|conditional) => barrel.line.$1
 Tray core => barrel.trayLink
 Clamp (core|shoe) => barrel.clampLink
 Bail (core|tongue|seat) => barrel.bailLink
-Address .* => barrel.slide.* barrel.gauge.*
+Address (.*) => barrel.fence.$1
 Branch slide => barrel.branch
 Gauge \\d (nose|cushion .*) => barrel.gaugeBuffer.*
 Gauge (\\d) => barrel.gauge.$1
@@ -646,7 +646,6 @@ Relief .*|Prism cheek .*|Variable axle => {bank}.prism
 Extraction plate => {bank}.withdrawal
 Detent crosshead|Pilot .* => {bank}.detent
 Slide .* => {bank}.drive
-Keeper .* => {bank}.latch
 Variable pins => {bank}.pin.*
 Pin collars|Pin tails => {bank}.pin.*
 Pin springs => {bank}.spring.*
@@ -670,13 +669,11 @@ Lower spindle|Upper spindle|Bearing => barrel.shaft
 Wheel|Tooth .* => barrel.index
 Drum => barrel.drive
 Stud (\\d+) (\\d+) => barrel.stud.$1.$2
-Lug (.*) => barrel.lug.$1
-Keeper => barrel.keeper
-Yoke|Rail .*|Slide .* => barrel.comb
+Keeper|Yoke|Rail .*|Slide .* => barrel.comb
 (Finger|Tail|Collar) (.*) => barrel.finger.$2
 Spring .* => barrel.return
 Bolt|Tab .* => barrel.bolt
-(Extension|Riser|Bridge|Stop) (.*) => barrel.key.$2
+(Extension|Riser|Bridge) (.*) => barrel.key.$2
 `
 }
 // [CONCEIVED] Choices with no hardware at all. Each stage must shorten this.
@@ -684,7 +681,7 @@ export const decided=[
   ['Top place of P','Place 31 gets a figure only through a carry, and then the width limit stops the engine. Its clutch and rack clear the wheel afterwards, so no programme misses them. The units place never receives a carry, so its key and sector stay idle.','Every place is built alike.','core/mill.js'],
   ['Stops of P and Q when they lend to A','To hand a result to the accumulator, P or Q is read at the comb. The plunger of P or Q tells the solver which of them.','The wheels, racks and clutches of the stroke are drawn. No lever is drawn which holds the wheels of the other register.','core/command.js'],
   ['Last link of the countdown cords','Cords carry each count to a pin beside the decade comb and beside the heads. The solver sets the comb and the heads by the height of that pin.','The pins move by half a millimetre or one millimetre for each place, and the comb and heads by a whole pitch. The levers between them are not drawn.','core/countdown.js'],
-  ['Latched readings of the Mill','The order, sign, guard digit and zero test pass from their probes to the next stroke as stored values.','The probes and latches are drawn and move. Some of the links between them are only names in the register.','core/command.js'],
+  ['Latched readings of the Mill','The order, sign, guard digit and zero test pass from their probes to the next stroke as stored values.','The probes, latches and links are drawn and move. What a latch holds is kept as a number until the next stroke reads it.','core/command.js'],
   ['Rack crosshead','The shaft turns the drive pinion of the racks through a law of motion, not a drawn cam or crank.','Every rack, pinion and jaw that follows it is drawn and checked.','core/kinematics.js'],
   ['Forces','Parts are rigid, lines do not stretch, springs always return and nothing wears or slips.','The solver is kinematic. Friction, strength and inertia would need a different kind of model.','core/fault.js'],
   ['Pause, Step and Turbo','Pause holds the shaft at once. Step and Turbo turn it without boiler time.','These belong to the exhibit, not to the engine. Play uses the steam plant.','core/steam.js']

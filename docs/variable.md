@@ -20,13 +20,17 @@ The six holes in a column carry weights 1, 2, 4, 8, 16 and 32 from top to bottom
 
 | Columns | Meaning |
 | --- | --- |
-| 1 | Operation number. A mismatch with the expected station arrests the reader. |
+| 1 | Blank. The [address feelers](address.md) rest beside this column. |
 | 2 and 3 | First and second source addresses. The bottom bit means restore (R) when punched and clear (C) when blank. |
-| 4 through 20 | Up to seventeen ordered destinations. The bottom bit retains the accumulator for another copy. Unused trailing columns must be blank. |
+| 4 through 15 | Up to twelve ordered destinations. The bottom bit retains the accumulator for another copy. Unused trailing columns are blank. |
+| 16 through 18 | Blank. |
+| 19 and 20 | Eight control holes for the [supervising barrel](supervisor.md) and the [loop gear](backing.md). |
+
+Only the 91 places which a card can use have a pin. No pin reads the number of the card, because nothing in the engine would act on it.
 
 Each sheet is punched once, before the run. Codes 25 and 26 stand for the two [moving addresses](address.md#the-two-moving-addresses). A 0.36 mm radius feeler can enter a 0.76 mm radius hole. Solid paper stops the pin after 7.87 mm of travel. A through pin travels 11.30 mm into the relieved prism. The shoulder of a stopped pin compresses its spring by an additional 3.43 mm. The pins stay at these two depths until the next card is due. The [Store selector](address.md) feels them one word at a time, so nothing translates them into a column number.
 
-No duplicate destination, empty destination, address outside the active Store or missing continuation is accepted. A damaged punch can still encode a different valid address. The selector would then choose that column. The tests exercise this by blocking the low bit of V5, giving V4.
+The punch refuses a deck with a duplicate destination, an empty destination or an address outside the active Store. A damaged punch can still encode a different valid address. The selector would then choose that column. The tests exercise this by blocking the low bit of V5, giving V4.
 
 ## Timing and interlocks
 
@@ -37,11 +41,21 @@ No duplicate destination, empty destination, address outside the active Store or
 | 60–180° | Advance or back the prism with both sets of pins clear |
 | 180–210° | Seat both locating pins in the registration holes |
 | 210–255° | Advance the spring bed and sensing bank |
-| 255–285° | Hold, and compare the pins with the punches at 270° |
+| 255–285° | Hold |
 | 285–330° | Return the press while the catch holds the pins in the card |
 | 330–360° | Leave the pins ready for the address feelers |
 
-The two side keepers travel with the extraction plate. Their available clearance is the locating-pin travel less the carriage travel. Advancing the bank blocks withdrawal of the detent. A stuck pin catches the extraction plate and stops the stroke. A misregistered card cannot admit the detent. A missing pin, spring, guide or latch stops before the Store moves.
+A stuck pin catches the extraction plate and stops the stroke. A misregistered card cannot admit the detent.
+
+## If a part is missing
+
+Nothing asks whether the parts are there. The other parts stand where they would stand without it.
+
+- **A pin without its spring** stays where the extraction plate left it. The Store then takes the hole for paper and opens another column.
+- **Without the prism, or with a link of the chain gone,** there is no paper in front of the pins. All of them pass.
+- **Without the front guide** the pins sag and miss their holes.
+- **Without the extraction plate** the springs push every pin right out, and the next card cannot turn.
+- **Without the crosshead** the locating pins never stand in the card, and the press finds it unregistered.
 
 ## Verification
 

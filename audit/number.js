@@ -3,7 +3,8 @@
 import {Box3,Vector3} from 'three'
 import {Machine} from '../core/machine.js'
 import {cardStops,paper} from '../core/variable.js'
-import {lanes,numberGrid,punchNumber} from '../core/number.js'
+import {lanes,punchNumber} from '../core/number.js'
+import {travel} from '../core/card-drive.js'
 import {readStops} from '../core/kinematics.js'
 import {pitch} from '../core/contact.js'
 import {columns} from '../core/program.js'
@@ -40,7 +41,7 @@ export function inspectNumber(engine,m,stats={}){
   const tail=v.parts.get('Pin tails').geometry.parameters
   near(tail.width,1.4,'Head width');near(tail.height,1.4,'Head height')
   near(tail.depth,.44,'Head length')
-  for(const [i,{lane,end}] of numberGrid.entries()){
+  for(const [i,{lane,end}] of v.points.entries()){
     const shaft=solid(pins(i),paper.pin,19),cap=solid(tails(i),.7,.22)
     for(const [name,b] of stopBoxes){
       if(intersect(b,shaft)||intersect(b,cap))throw Error(name+' strikes number pin '+i)
@@ -63,7 +64,7 @@ export function inspectNumber(engine,m,stats={}){
     near((weight.min.x+weight.max.x)/2,x+.75,'Weight centre')
     near(6.7-slide.min.y,f.slides[i],'Stop throw')
     if(!contacts[i])near(weight.min.y,rail.max.y,'Unsupported slide')
-    if(contacts[i]>1||f.rail===19&&!contacts[i])throw Error('Missing number contact '+i)
+    if(contacts[i]>1||f.rail===travel.rail&&!contacts[i])throw Error('Missing number contact '+i)
     measured.push((5.7-slide.min.y)/2)
     stats.stops=(stats.stops??0)+1
     stats.contacts=(stats.contacts??0)+contacts[i]
@@ -126,7 +127,7 @@ export function auditNumber(step=.5){
   }
   // Nineteen figures on each card and one end hole in each deck.
   if(stats.cases!==26||stats.full!==7||stats.passed!==19*stats.cases+decks||
-    stats.pins!==numberGrid.length*stats.poses||stats.stops!==lanes.length*stats.poses)
+    stats.pins!==engine.readers.number.points.length*stats.poses||stats.stops!==lanes.length*stats.poses)
     throw Error('Incomplete number coverage')
   return stats
 }

@@ -8,7 +8,7 @@ import {cardLine} from './programmes.js'
 const safe=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])
 const ring=({x,y},r)=>`M${(x-r).toFixed(2)} ${(-y).toFixed(2)}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`
 function card(points,holes,title,legend,kind){
-  const cut=points.filter((_,i)=>holes[i]),whole=points.filter((_,i)=>!holes[i]&&!points[i].end)
+  const cut=points.filter((_,i)=>holes[i]),whole=points.filter((_,i)=>!holes[i]&&!points[i].end&&!points[i].spare)
   return `<figure class="punched punched-${kind}"><svg viewBox="-27 -16 54 32" role="img" aria-label="${safe(title+'. '+legend+'. '+cut.length+' holes')}">
     <path class="stock" d="M-23.5-15.5H25a1.5 1.5 0 0 1 1.5 1.5V14a1.5 1.5 0 0 1-1.5 1.5H-25A1.5 1.5 0 0 1-26.5 14V-12.5z"/>
     <path class="blank" d="${whole.map(p=>ring(p,.3)).join('')}"/>

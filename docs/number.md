@@ -14,11 +14,15 @@ Changing the operand order on Operation 4 affects the [variable card](variable.m
 
 ## How a number reaches a wheel
 
-The [number deck](../core/number.js) punches 182 possible positions. The last card of a deck has one more hole, which tells the [supervising barrel](supervisor.md) that no other number follows. Each of the two address fields and sixteen magnitude fields has ten possible positions. The sign field has two. The same map cuts the [paper](../geometry/variable.js) and determines how far each feeler can travel. Captions are for inspection only.
+The [number deck](../core/number.js) punches 175 possible positions. The last card of a deck has one more hole, which tells the [supervising barrel](supervisor.md) that no other number follows. The tens field of the address has three positions, the sign field two, and the other seventeen fields ten each. The same map cuts the [paper](../geometry/variable.js) and determines how far each feeler can travel. Captions are for inspection only.
 
 A stopped pin travels 7.87 mm. A passing pin travels 11.30 mm. Only a passing pin can bring its square head into the path of a [weighted slide](../geometry/number.js). Each slide moves beside its pin stems. Its lower face begins 1 mm above the top of a row-zero head. The drop to a head in row d is 1 + 2d mm. The two address drops select a Store station. The sixteen magnitude drops limit the corresponding slides of the [shared transfer drive](../core/transfer-drive.js). The gearing converts each 2 mm step after the initial clearance into one rack pitch. The minus stop limits the seventeenth rack to five teeth, half a revolution. A zero magnitude leaves the sign positive.
 
-The [machine](../core/machine.js) holds the press down while the number is transferred. It checks for a single stop in every field, an active and empty Store column, and agreement between the held stops and the selected racks. The receiver clutch engages without a source wheel. Rack motion turns the pinions and advances digit detents. A broken selector, drive pinion, fork, shoe or return prevents completion. The isolated overflow trials still set I and J directly for servicing.
+The [machine](../core/machine.js) holds the press down while the number is transferred. The receiver clutch engages without a source wheel. Rack motion turns the pinions and advances digit detents.
+
+A lost part shows itself in the number. A pin which is missing, or has lost its spring, leaves its slide without a head to land on. The slide then hangs on the rail, below every figure, and its rack runs on to nine. The same happens when the slide itself is gone. If it was a slide of the address, no Store column opens. Without the rail all the slides are down before the pins arrive, and stop them.
+
+ The isolated overflow trials still set I and J directly for servicing.
 
 | Shaft phase | First turn | Second turn |
 | --- | --- | --- |
@@ -34,7 +38,7 @@ Each sheet adds one shaft turn to the former direct loading sequence. The decks 
 
 ## Verification
 
-Run `node --test test/number.test.js`, `npm run audit:number` or `npm run audit:integrated`. The [number tests](../test/number.test.js) replace the perforations on a sheet for V1 and check that V24 receives −987.6543210987654. They exercise every Store address, all ten digits at every place, missing and doubled punches, misregistration, disconnected parts, trapped feelers, disturbed contacts and replay.
+Run `node --test test/number.test.js`, `npm run audit:number` or `npm run audit:integrated`. The [number tests](../test/number.test.js) replace the perforations on a sheet for V1 and check that V24 receives −987.6543210987654. They exercise every Store address, all ten digits at every place, missing and doubled punches, misregistration, lost parts, trapped feelers, disturbed contacts and replay.
 
 The [installed sweep](../audit/number.js) covers the six single-pass reads, three bootstrap reads and one extra setting for each of the seventeen Store columns. The six single-pass sheets and the first full-travel test use half-degree sampling plus event angles. The others use stroke events. The sweep checks 11,261 poses, 2,060,763 pin positions and 213,959 slide positions. At 286 of these poses it also checks the rendered Store transmission against its home geometry. The run-up flag pivot moved 10 mm outboard and the flag swings away from the number chain to clear its path.
 

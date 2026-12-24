@@ -1,7 +1,7 @@
 // [CONCEIVED] Single-turn overhead camshaft driven from the crank extension.
 // The timing discs operate clutches and spring-loaded followers. A selected
 // clutch winds until the carriage meets its row stop, then slips.
-import {requireLink} from './control-train.js'
+import {extended} from './control-train.js'
 import {crankAngle} from './steam.js'
 import {MechanicalFault} from './fault.js'
 import {carried,coupled,dropped} from './spacers.js'
@@ -56,17 +56,26 @@ export function throwAt(id,phi){
 function jam(phi,part,reason){
   throw new MechanicalFault(phi,'heads.'+part,'reader shaft',reason,'interlock')
 }
-export function needDrive(p,phi,...parts){
-  if(!p.remove?.length)return
-  requireLink(p.remove,phi,'shaft','bearing')
-  for(const id of ['takeoff','shaft','bearings',...parts])
-    if(p.remove.includes('heads.'+id))jam(phi,id,'Head drive disconnected')
+// The reader shaft hangs on the crank, the rear shaft on the reader shaft and
+// the barrel shaft on the rear shaft. All that comes after a missing link
+// stands still at rest.
+const chain=[['reader',['takeoff','shaft','bearings'].map(k=>'heads.'+k)],['rear',['flex','shaft','journals'].map(k=>'rear.'+k)],
+  ['barrel',['takeoff','journals','camshaft'].map(k=>'barrel.'+k)]]
+export function turning(remove,shaft='reader'){
+  if(!remove?.length)return true
+  if(!extended(remove))return false
+  for(const [id,parts] of chain){
+    if(parts.some(k=>remove.includes(k)))return false
+    if(id===shaft)return true
+  }
 }
+const has=(p,...ids)=>!p.remove?.length||!ids.some(id=>p.remove.includes('heads.'+id))
 // The dogs engage only on the high dwell. Gears of 64:1, or 80:1 where the
 // J head goes home, turn a 32 mm circumference drum from the common shaft.
 // A clutch whose plunger has lost its spring never lets go.
 const ratio=id=>id==='park'?80:64
 function capacity(p,phi,id,law){
+  if(!turning(p.remove))return 0
   if(dropped(p,id))return angleOf(phi)*ratio(law)*drumRadius
   const [,inAt,outAt]=cuts[law]
   if(!coupled(p,id)||phi<inAt)return 0
@@ -77,47 +86,46 @@ function move(from,to,limit){
   const delta=to-from
   return Math.abs(delta)<=limit+1e-9?to:from+Math.sign(delta)*limit
 }
-function wind(p,phi,id,home,from,stop,forward,back,[ahead,behind]){
-  if(p.remove?.length)needDrive(p,phi,'drum.'+id,'cord.'+id,'detent.'+id)
+// A head without its cord, its drum or the fork which carries it stays below.
+function wind(p,phi,id,home,from,stop,forward,back,[ahead,behind],fork){
+  if(!has(p,'drum.'+id,'cord.'+id,fork))from=home,forward=0
   if(dropped(p,ahead)&&back>0||behind&&dropped(p,behind)&&stop!==home)jam(phi,id,'Drum wound both ways')
   const pick=move(from,stop,forward)
-  if(phi>=90&&pick!==stop)jam(phi,id,'Unseated row dog')
+  if(phi>=90&&pick!==stop)jam(phi,'row '+id,'Unseated row dog')
   const y=move(pick,home,back)
   return {id,y,home,stop,rotation:(y-home)/drumRadius}
 }
 export function scanDrive(p,phi,home){
-  if(p.remove?.length)needDrive(p,phi,'scan','bail.left','bail.right','pin','brake','centering')
   const finished=p.exit!==undefined&&(p.exit!==0||p.last)
   const drums=p.target.map((stop,i)=>{
     const last=p.prior[i]
     for(const v of [stop,last])if(v!==home&&(!Number.isInteger((v-21.5)/16)||v<21.5||v>261.5))
       jam(phi,'scan.'+i,'Row between detents')
-    return wind(p,phi,'scan'+i,home,last,stop,capacity(p,phi,'index.'+i,'index'),capacity(p,phi,'home.'+i,'scanHome'),['index.'+i,'home.'+i])
+    return wind(p,phi,'scan'+i,home,last,stop,capacity(p,phi,'index.'+i,'index'),capacity(p,phi,'home.'+i,'scanHome'),['index.'+i,'home.'+i],'scan')
   })
-  // Each bail of the feelers has a cam of its own.
-  const [left,right]=['left','right'].map(k=>3*carried(p,'read.'+k,phi)),press=Math.max(left,right)
-  const clamp=carried(p,'beamLock',phi),pin=carried(p,'withdraw',phi)
-  if(press&&drums.some(d=>d.y!==d.stop))jam(phi,'scan','Traversing with engaged plunger')
+  // Each bail of the feelers has a cam of its own, and springs bring both back.
+  const [left,right]=['left','right'].map(k=>!has(p,'bail.'+k)?0:!has(p,'centering')&&phi>=150?3:3*carried(p,'read.'+k,phi)),press=Math.max(left,right)
+  const clamp=has(p,'brake')?carried(p,'beamLock',phi):0,pin=has(p,'pin')?carried(p,'withdraw',phi):0
+  if(press&&drums.some(d=>d.y!==d.stop))jam(phi,'feelers','Traversing with engaged plunger')
   // Once the beam has been centred, the pin and the spent feelers keep it so.
   const centre=phi>=cuts.centre[1]&&coupled(p,'centre')?1:carried(p,'centre',phi)
   return {drums,press,left,right,clamp,pin,centre,finished}
 }
 export function counterDrive(p,phi,kind,home){
   const axis=p.axis,sense=kind==='sense',count=kind==='count'
-  if(p.remove?.length)needDrive(p,phi,'carrier.'+axis,'rod.'+axis+'.0','rod.'+axis+'.1','pawl.'+axis)
   const stop=22.8+16*p.row
   const releaseHere=sense&&(p.blocked||p.divisor)
   // A full quotient stops the engine, so only J is ever sent home untested.
   const own=k=>axis+'.'+k,J=axis==='J',by=(k,stop)=>carried(p,own(k),Math.min(phi,stop))
   const forward=sense||dropped(p,own('index'))?capacity(p,phi,own('index'),'index'):0
   const back=sense&&J?capacity(p,phi,'J.park','park'):count?capacity(p,phi,own('countPark'),'countPark'):0
-  const drum=wind(p,phi,axis,home,sense?home:stop,stop,forward,back,[own('index'),sense?J&&'J.park':count&&own('countPark')])
-  const touch=[0,1].map(i=>sense?carried(p,own('touch.'+i),phi):0),press=Math.max(...touch)
+  const drum=wind(p,phi,axis,home,sense?home:stop,stop,forward,back,[own('index'),sense?J&&'J.park':count&&own('countPark')],'carrier.'+axis)
+  const touch=[0,1].map(i=>sense&&has(p,'rod.'+axis+'.'+i)?carried(p,own('touch.'+i),phi):0),press=Math.max(...touch)
   const shutter=sense?carried(p,own('trip'),phi):0
   const release=sense?J?by('unlock',285):0:count?by('countUnlock',225):0
   const clear=sense?J?by('retract',300):0:count?by('countRetract',240):0
-  const clamp=(p.seated?1:shutter)*(1-release)
+  const clamp=has(p,'pawl.'+axis)?(p.seated?1:shutter)*(1-release):0
   if((press||clamp)&&drum.y!==stop||clear&&clamp)
-    jam(phi,axis,'Counter release out of sequence')
+    jam(phi,'head '+axis,'Counter release out of sequence')
   return {drum,press,touch,shutter,clamp,release,clear}
 }

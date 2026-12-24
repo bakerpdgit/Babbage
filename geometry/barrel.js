@@ -1,7 +1,7 @@
 // [CONCEIVED] All dimensions in mm. The flat facing +Z is read.
 // The four cranked rods meet the end faces of the actual selector keys.
 import * as T from 'three'
-import {pitchAngle,position,rowY,lugY,studs,fingerLift} from '../core/barrel.js'
+import {pitchAngle,position,rowY,rows,bridgeY,studs,fingerLift} from '../core/barrel.js'
 import {operationGrid} from '../core/operation.js'
 
 export function buildBarrel({gold,brass,bronze,iron,steel,red}){
@@ -57,8 +57,7 @@ export function buildBarrel({gold,brass,bronze,iron,steel,red}){
   round(rotor,'Upper spindle',steel,170.5,7,11)
   for(const [id,bits] of studs.entries()){
     const a=pitchAngle*position(id)
-    for(let i=0;i<16;i++)if(bits&(1<<i))radial('Stud '+id+' '+i,gold,a,rowY(i),33.5,2.4,2.4,3)
-    if(id>=1&&id<=4)radial('Lug '+(id-1),red,a,lugY(id-1),33.5,2.4,2.8,3)
+    for(let i=0;i<rows;i++)if(bits&(1<<i))radial('Stud '+id+' '+i,gold,a,rowY(i),33.5,2.4,2.4,3)
   }
 
   // Bearing ways for the radial bolt. Its tail cannot move out when
@@ -96,7 +95,7 @@ export function buildBarrel({gold,brass,bronze,iron,steel,red}){
   wire.computeBoundingBox()
   const {min,max}=wire.boundingBox
   wire.translate(0,0,-min.z).scale(1,1,1/(max.z-min.z))
-  const fingers=Array.from({length:16},(_,i)=>{
+  const fingers=Array.from({length:rows},(_,i)=>{
     const y=rowY(i)
     const stem=box(slide,'Finger '+i,steel,0,y,42.75,1.8,1.8,10.5)
     const tail=box(slide,'Tail '+i,steel,0,y,54.75,1.8,1.8,11.5)
@@ -107,12 +106,12 @@ export function buildBarrel({gold,brass,bronze,iron,steel,red}){
 
   // Four separate levels avoid crossovers between the rising arms.
   box(root,'Guide pillar',iron,36,80,72,4,160,4)
-  const links=operationGrid.slice(6).map(({x},i)=>{
-    const rod=body(),k=221+x+3.1-138,y=lugY(i)
+  const links=operationGrid.map(({x},i)=>{
+    const rod=body(),k=221+x+3.1-138,y=bridgeY(i),end=9.1+4*i
     box(rod,'Extension '+i,steel,k,130,74.65,1.8,1.8,8.9)
     box(rod,'Riser '+i,brass,k,(y+130)/2-.9,80,1.8,y-130,1.8)
-    rod.bridge=box(rod,'Bridge '+i,brass,(k-2.1)/2,y,80,k+3.9,1.8,1.8)
-    box(rod,'Stop '+i,steel,-2.1,y,57.8,1.8,1.8,42.6)
+    // It ends behind the pin which reads the key.
+    rod.bridge=box(rod,'Bridge '+i,brass,(k+.9+end)/2,y,80,k+.9-end,1.8,1.8)
     for(const side of [-1,1])box(root,'Guide '+i+' '+side,bronze,36,y+side*1.65,78,4,1.5,8)
     return rod
   })

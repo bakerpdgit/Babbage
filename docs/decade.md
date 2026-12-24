@@ -23,7 +23,7 @@ Sixteen horizontal keys move with the lift rack. A key's height selects the shoe
 | 60–165° | The rods limit rack draw. The lock stays down through the complete return. |
 | 165–210° | Raise the locks, park the shoes and withdraw the keys in that order. |
 
-[The solver](../core/decade.js) derives the selected inputs from face heights and the stop distances from the key positions. [The Mill](../core/mill.js) checks those distances against the requested stroke before committing a digit. The arithmetic path uses the same stop constraints during normal playback and Turbo. Removing an input link, stop or lock raises a mechanical fault. The separate P and Q output taps used for rounding are fixed offsets.
+[The solver](../core/decade.js) derives the selected inputs from face heights and the stop distances from the key positions. [The Mill](../core/mill.js) checks those distances against the requested stroke before committing a digit. The arithmetic path uses the same stop constraints during normal playback and Turbo. If a shoe is missing its rack runs on to the end. A lost key lets its shoe pass to the zero rail. Without the locking comb the shoes give way and every rack runs on. The separate P and Q output taps used for rounding are fixed offsets.
 
 ## Integrated audit
 

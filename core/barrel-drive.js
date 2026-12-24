@@ -2,10 +2,10 @@ import {sequencing,selectorCuts} from './actuator.js'
 import {yokeGap,tongueLap} from './pitch-lock.js'
 // [CONCEIVED] The common crank turns the reader shaft and its returning
 // rear shaft. A second flexible coupling continues that shaft in +X.
-import {timingGear,transmission,provePower,profiles} from './decoder-power.js'
+import {timingGear,transmission,profiles} from './decoder-power.js'
 import {bankFrame,forkPose,proveDecoder} from './decoder.js'
 import {crankAngle} from './steam.js'
-import {needDrive} from './heads.js'
+import {turning} from './heads.js'
 import {rise} from './control-train.js'
 import {MechanicalFault} from './fault.js'
 
@@ -62,69 +62,71 @@ export function cutsUnchanged({at,radii,each}){
   for(let i=0;i<at.length;i++)if(discs[Math.floor(i/each)][at[i]]!==radii[i])return false
   return true
 }
-export function checkLinks(p,phi){
-  if(!p.remove.length)return
-  needDrive(p,phi)
-  for(const id of ['flex','shaft','journals'])if(p.remove.includes('rear.'+id))
-    throw new MechanicalFault(phi,'rear.'+id,'barrel takeoff','Rear drive disconnected','interlock')
-  const need=id=>{if(p.remove.includes('barrel.'+id))jam(phi,id,'Interrupted transmission')}
-  for(const id of ['takeoff','journals','camshaft','selector','plate','roller','spline','spindle','crown','brake','forkBox'])
-    need(id)
-  for(const c of cams)if(c.late===p.late){
-    for(const part of ['cam','knife','gate','spring'])need(part+'.'+c.name)
-    for(const part of ['yoke','cable','receiver',...(c.step>1?['step']:[])])need(part+'.'+c.id)
-  }
+const lost=(p,...ids)=>!!p?.remove.length&&ids.some(id=>p.remove.includes('barrel.'+id))
+// A follower without its disc or its knife stays down. Without its spring it
+// stays up on the highest part of the disc which has passed it.
+function follow(p,c,angle,phi){
+  if(lost(p,'cam.'+c.name,'knife.'+c.name))return 0
+  return lost(p,'spring.'+c.name)&&phi>=c.timing[1]?c.h:throwAt(c,angle)
 }
+const crosses=(p,id,part)=>!lost(p,part+'.'+id)
 
 // Translation of each selected spacer closes the full 6 mm lost motion.
 // In neutral even the highest knife stops 1 mm short of the crosshead.
 export function barrelDrive(p,phi){
-  if(p){
-    checkLinks(p,phi)
-    proveDecoder(p,phi)
-    provePower(p,phi)
-  }
-  const angle=crankAngle(phi)
-  const gear=timingGear(p,phi)
+  if(p)proveDecoder(p,phi)
+  const whole=!p?.remove.length,angle=whole||turning(p.remove,'barrel')?crankAngle(phi):0
+  const gear=timingGear(p,phi,angle)
   const {bank,rails,select}=bankFrame(p,gear.depth)
-  const lifts=cams.map(c=>throwAt(c,angle))
+  const lifts=whole?cams.map(c=>throwAt(c,angle)):cams.map(c=>follow(p,c,angle,phi))
   const yokes={},outputs={}
   for(let i=0;i<cams.length;i+=2){
-    const out=rails.map((travel,k)=>travel===4?lifts[i+k]:0)
-    if(select!==1&&bank>=0&&lifts[i+bank])jam(phi,'selector','Spacer shifting under load')
     const {id,step}=cams[i]
-    yokes[id]=out[0]+out[1]
-    outputs[id]=step*yokes[id]
+    const out=rails.map((travel,k)=>travel===4&&!lost(p,'gate.'+cams[i+k].name)?lifts[i+k]:0)
+    // A spacer which stays right out lets its follower pass. One which is
+    // pinched by a raised follower cannot come out.
+    if(select!==1&&bank>=0&&lifts[i+bank]&&(whole||select||lost(p,'spring.'+cams[i+bank].name)))jam(phi,'spacers','Spacer shifting under load')
+    yokes[id]=crosses(p,id,'yoke')?out[0]+out[1]:0
+    outputs[id]=lost(p,'cable.'+id,'receiver.'+id,...step===1?[]:['step.'+id])?0:step*yokes[id]
   }
   const cam=cams[6+Math.max(0,bank)]
   const [,on,off]=cam.timing
   const train=transmission(p,phi,gear,bank)
   const {pickup,locks}=train
-  if(pickup<beamReach[0]||pickup>beamReach[1])jam(phi,'beam','Pickup beyond the walking beam')
-  const {radius,reach,tilt}=forkPose(outputs.fork,pickup)
+  if(pickup<beamReach[0]||pickup>beamReach[1])jam(phi,'ratio lever','Pickup beyond the walking beam')
+  const {radius,reach,tilt}=pose(p,outputs.fork,pickup)
   // The tongue stands in front of the yoke until both blades are home. A
   // short blade leaves the disc clear of the roller.
-  if(outputs.clutch>yokeGap&&locks.tongue<tongueLap)jam(phi,'tongue','Disc yoke held by the lock tongue')
-  if(outputs.fork&&phi>off&&!locks.strokes[bank])jam(phi,'pickup','Moving pickup on inclined beam')
+  if(outputs.clutch>yokeGap&&locks.tongue<tongueLap&&!lost(p,'tongue','tongueSpring'))jam(phi,'disc yoke','Disc yoke held by the lock tongue')
+  if(outputs.fork&&phi>off&&!locks.strokes[bank])jam(phi,'ratio lever','Moving pickup on inclined beam')
   const pressed=outputs.clutch===1
-  if(pressed&&(outputs.bolt!==4||outputs.comb!==5||outputs.fork!==2))
-    jam(phi,'clutch','Contact before release or ratio setting')
-  if(outputs.bolt>0&&outputs.comb!==5)jam(phi,'keeper','Bolt against comb tongue')
-  if(Math.abs(radius)>32)jam(phi,'fork','Roller beyond disc face')
-  const arc=Math.min((off-on)*rad,Math.max(0,-angle-on*rad))
+  if(pressed&&phi<=off&&(outputs.bolt!==4||outputs.comb!==5||whole&&outputs.fork!==2))
+    jam(phi,'disc','Contact before release or ratio setting')
+  if(outputs.bolt>0&&outputs.comb!==5)jam(phi,'detent','Bolt against comb tongue')
+  if(Math.abs(radius)>32)jam(phi,'roller','Roller beyond disc face')
+  // A disc without the spring of its follower does not let go again.
+  const clings=bank>=0&&lost(p,'spring.'+cam.name)
+  const arc=Math.min(clings?Infinity:(off-on)*rad,Math.max(0,-angle-on*rad))
   const running=bank>=0&&phi>=on&&phi<=off
-  if(running&&!pressed)jam(phi,'clutch','Lost driving contact')
+  if(whole&&running&&!pressed)jam(phi,'disc','Lost driving contact')
   // Once released the drag bearing holds the completed displacement
   // as the ratio fork centres and the detent re-enters the wheel.
   let driveRadius=radius
   if(p&&phi>off){
     const release=crankAngle(off)
-    if(throwAt(cam,release)!==1)jam(phi,'clutch','Short driving arc')
-    driveRadius=forkPose(cams[bank].step*throwAt(cams[bank],release),transmission(p,off,timingGear(p,off),bank).pickup).radius
+    if(whole){
+      if(throwAt(cam,release)!==1)jam(phi,'disc','Short driving arc')
+      driveRadius=forkPose(cams[bank].step*throwAt(cams[bank],release),transmission(p,off,timingGear(p,off,release),bank).pickup).radius
+    }else driveRadius=barrelDrive(p,off).hold
   }
+  // The roller turns the drum only while the disc bears on it.
+  if(!whole&&phi<=off&&(!pressed||lost(p,'plate','roller','spindle','crown','shaft')))driveRadius=0
   const transmitted=arc*driveRadius/rollerRadius/flatAngle
   // Remove roundoff at exact half-pitch and full-pitch readings.
   const half=Math.round(2*transmitted)/2
   const steps=Math.abs(half-transmitted)<1e-12?half:transmitted
-  return {angle,bank,select,rails,gear,...train,reach,tilt,lifts,yokes,outputs,radius,pressed,steps}
+  return {angle,bank,select,rails,gear,...train,reach,tilt,lifts,yokes,outputs,radius,pressed,steps,arc:cam.timing.slice(1,3),...!whole&&{hold:driveRadius}}
 }
+// The roller stays on the centre when any link between the scale and its fork
+// is missing.
+const pose=(p,fork,pickup)=>forkPose(lost(p,'trunnion','inputPin','pickup','beam','crosshead','forkBox')?0:fork,pickup)

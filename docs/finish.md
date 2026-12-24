@@ -29,9 +29,11 @@ The [Mill](mill.md) copies the retained magnitude to A. A guard reading beyond t
 
 Sixteen fingers test A after all carries have settled. A pin at zero arrests its finger at 12.35 mm. Any other digit allows 13 mm of travel. All sixteen must be stopped for a zero result. This reading inhibits a negative zero and supplies the zero condition used by the loop sequencer. For a nonzero negative answer a second bolt limits the sign rack to five pitches. The sign wheel rotates by 180° while all digit racks remain at home.
 
+A feeler which has lost its point runs right out. It reads a minus on a sign wheel and five or more on a guard wheel. A finger of the zero test without its pin asks for a minus on an empty accumulator.
+
 ## Verification
 
-Run `node --test test/finish.test.js` for sign combinations, unequal and equal magnitudes, all ten guard positions on both axes, ties, rounding into units, zero detection, overflow, replay, mounting and fault injection. The tests include a displaced probe, lost latch and disconnected stops.
+Run `node --test test/finish.test.js` for sign combinations, unequal and equal magnitudes, all ten guard positions on both axes, ties, rounding into units, zero detection, overflow, replay, mounting and fault injection. The tests include a displaced probe, a lost latch and lost feelers and stops.
 
 Run `npm run audit:finish` for [the assembled sweep](../audit/finish.js) or `npm run audit:integrated` for [the full set of reports](rigging.md#recorded-coverage). The finish sweep checks 122 additional solids against installed neighbours. It measures the actual collar facets, shoulders, clamp positions, zero pins, stops and sign wheel registration. Six strokes use half-degree sampling plus the exact stroke events. The other sign and guard cases use five event poses each.
 

@@ -48,7 +48,7 @@ export function inspectOperation(engine,m,stats={}){
   }
   let engaged=''
   for(let i=0;i<4;i++){
-    const {x,y}=operationGrid[i+6],key=boxes.get('Key '+i)
+    const {x,y}=operationGrid[i],key=boxes.get('Key '+i)
     const dog=boxes.get('Dog '+i),wing=boxes.get('Wing '+i),output=boxes.get('Output '+i)
     const travel=71-key.max.z
     near(travel,f.keys[i],'Key displacement '+i)
@@ -71,14 +71,14 @@ export function inspectOperation(engine,m,stats={}){
       near(boxes.get('Land '+i+' '+z+' 1').min.x,key.max.x,'Right key guide')
       near(boxes.get('Land '+i+' '+z+' -1').max.x,key.min.x,'Left key guide')
     }
-    const cap=tails(i+6).z-.22
+    const cap=tails(i).z-.22
     if(phi<=285&&cap<55-.00005)near(cap,wing.max.z,'Lost driving contact '+i)
     if(phi>=15&&phi<=30&&p.previous[i])near(dog.min.z,reset.max.z,'Reset contact '+i)
     if(travel>2.79&&f.lift===0){
       near(dog.max.z,latch.min.z,'Keeper contact '+i)
       engaged+=operators[i]
     }
-    if(phi>=270&&phi<=285&&!f.tips[i+6])throw Error('Unpressed selector')
+    if(phi>=270&&phi<=285&&!f.tips[i])throw Error('Unpressed selector')
     stats.keyChecks=(stats.keyChecks??0)+1
   }
   if(phi>=270){
@@ -123,7 +123,7 @@ export function auditOperation(step=.5){
       inspectOperation(engine,m,stats)
     }
   }
-  if(stats.full!==6||stats.cases!==120||stats.passed+stats.stopped!==10*stats.cases||
+  if(stats.full!==6||stats.cases!==120||stats.passed+stats.stopped!==4*stats.cases||
     stats.keyChecks!==4*stats.poses)throw Error('Incomplete operation sweep')
   return stats
 }

@@ -4,7 +4,8 @@ import {countLimit} from './counter.js'
 import {drive,zeroPin,joined,held,dragged,drawn,returned,stopped} from './transfer-drive.js'
 import {pitch,tooth} from './contact.js'
 import {MechanicalFault} from './fault.js'
-import {camAt} from './selector-drive.js'
+import {camAt,routes} from './selector-drive.js'
+import {delivered} from './rigging.js'
 import {crankAt} from './pack.js'
 
 export const pickup={face:-160.5, first:77, step:.6, depth:.42}
@@ -43,8 +44,45 @@ export function probeLimits(s,input,remove=[]){
   })
 }
 
+// What the lines and their last links make of one phase of the pickup when a
+// part is missing. A plunger which has lost its spring stays down.
+const lacks=(remove,...ids)=>ids.some(id=>remove.includes(id))
+export function links({remove,port},cam){
+  const pad=(id,most,...more)=>!port?cam[id]/most:lacks(remove,'buffer.'+id+'.'+port)?1:lacks(remove,'drive.'+port,...more)?0:cam[id]/most
+  return {gate:lacks(remove,'pickup.gate')?0:cam.gate/1.25,clamp:lacks(remove,'pickup.clamp')?0:cam.clamp/.25,
+    seat:pad('seat',.3),blade:pad('blade',4,'pulley.blade.'+port+'.0')}
+}
+const slack=(id,remove)=>delivered(routes.find(r=>r.id===id),0,1,remove)
+// How far the racks run and the keys are pushed. `cam` is the pack at the end
+// of the draw, and `shoes` tells how far each shoe lets its rack go.
+export function drawKeys(plan,limits,cam,shoes){
+  const {remove,count,port}=plan,{gate,seat,blade}=links(plan,cam)
+  const pulled=cam.draw&&!slack('draw',remove)
+  const reach=limits.map((x,i)=>pulled&&drawn(remove)&&dragged(remove,i)?Math.min(count||port&&seat&&blade?x:9*pitch,shoes(i)):0)
+  const keys=reach.map((x,i)=>gate&&!lacks(remove,...['stud','dog','fan','tongue','pushrod'].map(k=>'pickup.'+k+'.'+i))?x:0)
+  return {reach,keys,turns:!!port&&!!seat}
+}
+function astray(plan,phi,cam){
+  const {keys,reach,count,port,remove}=plan,{gate,seat,clamp,blade}=links(plan,cam)
+  const fault=(part,mate,why)=>{throw new MechanicalFault(phi,part,mate,why,'interlock')}
+  if(port&&phi>=6.5&&(slack('seat',remove)||slack('blade',remove)))fault('ingress bars','shuttle','Shuttle moved under a lowered bar')
+  if(clamp&&phi<=13&&gate&&reach.some(Boolean))fault('pickup.keys','clamp','Keys gripped before the draw')
+  if(port&&blade===1&&phi>=21&&phi<=30&&plan.turns)fault('zero blades',port,'Blades still in on the return')
+  const stuck=slack('draw',remove),stroke=stuck?0:cam.draw*(count?reach[0]:9*pitch),back=phi>=18,out=reach.some(Boolean)
+  if(phi>=33&&(stuck||!returned(remove)&&out))fault('crossbar','home jaws','Racks still out before the main draw')
+  if(port&&phi>=60&&seat)fault(port+'.source','racks','Second clutch closed under the rack')
+  if(phi>=60&&phi<=165&&gate&&plan.limits?.some((x,i)=>i<16&&x>(keys[i]??0)))fault('pickup.dogs','racks','Dogs still held as the racks are drawn')
+  const run=snap(stroke/pitch)*pitch
+  const dx=reach.map(x=>back&&!count&&x&&!stopped(remove)?x-9*pitch+run:Math.min(x,run))
+  // The shoes push a key back which nothing grips.
+  const set=keys.map((x,i)=>back?x:x?Math.min(x,run):0),held=phi>=18&&phi<=195
+  const retained=set.map(x=>held||phi>195?x*(held&&clamp!==1?0:clamp):x)
+  return {gate,seat,clamp,stroke,dx,set,retained,port:cam.drive.branch,turns:plan.turns,tip:12.5-4*blade}
+}
+
 export function probe(plan,phi,cam){
-  const {keys,count,port,remove}=plan,at=cam.drive?.phase??phi
+  if(plan.remove?.length)return astray(plan,phi,cam)
+  const {keys,count,port}=plan,at=cam.drive?.phase??phi
   const selected=cam.drive?.branch??null
   if(port&&at>=4&&at<=30&&selected!==port)
     throw new MechanicalFault(phi,'drive.shuttle','pickup','Ingress not selected','interlock')
@@ -62,23 +100,10 @@ export function probe(plan,phi,cam){
   if(stroke>0&&(seat!==1||gate!==1)||caught&&clamp!==1||
     at>=4&&at<=13&&cam.blade!==4||at>=21&&at<=30&&cam.blade!==0)
     throw new MechanicalFault(phi,'pickup.drive','clamp','Pickup out of phase','interlock')
-  if(remove?.length&&at>=4&&at<=30){
-    const need=part=>{
-      if(remove.includes(part))throw new MechanicalFault(phi,part,'pickup','Ingress linkage interrupted')
-    }
-    for(const id of ['pickup.gate','pickup.clamp'])need(id)
-    for(let i=0;i<keys.length;i++)
-      for(const name of ['stud','dog','fan','tongue','pushrod'])need('pickup.'+name+'.'+i)
-  }
-  const back=at>=18,out=keys.some(Boolean)
-  if(back&&!returned(remove)&&at>=33&&out)
-    throw new MechanicalFault(phi,'crossbar','home jaws','Racks still out before the main draw','interlock')
-  // Without the home jaws a rack runs back for the whole of the stroke.
-  const dx=keys.map(limit=>back&&!count&&limit&&!stopped(remove)?limit-9*pitch+snap(stroke/pitch)*pitch:
-    Math.min(limit,snap(stroke/pitch)*pitch))
+  const dx=keys.map(limit=>Math.min(limit,snap(stroke/pitch)*pitch))
   const grip=plan.captured??keys
   const retained=caught?grip:phi>195?grip.map(x=>x*clamp):dx
-  return {gate,seat,clamp,stroke,dx,retained,port,tip:12.5-cam.blade}
+  return {gate,seat,clamp,stroke,dx,set:dx,retained,port,turns:true,tip:12.5-cam.blade}
 }
 
 export function readFrame(s,frame,bank){

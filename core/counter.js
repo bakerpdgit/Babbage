@@ -24,9 +24,7 @@ const ease=(phi,a,b)=>{
 function jam(p,phi,id,reason){
   throw new MechanicalFault(phi,'counter.'+id,p.axis+'['+p.row+']',reason,'interlock')
 }
-function need(p,phi,...ids){
-  for(const id of ids)if(p.remove.includes('counter.'+id))jam(p,phi,id,'Counter linkage interrupted')
-}
+const lost=(p,...ids)=>!!p.remove.length&&ids.some(id=>p.remove.includes('counter.'+id))
 export function detectorPlan(axis,row,digit,divisor=false,remove=[]){
   const p={axis,row,digit,divisor,remove}
   if(!['J','Q'].includes(axis)||!Number.isInteger(row)||row<0||row>(axis==='Q'?16:15)||
@@ -47,20 +45,21 @@ function contacts(p,press){
   if(right)pin.x=-pin.x // measure along the reversed approach direction
   // Without its pin the wheel lets both feelers through.
   if(p.remove.includes(right?'counter.Q.'+p.row:'zeroPin.J.'+p.row))pin.z=Infinity
-  return lanes(p.axis).map((t,i)=>Math.min((press[i]??press)*(t.stop+detector.overrun),reach(pin,t)))
+  // A slide which has lost its feeler, or its rail, stays where it is.
+  return lanes(p.axis).map((t,i)=>lost(p,'head',i?'nine':'zero')?0:Math.min((press[i]??press)*(t.stop+detector.overrun),reach(pin,t)))
 }
 const decode=slides=>({zero:slides[0]<detector.overrun/2,nine:slides[1]<detector.overrun/2})
 function checkClamp(p,phi){
   const expected=contacts(p,1)
-  if(p.held?.length!==2||!p.held.every((v,i)=>
+  if(p.held?.length!==2||!p.remove.length&&!p.held.every((v,i)=>
     Math.abs(v-Math.max(0,expected[i]-lanes(p.axis)[i].stop))<1e-8))
-    jam(p,phi,'clamp','Lost counter reading')
+    jam(p,phi,'slides','Lost counter reading')
 }
 
 export function counterFrame(p,phi,kind){
   const sensing=kind==='sense',count=kind==='count'
   const drive=counterDrive(p,phi,kind,detector.home)
-  const {press,clamp,clear,drum:{y}}=drive
+  const {press,clear,drum:{y}}=drive,clamp=lost(p,'clamp')?0:drive.clamp
   const travel=contacts(p,drive.touch)
   const slides=(p.held??travel.map((x,i)=>Math.max(0,x-lanes(p.axis)[i].stop))).map(x=>x*(1-clear))
   const state=p.held&&clamp===1?decode(slides):null
@@ -73,9 +72,8 @@ export function counterFrame(p,phi,kind){
 export function testCounter(p,phi,digit){
   const f=counterFrame(p,phi,'sense')
   if(digit!==p.digit)jam(p,phi,'pin','Wheel moved during sensing')
-  need(p,phi,'head','zero','nine','clamp','return')
   if(phi===180){
-    if(f.clamp!==1||f.press!==1)jam(p,phi,'clamp','Premature reading')
+    if(f.clamp!==1||f.press!==1)jam(p,phi,'slides','Premature reading')
     p.seated=true
     p.held=f.slides.slice()
   }
@@ -85,7 +83,7 @@ export function testCounter(p,phi,digit){
     p.blocked=p.axis==='J'?f.state.zero:f.state.nine
   }
   if(phi===360){
-    if(p.blocked===undefined||f.press)jam(p,phi,'head','Incomplete sensing stroke')
+    if(p.blocked===undefined||f.press)jam(p,phi,'slides','Incomplete sensing stroke')
     p.ready=!p.blocked&&!p.divisor
     const stays=p.ready||p.axis==='Q'
     if(f.clamp!==Number(stays)||f.y!==(stays?f.drive.drum.stop:detector.home)||
@@ -97,10 +95,9 @@ export function testCounter(p,phi,digit){
 // setting is routed by the existing locked decade selector.
 export const stopFace=-160.5+1.2+pitch
 export function verifyReading(p,phi){
-  need(p,phi,'clamp')
   checkClamp(p,phi)
   if(!p.seated||!p.ready||p.blocked||p.divisor||p.used)
-    jam(p,phi,'clamp','Counter not armed')
+    jam(p,phi,'slides','Counter not armed')
 }
 export function countLimit(s,datum){
   const p=s.counter
@@ -109,17 +106,17 @@ export function countLimit(s,datum){
   if(p.axis!==s.axis||p.row!==s.offset||
     s.direction!==(p.axis==='J'?-1:1)||p.digit!==s.start[p.row]||
     (p.axis==='J'?decode(p.held).zero:decode(p.held).nine))
-    jam(p,0,'clamp','Counter not armed')
-  need(p,0,'bolt','dog')
-  return stopFace-(datum+1.2)
+    jam(p,0,'slides','Counter not armed')
+  // Without the bolt nothing stops the first dog.
+  return lost(p,'bolt')?drive.halfStroke:stopFace-(datum+1.2)
 }
 
 export function verifyCount(s,phi,rows){
   const p=s.counter
   const f=counterFrame(p,phi,'count')
   if(phi<=165)verifyReading(p,phi)
-  if(packPhase(phi)>=4&&phi<=30&&f.bolt!==1)jam(p,phi,'bolt','Unseated pitch stop')
-  if(phi<=210&&(!p.ready||!f.state||f.press))jam(p,phi,'clamp','Lost counter reading')
+  if(packPhase(phi)>=4&&phi<=30&&f.bolt!==1)jam(p,phi,'pitch stop','Unseated pitch stop')
+  if(phi<=210&&(!p.ready||!f.state||f.press))jam(p,phi,'slides','Lost counter reading')
   if(phi===165){
     for(const [i,r] of rows.entries()){
       if(r.moved!==Number(i===p.row))jam(p,phi,'dog','Missed counter detent')

@@ -2,6 +2,7 @@
 // P has two simultaneous banks. Q uses its offset counter pins.
 import {pitch,tooth} from './contact.js'
 import {controls,drive,slide,zeroPin,joined} from './transfer-drive.js'
+import {combStands} from './control-train.js'
 import {stations,pinionAngle} from './transmission.js'
 import {MechanicalFault} from './fault.js'
 
@@ -36,7 +37,7 @@ export function resetPlan(axis,wheel,remove=[]){
 export function resetFrame(s,t){
   const p=s.reset,drive=controls(p,t),phi=t.phi
   const rows=p.origin.map((initial,i)=>{
-    const r=slide(p,drive,i,initial,p.limits[i])
+    const r=slide(p,drive,i,initial,combStands(s.axis,i,p.remove)?p.limits[i]:9*pitch)
     const port=i>=16&&s.axis==='P'?upper:p.input
     const rotation=joined(p.remove,s.axis,i)?(pinionAngle(port,0)-pinionAngle(port,r.outward))/tooth:0
     const moved=Math.abs(rotation-Math.round(rotation))<eps?Math.round(rotation):rotation

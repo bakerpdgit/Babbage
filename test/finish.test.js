@@ -98,12 +98,12 @@ test('a guard impulse through sixteen nines reaches the Mill overflow stop',()=>
 })
 
 test('disconnections and a slipped latch stop the machine before an incorrect output',()=>{
-  for(const name of ['drive','clamp','return','I','J','difference','reverse','P','Q','zero.15','round','minus','stop']){
-    const op=name==='reverse'?'-':name==='P'?'*':'/'
-    const m=trial(op,'-0.0000000000001',2,['finish.'+name])
-    assert.throws(()=>m.step('card'),/Mill selector disconnected/,name)
-    assert.equal(m.failure.part,'finish.'+name)
-    assert.equal(m.trace.length,0)
+  // A feeler without its point runs out and reports a five or a minus.
+  for(const [name,op,a,b] of [['I','+',1,2],['J','+',1,2],['P','*','0.0000000000001','0.1'],['Q','/',1,3],
+    ['zero.0','-',0,'0.0000000000001'],['stop','*','0.0000000000005','0.1']]){
+    const good=trial(op,a,b).step('card'),m=trial(op,a,b,['finish.'+name])
+    try{m.step('card')}catch(e){assert.notEqual(e.part,'finish.'+name);continue}
+    assert.notEqual(m.trace[0].result,good.trace[0].result,name)
   }
   const m=trial('+',1,-2)
   while(m.stroke.kind!=='signs')m.step('cycle')

@@ -3,6 +3,7 @@
 import {profiles,baseCircle,gaugeY,nose,park,searchStroke} from '../core/decoder-power.js'
 import {slideLoss} from '../core/gearing.js'
 import {near} from './variable.js'
+import {fitted} from '../core/decoder.js'
 
 export function installPower(v){
   const get=n=>v.parts.get(n)
@@ -38,7 +39,7 @@ export function installPower(v){
     }
   }
   const pins=[]
-  for(let j=0;j<3;j++)for(let id=0;id<29;id++){
+  for(let j=0;j<3;j++)for(const id of fitted[j]){
     const n=j+'.'+id,o=get('Address '+n)
     near(o.position.x,140+id,'Fence extension')
     near(o.scale.z,nose(id)-129.5,'Graduation')
@@ -97,7 +98,8 @@ export function inspectPower(v,f,pins,stats){
   const rear=at('Search crossbar').z-.5
   near(247.5-rear,drive,'Search cam')
   for(const y of [96,104])axial('Search core '+y,'z',rear+1,253)
-  const found=[park,park,park,park]
+  // A gauge without a dog in its path runs the whole way.
+  const found=Array(4).fill(-Infinity)
   for(let j=0;j<4;j++){
     const o=at('Entry pin '+j)
     near(o.y,148.8-(f.keys?.[j]??0),'Entry key displacement')

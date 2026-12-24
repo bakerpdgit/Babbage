@@ -44,7 +44,7 @@ test('the solver asks only for registered parts',()=>{
 })
 test('one lost part from each mechanism stops the first card',()=>{
   for(const id of ['steam.shaft','rod.V2','variable.pin.6','operation.key.2','barrel.shaft','barrel.lock0.blade.0',
-    'heads.shaft','rear.shaft','route.pack','decade.shaft','mill.bail','compare.drive']){
+    'heads.shaft','rear.shaft','route.pack','mill.bail','compare.drive']){
     const m=new Machine({remove:[id]})
     let fault
     try{while(m.trace.length<4)m.step('cycle')}catch(e){fault=e}
@@ -56,7 +56,27 @@ test('a fault can be fitted one turn before the part is needed',()=>{
   while(m.cycle<20)m.step('cycle')
   const r=remove(m,'steam.crank',21,40)
   assert.equal(r.cycle,20)
-  assert.equal(r.effect,'named')
+  assert.equal(r.effect,'acts')
+  assert.equal(r.at,'input spindle')
+})
+test('nothing asks for a lost part by its name',()=>{
+  // One or more parts from every mechanism whose loss used to be noticed so.
+  const trials={
+    carries:['variable.drive','variable.link.0','operation.wing.1','number.rail','train.shaft','train.return.I','train.buffer.J','train.gate.keeperA',
+      'heads.takeoff','heads.cord.J','heads.pawl.J','rear.flex','rear.brake.I','rear.spring.J.0','finish.I','output.pivot','route.line.J','counter.bolt',
+      'control.shaft','cable.draw','spring.seat','pickup.gate','decade.carrier','decade.shaft','compare.left','steam.regulator',
+      'barrel.retainer','barrel.index','barrel.return','barrel.spur1.lift','barrel.shoe.carrier','barrel.outletReturn.2'],
+    worn:['barrel.tongue','barrel.tongueSpring']}
+  for(const [name,ids] of Object.entries(trials)){
+    const config=programmes[name],good=new Machine(config)
+    try{good.run()}catch(e){if(e.part!==config.ends)throw e}
+    const like=good.trace.map(t=>t.result)
+    for(const id of ids){
+      const r=remove(new Machine(config),id,0,good.cycle+60,like)
+      assert.ok(r.effect==='acts'||r.effect==='silent'&&(!r.done||r.cycle!==good.cycle),id+' '+r.effect+' '+(r.why??''))
+      if(r.at)assert.ok(!parts.has(r.at),id+' stops at '+r.at)
+    }
+  }
 })
 test('the decks for the trials give the right results and end where they should',()=>{
   const results={carries:['970.5509014196945','129.6381583093968','369.9296150293897','100.0000000000000','133.3333333333332'],
@@ -64,7 +84,7 @@ test('the decks for the trials give the right results and end where they should'
   for(const [name,config] of Object.entries(programmes)){
     if(!results[name]&&!config.ends)continue
     const m=new Machine(config)
-    if(config.ends)assert.throws(()=>m.run(),{kind:'limit',part:config.ends},name)
+    if(config.ends)assert.throws(()=>m.run(),{kind:name==='worn'?'interlock':'limit',part:config.ends},name)
     else assert.deepEqual(m.run().trace.map(r=>r.result),results[name],name)
   }
 })

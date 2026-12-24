@@ -16,7 +16,7 @@ Switch to **Selector cams** without moving the short slider. Orbit to see the kn
 4. The elbow on the other end of the pushrod advances a key. A pressure rail holds the keys against the travelling carrier. The input clutch stays seated until the return stroke has restored the ingress. The output clutch remains open during pickup.
 5. Each released shoe comes to rest on a key or the zero rail. The locking comb takes the load before the arithmetic stroke. The counter setting uses the [one-pitch bolt](counters.md) on the first dog with both ingress clutches open.
 
-The [pickup solver](../core/pickup.js) finds each cog click from the cut draw profile. The authoritative wheel digits change at detents. Intermediate angles come from residual rack travel. The [Mill](../core/mill.js) retains the actual full-draw distances when the pack stands at 13° and checks the clamped keys before a detent can be reused. Removing a required link stops the stroke in headless playback and Turbo.
+The [pickup solver](../core/pickup.js) finds each cog click from the cut draw profile. The authoritative wheel digits change at detents. Intermediate angles come from residual rack travel. The [Mill](../core/mill.js) retains the actual full-draw distances when the pack stands at 13° and checks the clamped keys before a detent can be reused. A lost link moves the keys to a wrong distance, or not at all. The locking comb then finds a shoe between two of its teeth, or the figure is wrong.
 
 ## Control drive
 

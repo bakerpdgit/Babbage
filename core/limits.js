@@ -2,7 +2,7 @@
 // the cap. It must retain the cap after the wire has fallen away.
 import {MechanicalFault} from './fault.js'
 import {pose} from './kinematics.js'
-import {transmission,sampleTrip,requireLink,keyed,banks} from './control-train.js'
+import {transmission,sampleTrip,keyed,banks} from './control-train.js'
 
 export function limitBank(s,remove){
   for(const [bank,id] of Object.entries(banks))if(keyed(id,s,remove))return bank
@@ -23,24 +23,24 @@ export function checkCatch(s,phi,frame,remove=[],steam){
   const fault=(name,reason,kind='interlock')=>{
     throw new MechanicalFault(phi,'limit.'+name,c.bank+' end catch',reason,kind)
   }
-  for(const part of [c.bank,'cap','keeper','trip',aux??'wire'])
-    if(remove.includes('limit.'+part))fault(part,'Limit linkage interrupted')
   if(phi===240){
     s.safety={armed:c.lift===2}
   }
   if(phi===255){
-    if(!s.safety||s.safety.armed!==c.locked)fault('keeper','Limit keeper missed')
+    if(!s.safety||!remove.length&&s.safety.armed!==c.locked)fault('latch','Limit keeper missed')
     s.safety.locked=c.locked
   }
   if(phi>=270){
-    if(!s.safety||s.safety.locked!==c.locked)fault('keeper','Limit latch lost')
+    if(!s.safety||s.safety.locked!==c.locked)fault('latch','Limit latch lost')
     if(!c.locked)return
     const seated=steam?.trip(c.cutoff)
     if(phi===270){
-      if(seated)fault('trip','Premature shutoff')
+      if(seated)fault('stem','Premature shutoff')
       return
     }
-    if(!seated)fault('trip','Steam valve missed its seat')
+    // With a part missing the valve may stay open. The engine then runs on.
+    if(!seated&&remove.length)return
+    if(!seated)fault('stem','Steam valve missed its seat')
     if(aux==='width')fault('width','Wheel overflow at product output','limit')
     if(aux)fault('quotient','Quotient overflow','limit')
     fault(c.bank,s.direction===1?'Wheel overflow':'Wheel underflow','limit')
@@ -59,7 +59,8 @@ export function rearm(m,travel){
     fail('Isolate a seated trip before barring')
   const start=old?.start??m.phi
   if(!old&&catchFrame(s,m.phi,m.view)?.cutoff!==2)fail('Trip not seated')
-  requireLink(steam.remove,m.phi,'shaft','bearing','rim','tripPin','pinGuide','pinSpring','valve','seat','valveSpring','dog','keeperReturn')
+  // Without its rim the operator cannot reach the crank.
+  if(steam.remove.includes('train.rim'))return old
   const run=360-start
   let position=Math.min(run+30,(old?.position??0)+travel)
   if(Math.abs(run-position)<1e-8)position=run

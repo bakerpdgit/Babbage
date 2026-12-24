@@ -70,12 +70,14 @@ test('a missing service part or an open regulator keeps a failed drive isolated'
   m.steam.valve=.5
   assert.throws(()=>m.rearm(1),/Isolate/)
   m.steam.close()
-  for(const part of ['rim','pinGuide','tripPin','pinSpring','valveSpring','keeperReturn','shaft','dog']){
-    m.steam.remove=['train.'+part]
-    assert.throws(()=>m.rearm(75),{part:'train.'+part})
-    assert.equal(m.phi,315)
-    assert.equal(m.steam.tripped,true)
-  }
+  // Without the rim there is nothing to bar the crank with. Without its
+  // spring the valve stays shut.
+  m.steam.remove=['train.rim']
+  m.rearm(75)
+  assert.equal(m.phi,315)
+  m.steam.remove=['train.valveSpring']
+  assert.throws(()=>m.rearm(75),/Valve failed to return/)
+  assert.equal(m.steam.tripped,true)
 })
 
 test('rear lifts feed independent spring plungers and the slides remain locked after withdrawal',()=>{
@@ -110,13 +112,19 @@ test('removing either takeoff, a rear disc or its finger, a brake or any probe s
   const {axes}=new Machine()
   for(const [which,parts] of [
     ['signs',['train.shaft','heads.shaft','rear.shaft','rear.flex','rear.journals']],
-    ['P',['rear.lift.P','rear.brake.P','rear.pawl.P']],
-    ['Q',['rear.spring.Q.0']],
-    ['zero',Array.from({length:16},(_,i)=>'rear.spring.A.'+i)]
+    ['P',['rear.lift.P','rear.brake.P']]
   ])for(const part of parts){
     const p=reading(axes,which,[part],'*')
-    assert.throws(()=>{for(const phi of readPhases)readStop(p,phi,axes)},{part})
+    assert.throws(()=>{for(const phi of readPhases)readStop(p,phi,axes)},e=>/^(probe|finish\.probe|heads\.shaft)/.test(e.part),part)
   }
+  // A slide which nothing pushes stays at home and so reports no figure.
+  axes.Q.digits[0]=axes.P.digits[12]=5
+  for(const [which,part] of [['P','rear.pawl.P'],['Q','rear.spring.Q.0']]){
+    const read=remove=>{const p=reading(axes,which,remove,'*');for(const phi of readPhases)readStop(p,phi,axes);return p}
+    assert.equal(read([]).raise,true);assert.equal(read([part]).raise,false,part)
+  }
+  const slides=k=>{const p=reading(axes,'zero',k===undefined?[]:['rear.spring.A.'+k],'*');for(const phi of readPhases)readStop(p,phi,axes);return p.held}
+  for(let k=0;k<16;k++)assert.deepEqual(slides(k),slides().map((v,i)=>i===k?0:v))
   // Without its disc, finger or plunger a probe simply does not make the move.
   for(const [which,part,reason] of [['signs','cam.I.approach',/Clamp open/],['signs','finger.J.capture',/Clamp open/],
     ['P','plunger.P.erase',/Incomplete selector/],['Q','cam.Q.unclamp',/Probe sequence/],['zero','spring.A.capture',/Probe sequence/]]){
@@ -124,7 +132,7 @@ test('removing either takeoff, a rear disc or its finger, a brake or any probe s
     assert.throws(()=>{for(const phi of readPhases)readStop(p,phi,axes)},reason,part)
   }
   const broken=new Machine({remove:['rear.flex']})
-  assert.throws(()=>broken.run(),{part:'rear.flex'})
+  assert.throws(()=>broken.run(),{part:'barrel.fences'})
   assert.equal(broken.trace.length,0)
 })
 

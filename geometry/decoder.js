@@ -1,7 +1,7 @@
 // [CONCEIVED] Retained slides, five-tooth drop fences and the two
 // takeoffs for ordinary and conditional moves. All dimensions in mm.
-import {lanes} from '../core/decoder.js'
-import {rowY} from '../core/barrel.js'
+import {lanes,fitted} from '../core/decoder.js'
+import {rowY,rows} from '../core/barrel.js'
 import {tracks} from '../core/barrel-drive.js'
 
 export function buildDecoder({block,rod},{brass,copper,iron,rim,steel,amber}){
@@ -13,9 +13,9 @@ export function buildDecoder({block,rod},{brass,copper,iron,rim,steel,amber}){
     list.push({o,y,z})
     return o
   }
-  for(let i=0;i<16;i++){
+  for(let i=0;i<rows;i++){
     const y=rowY(i),list=[]
-    const metal=i===15?rim:i<5?copper:brass
+    const metal=i<5?copper:brass
     part(list,'Anvil '+i,steel,138,y,115,1,1,9)
     part(list,'Code slide '+i,metal,153.5,y,120,32,1,1)
     slides.push(list)
@@ -39,7 +39,7 @@ export function buildDecoder({block,rod},{brass,copper,iron,rim,steel,amber}){
     part(tray,'Runner '+y,brass,170.75,y,125,2.5,2,9)
     for(const k of [-1,1])box('Runner stop '+y+' '+k,iron,171,y+k*2,125,2,2,10)
   }
-  for(let j=0;j<3;j++)for(const {id,x,teeth,bank} of lanes){
+  for(let j=0;j<3;j++)for(const {id,x,teeth,bank} of fitted[j].map(id=>lanes[id])){
     const list=[],bottom=rowY(j*5),n=j+'.'+id
     const spine=part(list,'Fence '+n,steel,x,bottom+17,124,.7,24.6,1)
     part(list,'Lug '+n,steel,x,bottom+11,126,.7,1,3)

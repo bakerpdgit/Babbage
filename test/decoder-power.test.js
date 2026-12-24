@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Machine} from '../core/machine.js'
+import {parts} from '../core/parts.js'
 import {barrelTurn,barrelFrame,studs,readComb,position} from '../core/barrel.js'
 import {profiles,baseCircle,follow,latchGate,transmission} from '../core/decoder-power.js'
 import {crankAngle} from '../core/steam.js'
@@ -71,20 +72,25 @@ test('missing decoder power, gauge or signal stops the affected stroke before ar
   const m=new Machine()
   while(!m.stroke.barrel)m.step('cycle')
   const checkpoint=m.snapshot()
-  const links=['trayLink','clampLink','bailLink','gate','datumLine','shoeLine','differential','pitchSleeve',
-    'gauge.0','gauge.1','gauge.2','gauge.3','keyGauge','signal.3','reference','search','gaugeReturn','selectedLine']
+  const links=['trayLink','clampLink','bailLink','gate','shoeLine','differential','pitchSleeve',
+    'gauge.3','gaugeBuffer.3','signal.3','reference','search','gaugeReturn','selectedLine']
   for(const c of profiles.slice(0,4))for(const n of ['profile','stylus','winder','line'])links.push(n+'.'+c.id)
   for(const link of links){
     m.restore(checkpoint)
-    const original=structuredClone(m.axes),part='barrel.'+link
+    const original=structuredClone(m.axes.A),part='barrel.'+link
     m.stroke.barrel.remove=[part]
-    assert.throws(()=>m.step('cycle'),e=>e.part===part,link)
-    assert.deepEqual(m.axes,original)
+    // The register drive stands somewhere else, but nothing asks for the part.
+    assert.throws(()=>m.step('cycle'),e=>/^barrel\./.test(e.part)&&!parts.has(e.part),link)
+    assert.deepEqual(m.axes.A,original)
   }
-  for(const link of ['signal.2','profile.conditional','line.conditional']){
-    const p=turn(26,2)
+  const p=turn(26,2)
+  p.remove=['barrel.signal.2']
+  assert.throws(()=>barrelFrame(p,300),/beyond the walking beam/)
+  for(const link of ['profile.conditional','line.conditional']){
     p.remove=['barrel.'+link]
-    assert.throws(()=>barrelFrame(p,300),e=>e.part===p.remove[0])
+    // The scale stays at home, so the lever stays level and the drum still.
+    assert.equal(barrelFrame(p,300).drive.radius,0)
+    assert.equal(barrelFrame(p,360).position,position(26))
   }
 })
 

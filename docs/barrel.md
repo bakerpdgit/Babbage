@@ -5,18 +5,18 @@
 ## Follow the division on card 04
 
 1. Choose **Note G → Operation keys → Withdraw**. The division key remains forward after the pins leave the sheet.
-2. Choose **Barrel selector → Seat key 04**. Follow the highlighted rod from the end of the key to the red lug at the top of the drum. Drag the slider back to watch the approach. The first Store transfer overlaps this index.
-3. Switch to **Barrel & comb**. At 168° the selected lug meets its stop. At 180° the drive disc is clear. The lower bolt enters a notch by 210°. Choose **Read studs** for the seated comb at 255°. This cutaway hides the near guide and its support. The full view and audit retain them.
+2. Choose **Barrel selector → Seat key 04**. Follow the highlighted rod from the end of the key to its bridge. From there a line runs to a pin in the fourth gauge path, and the length of that pin sets how far the drum turns. Drag the slider back to watch the approach. The first Store transfer overlaps this index.
+3. Switch to **Barrel & comb**. At 168° the drum has turned to track 4. At 180° the drive disc is clear. The lower bolt enters a notch by 210°. Choose **Read studs** for the seated comb at 255°. This cutaway hides the near guide and its support. The full view and audit retain them.
 4. Step by cycle. The selected track stays under the comb during the second transfer. The next turn tests the operand signs. Later turns scan the divisor, align the dividend, compare, subtract and count. Watch for the same comparison track being read again as the head descends.
-5. Try **Corrected**. The division lug is unchanged because the correction exchanges two variable addresses. Edit the operator on card 04 to multiplication to move the stop to a different lug. Reset the deck afterwards.
+5. Try **Corrected**. The entry track is unchanged because the correction exchanges two variable addresses. Edit the operator on card 04 to multiplication and the drum stops one track earlier. Reset the deck afterwards.
 
 ## From a key to a stroke
 
-Each retained key translates a steel extension, riser, bridge and stop by 2.8 mm. The four bridges have separate heights. The tips normally stand 36.5 mm from the drum axis. A seated key brings its tip to 33.7 mm, overlapping the 35 mm lug radius by 1.3 mm. The approaching lug meets the side of this stop. The solver rejects a partial setting, multiple stops or a lost key.
+Each retained key moves a steel extension, riser and bridge by 2.8 mm. The four bridges have separate heights, and each pulls a line of its own. The line draws a graduated pin into the path of the fourth gauge. The pin sets how far the disc turns the drum. There is no stop on the drum itself. With no key the gauge runs on to the end of its stroke. The scale blades then find no slot, and the lock tongue holds the disc away from the roller.
 
-There are 32 flats at 11.25° intervals. Home occupies flat 0. The four entry lugs select +, −, × and ÷ at positive offsets 1 through 4. Addresses 5 through 28 occupy offsets −1 through −24. Returning through home lets the drum leave the selected stop without running into it from the other side. There are three unused flats. The mechanism uses signed travel even when the shorter path around the cylinder would cross the stop.
+There are 32 flats at 11.25° intervals. Home occupies flat 0. The four entry tracks for +, −, × and ÷ lie at positive offsets 1 through 4. Addresses 5 through 28 occupy offsets −1 through −24. There are three unused flats. The gauges measure along one straight scale, so the drum always turns back past home and never the shorter way round.
 
-The [fixed stud table](../core/barrel.js) supplies three five-bit fields and odd parity. Read the binary display from the right, starting with the bottom finger. Bits 0–4 select the current stroke, 5–9 give the ordinary successor and 10–14 give the alternate. Bit 15 checks parity. A seated home track raises only that top finger. The latch rejects disagreement with the index, an unused address or a parity error. Odd parity detects every single-bit change. It cannot detect every multiple-bit error.
+The [fixed stud table](../core/barrel.js) supplies three five-bit fields. Read the binary display from the right, starting with the bottom finger. Bits 0–4 select the current stroke, 5–9 give the ordinary successor and 10–14 give the alternate. Most tracks have no alternate, and their third field is blank. A seated home track raises no finger. Nothing checks the reading. A lost stud or finger gives another number, and the machine then makes another stroke or finds no fence to match.
 
 | Tracks | Function |
 | --- | --- |
@@ -27,7 +27,7 @@ The [fixed stud table](../core/barrel.js) supplies three five-bit fields and odd
 | 23–24, 28 | Complete the comparison at the guard place, transfer the quotient and test its guard |
 | 25–27 | Round when admitted, sense zero and admit the minus stamp when needed |
 
-The [Mill stroke dispatcher](../core/machine.js) accepts one retained reading per revolution. The old reading remains latched while the comb withdraws and fetches its successor. A comparison at equal leading digits repeats the same track until a difference or the final digit. Other decisions use the counter, sign differential, selected decade and guard or minus sockets. The barrel must return home before the next operation. Off-deck limit demonstrations use manually set entry keys.
+The [Mill stroke dispatcher](../core/machine.js) accepts one retained reading per revolution. The old reading remains latched while the comb withdraws and fetches its successor. A comparison at equal leading digits repeats the same track until a difference or the final digit. Other decisions use the counter, sign differential, selected decade and guard or minus sockets. The barrel returns home before the next operation. Off-deck limit demonstrations use manually set entry keys.
 
 ## Power from the common crank
 
@@ -47,7 +47,7 @@ For an ordinary index the driving arc is 96°, giving 0.46875 mm of radius per f
 
 **[CONCEIVED]** Choose **Instruction decoder → Late index** on card 04. At 300° the highlighted fences still show 15, 16 and 16. Track 15 is testing the divisor. It has a late foot even though its two successor fields agree, because it may need to hold its position. Follow the vertical rods in **Bank rockers**. Compare **Index 04** with **Late index** in **Signed ratio lever**.
 
-The [register](../geometry/decoder.js) has sixteen slides. Each is either flush or 2.5 mm back. A retaining cheek clamps their ends. The tray pulls 5 mm clear before the comb retracts, so the pins can relax while the instruction remains available. The three groups of five rows each face 29 independently moving fences. Each fence has five bent teeth. A tooth occupies the position that would block a mismatching slide. Only a complete match can follow the lifting bail down. Adjacent fields use offset teeth so that a dropped fence can pass its neighbour. The parity slide remains separate.
+The [register](../geometry/decoder.js) has fifteen slides. Each is either flush or 2.5 mm back. A retaining cheek clamps their ends. The tray pulls 5 mm clear before the comb retracts, so the pins can relax while the instruction remains available. The three groups of five rows face 29, 18 and 8 fences, which move independently. The first group has one for every command, and the other two have one for every track which follows some other track. Each fence has five bent teeth. A tooth occupies the position that would block a mismatching slide. Only a complete match can follow the lifting bail down. Adjacent fields use offset teeth so that a dropped fence can pass its neighbour.
 
 The [decoder](../core/decoder.js) uses the admitted fences for the command and two addresses. A 2 mm proving drop brings the command dog to one of two rails. During an active turn a further 2 mm of movement operates the rail. Its rod acts 10 mm from a rocker pivot. A second pin 20 mm from the pivot drives the bank beam through 4 mm. Each beam carries four slotted jaws. Their sliding tees keep the chosen spacers inserted while allowing the independent follower strokes. During the second operand transfer the register keeps its proving drop and neither rail moves.
 
@@ -57,7 +57,7 @@ The input wrist sits 2 mm left of the trunnion. A 2 mm downward stroke brings th
 
 At the end of a turn the spacers withdraw by 356°. The bail lifts the fences by 356.75°. The clamp opens by 357.125°, and the slides return to zero by 357.5°. The tray then advances against the seated tails until 359°. The cheek closes by 359.375° before the fences test the new reading. The new command is admitted at 360°. Step by cog to visit the fractional stops.
 
-A trip stops the crank at 315°. The branch was chosen at 270°, so the drum has almost reached its next flat. Manual barring completes that turn, returns the roller to the centre and seats the bolt. It makes no other decision. A missing branch is a fault.
+A trip stops the crank at 315°. The branch was chosen at 270°, so the drum has almost reached its next flat. Manual barring completes that turn, returns the roller to the centre and seats the bolt. It makes no other decision.
 
 ## Common-shaft decoder drive
 
@@ -83,7 +83,7 @@ The tray clears the comb before withdrawal. The clamp and bail shoes permit long
 
 ### From the fences to the two slides
 
-Each of the 87 fences carries a pin whose length encodes the signed drum position. A 4 mm drop brings one pin in each field into the path of its sprung gauge. The gauge faces start at Z = 206 mm. With the tray out, the home stop is at 200 mm and the pins differ by 1.25 mm per flat. A sprung nose meets the stop 0.5 mm before the hard face. The gauge slows evenly over 1 mm of crossbar travel, and the crossbar then completes its 36.5 mm stroke. A fourth gauge reads a stop set by the retained entry key.
+Each of the 55 fences carries a pin whose length encodes the signed drum position. A 4 mm drop brings one pin in each field into the path of its sprung gauge. The gauge faces start at Z = 206 mm. With the tray out, the home stop is at 200 mm and the pins differ by 1.25 mm per flat. A sprung nose meets the stop 0.5 mm before the hard face. The gauge slows evenly over 1 mm of crossbar travel, and the crossbar then completes its 36.5 mm stroke. A fourth gauge reads a stop set by the retained entry key. A gauge which meets no stop makes the whole stroke with the crossbar. That happens to the third gauge on every track without an alternate, and no dog is then in its way.
 
 The [branch latch](../core/barrel.js) chooses hold, next, alternate or entry. A signal rail shifts its dog 2 mm across the matching gauge. Only that gauge can arrest the branch slide. Three lines carry the command, selected and reference displacements to the setting reels. The differential subtracts the command gauge position from the reference to set the datum, and from the selected gauge position to set the shoe. The ordinary sleeve applies 3/8 and the late sleeve transmits directly. The stored destination checks the branch and final registration. The measured distances drive the fork.
 
@@ -91,11 +91,11 @@ The [branch latch](../core/barrel.js) chooses hold, next, alternate or entry. A 
 
 **[CONCEIVED]** In **Decision rods**, choose **Late index**. The cover is lifted for this cutaway. The division programme has reached the first nonzero divisor digit. The J counter admits the Next stroke. The highlighted pilot pushes the copper fence 6 mm. Its tappet pushes the second outlet down 2 mm. Switch to **Address gauges** to follow the same motion at the signal rail.
 
-The [decision linkage](../core/decision.js) reads the sign differential, order and scan-end contacts, counter slide, decade position, product width limit and output trips. Its [installed pickups](../geometry/decision.js) include followers on the two dogs, a travelling J slide tab against a vertical blade, a sprung decade stop and takeoffs on both trip cases. The width line leaves the reduction case opposite the upper product spindle. A neutral balance continues scanning until the last place. The zero counter selects Hold during a divisor search and Alternate during multiplier countdown. The retained command distinguishes the two routes.
+The [decision linkage](../core/decision.js) reads the sign differential, order and scan-end contacts, counter slide, decade position, product width limit and output trips. Its [installed pickups](../geometry/decision.js) include followers on the two dogs, a travelling J slide tab against a vertical blade, a sprung decade stop and takeoffs on both trip cases. The width line leaves the reduction case opposite the upper product spindle. A level beam continues scanning until the last place. The zero counter selects Hold during a divisor search and Alternate during multiplier countdown. The retained command distinguishes the two routes.
 
-The distributor rests one pitch before Hold. Its working reaches are 3, 6, 9 and 12 mm for Hold, Next, Alternate and Entry. Even a repeated address needs a seated pilot. The bar must settle before descent and the tappet must rise before the bar returns. The hand setting for isolated tests and product-trip barring uses a separate service plunger.
+The distributor rests one pitch before Hold. Its working reaches are 3, 6, 9 and 12 mm for Hold, Next, Alternate and Entry. Even a repeated address needs a seated pilot. The bar must settle before descent and the tappet must rise before the bar returns.
 
-The four key bridges pull four lines individually. Each moves a graduated pin down 2.8 mm onto the fourth gauge path. The stop faces are at 201.25, 202.50, 203.75 and 205.00 mm. A missing, partial or double selection arrests an entry stroke. During a card change the gauge stays clear of all four pins.
+The four key bridges pull four lines individually. Each moves a graduated pin down 2.8 mm onto the fourth gauge path. The stop faces are at 201.25, 202.50, 203.75 and 205.00 mm. During a card change the gauge stays clear of all four pins.
 
 ### Powered selection
 

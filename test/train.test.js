@@ -19,26 +19,30 @@ test('the crank leaves an insertion dwell, draws both P banks and releases befor
   assert.throws(()=>push('Q',12,.4),/Partly inserted/)
 })
 
-test('a broken drive, missing interposer or failed spring prevents reset',()=>{
-  for(const key of ['shaft','bearing','cam.I','shoe.I','line.I','gate.J','buffer.upper','return.P']){
-    const part='train.'+key
-    const m=new Machine({remove:[part]})
-    assert.throws(()=>m.step('card'),{part,kind:'interlock'})
-    assert.equal(m.trace.length,0)
-  }
+test('a comb line which is broken stays down, and one without its springs stays up or jams',()=>{
+  for(const phi of [30,90,210])for(const key of ['shaft','bearing','cam.I','shoe.I','line.I','gate.I'])
+    assert.equal(combThrow('I',phi,['train.'+key]),0,key)
+  assert.equal(combThrow('I',300,[]),0)
+  assert.equal(combThrow('I',300,['train.buffer.I']),4)
+  assert.throws(()=>combThrow('I',90,['train.return.I']),/Spacer against a raised follower/)
+  // Without the crank no shaft of the barrel turns either.
+  assert.throws(()=>new Machine({remove:['train.shaft']}).step('card'),{part:'barrel.fences'})
 })
 test('both auxiliary pickups, cap returns, keepers and the valve must transmit',()=>{
+  // Without one of these the valve never shuts, and the engine runs past its limit.
   for(const [limitTrial,ids] of [
     ['carry',['capA','gate.keeperA','bellA','cam.close','seat','dog','valve']],
-    ['product',['pointer','senseP','receiverP','line.width','cam.keeperP','capP','bellP','line.close']],
-    ['quotient',['senseA','fence','receiverA','shoe.quotient','return.close']]
+    ['product',['pointer','senseP','line.width','cam.keeperP','capP','bellP','line.close']]
   ])for(const key of ids){
-    const part='train.'+key
-    const m=new Machine({limitTrial,remove:[part]})
-    assert.throws(()=>m.run(),{part,kind:'interlock'})
+    const m=new Machine({limitTrial,remove:['train.'+key]})
+    assert.throws(()=>m.run(),e=>e.kind!=='limit',key)
     assert.equal(m.steam.tripped,false)
-    assert.equal(m.steam.valve,0)
   }
+  // Without one of these it shuts too early, at a figure which is within the limit.
+  const turns=t=>{try{t.run()}catch(e){assert.equal(e.kind,'limit')}return t.cycle}
+  for(const [limitTrial,ids] of [['product',['receiverP']],['quotient',['senseA','fence','receiverA']]])for(const key of ids)
+    assert.ok(turns(new Machine({limitTrial,remove:['train.'+key]}))<turns(new Machine({limitTrial})),key)
+  assert.throws(()=>new Machine({limitTrial:'quotient',remove:['train.return.close']}).run(),{part:'closing slide'})
 })
 
 test('a retained dog transmits the closing profile, blocks pulses and resets on rewind',()=>{

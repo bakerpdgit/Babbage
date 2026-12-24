@@ -19,7 +19,7 @@ Choose **Card camshaft** in the Note G view list. **Index card 04** stops while 
 | Press | 11.3 mm | 210–255° in, 285–330° back |
 | Latch release | 2.2 mm | 6–30° up, 255–270° back |
 | Key reset | 2.8 mm | 30–45° out, 45–60° back |
-| Number rail | 19 mm | Down 255–330°, up 120–180° |
+| Number rail | 19.5 mm | Down 255–330°, up 120–180° |
 | Plate bail, address stroke | 3.5 mm | 6–45° out, 225–255° back |
 | Plate bail, number stroke | 3.5 mm | 6–45° out, 330–350° back |
 | Feeler carriage step | 2.4 mm | 60–120° out, 285–330° back |

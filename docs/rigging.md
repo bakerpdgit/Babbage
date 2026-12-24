@@ -30,7 +30,11 @@ The follower pays out line as its cam rises. A take-up spring acts on the travel
 | Take-up | 37 mm | 18 + h mm | 0.18 N/mm | 0.18 × (19 − h) |
 | Follower return | 23 mm | 16.6 − h mm | 0.75 N/mm | 0.75 × (6.4 + h) |
 
-The return margin is the follower force less cable tension. The minimum is 1.38 N at rest. Minimum tension is 1.116 N at maximum index rise. The solver stops on coil bind, loss of preload, an interrupted line or an unavailable drive. These margins omit load-side work and transmission losses.
+The return margin is the follower force less cable tension. The minimum is 1.38 N at rest. Minimum tension is 1.116 N at maximum index rise. The solver stops on coil bind and on loss of preload.
+
+A lost part leaves the line where the other parts would put it. The follower pays the line out and the take-up spring draws it on. A line which has lost its hold on the follower therefore runs out to the end of its stroke and stays there. Without its take-up spring, or without the arm at its far end, it moves nothing.
+
+These margins omit load-side work and transmission losses.
 
 ## Verification
 

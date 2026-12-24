@@ -1,7 +1,7 @@
 // [CONCEIVED] The returning flexible shaft drives the rear shaft 1:1.
 // Levers magnify the lift of the probe discs. Overrun is taken up at
 // each tip separately so one early pin cannot arrest the other fingers.
-import {needDrive,throwAt,lifts} from './heads.js'
+import {throwAt,lifts} from './heads.js'
 import {carried} from './spacers.js'
 import {MechanicalFault} from './fault.js'
 
@@ -16,30 +16,21 @@ export function rearLift(id,phi){
   return h<1e-9?0:h>lifts(id)-1e-9?lifts(id):h
 }
 const lanes={signs:['I','J'],zero:['A']}
-function check(p,phi,...parts){
-  if(!p.remove?.length)return
-  needDrive(p,phi)
-  for(const part of ['flex','shaft','journals',...parts]){
-    if(p.remove.includes('rear.'+part))
-      throw new MechanicalFault(phi,'rear.'+part,p.which,'Rear probe transmission interrupted','interlock')
-  }
-}
+const lost=(p,id)=>!!p.remove?.length&&p.remove.includes('rear.'+id)
+// A probe without its spring stays back, and without its slide it moves nothing.
+export const reports=(p,id,k)=>!lost(p,'spring.'+id+'.'+k)&&(id==='A'||!lost(p,'pawl.'+id))
 // Each probe has its own discs and fingers, and each sign or digit probe a
 // pawl. The sixteen zero fingers are held by their brake alone. A probe which has been
 // unclamped stays free until its next reading, and so does an erased slide.
 export function probeDrive(p,phi,held,rails=p.rails){
   const own={rails,remove:p.remove??[]}
   const each=(lanes[p.which]??[p.which]).map(id=>{
-    if(p.remove?.length){
-      check(p,phi,'lift.'+id,'brake.'+id,...id==='A'?[]:['pawl.'+id])
-      if(!held)for(let k=0;k<(id==='A'?16:1);k++)check(p,phi,'spring.'+id+'.'+k)
-    }
     const on=(track,stop=360)=>!rails&&(held||p.which==='signs'&&!['approach','capture'].includes(track))?0:carried(own,id+'.'+track,Math.min(phi,stop))
-    const input=lifts('approach')*on('approach'),travel=input*(p.which==='zero'?13:2.5)/lifts('approach')
+    const input=lost(p,'lift.'+id)?0:lifts('approach')*on('approach'),travel=input*(p.which==='zero'?13:2.5)/lifts('approach')
     const caught=on('capture'),capture=held||p.held?1:caught
-    const unlock=on('unclamp',300),clear=on('erase',315),lock=capture*(1-unlock)
+    const unlock=on('unclamp',300),clear=on('erase',315),lock=lost(p,'brake.'+id)?0:capture*(1-unlock)
     if(lock>0&&clear>0||unlock>0&&travel>0||caught===1&&travel>0&&phi<150)
-      throw new MechanicalFault(phi,'rear.pawl',id,'Probe sequence conflict','interlock')
+      throw new MechanicalFault(phi,'probe slides',id,'Probe sequence conflict','interlock')
     return {input,travel,lock,clear}
   })
   const least=k=>Math.min(...each.map(e=>e[k]))

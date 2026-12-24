@@ -6,7 +6,7 @@ import {installedDrive,inspectDrive} from './barrel-drive.js'
 import {Machine} from '../core/machine.js'
 import {keyTravel,operators} from '../core/operation.js'
 import {cardStops} from '../core/variable.js'
-import {barrelFrame,studs,position,pitchAngle,rowY,lugY,readComb} from '../core/barrel.js'
+import {barrelFrame,studs,position,pitchAngle,rowY,rows,bridgeY,readComb} from '../core/barrel.js'
 import {inventory,fixture} from './transmission.js'
 import {near,intersect} from './variable.js'
 import {guides} from './train.js'
@@ -98,7 +98,7 @@ function candidates(b,solids){
     const {o:c,box:other}=solids[k]
     if(!intersect(box,other))continue
     if(a.parent===b.rotor&&c.parent===b.rotor){
-      // The plated drum ends at the root plane of each stud and lug.
+      // The plated drum ends at the root plane of each stud.
       if(a.geometry.type==='BoxGeometry'&&c.geometry.type==='BoxGeometry'){
         if(strikes(a,c))throw Error(a.name+' fitted across '+c.name)
       }else if(c.name!=='Drum'&&c.name!=='Wheel')throw Error('Overlapping rotor hubs')
@@ -136,13 +136,12 @@ export function installedBarrel(engine){
     if(r<=Math.hypot(.9,.9)||r>=1.9)throw Error('Spring outside seat')
   }
   for(const [id,bits] of studs.entries()){
-    for(let i=0;i<16;i++){
+    for(let i=0;i<rows;i++){
       const o=b.parts.get('Stud '+id+' '+i)
       if(!!o!==!!(bits&(1<<i)))throw Error('Stud pattern '+id)
       if(o)radial(o,position(id),rowY(i),33.5)
     }
   }
-  for(let i=0;i<4;i++)radial(b.parts.get('Lug '+i),i+1,lugY(i),33.5)
   for(let i=0;i<32;i++)radial(b.parts.get('Tooth '+i),i+.5,21,34)
   function radial(o,slot,y,r){
     near(o.rotation.y,slot*pitchAngle,o.name+' angle')
@@ -173,7 +172,7 @@ export function inspectBarrel(engine,f,keys,setup=installedBarrel(engine),stats=
 
   for(let i=0;i<4;i++){
     const cap=engine.readers.operation.selector.parts.get('Output '+i)
-    const rod='Extension '+i,rise='Riser '+i,arm='Bridge '+i,tip='Stop '+i
+    const rod='Extension '+i,rise='Riser '+i,arm='Bridge '+i
     const face=bounds(cap)
     near(front(rod),face.max.z,'Link to output '+i)
     near(at(rod)[12],(face.min.x+face.max.x)/2,'Link centring')
@@ -182,22 +181,14 @@ export function inspectBarrel(engine,f,keys,setup=installedBarrel(engine),stats=
     near(at(rise)[12],at(rod)[12],'Riser alignment')
     near(at(rise)[13]+get(rise).scale.y/2,at(arm)[13]-.9,'Bridge joint')
     near(at(arm)[12]+get(arm).scale.x/2,at(rise)[12]+.9,'Right elbow')
-    near(at(arm)[12]-get(arm).scale.x/2,at(tip)[12]-.9,'Left elbow')
+    near(at(arm)[12]-get(arm).scale.x/2,147.1+4*i,'Bridge end')
+    near(at(arm)[13],bridgeY(i),'Bridge height')
     near(at(arm)[14],at(rise)[14],'Bridge alignment')
-    near(at(tip)[13],lugY(i),'Stop height')
-    near(back(tip),front(arm),'Stop joint')
-    near(front(tip),91.5-keys[i],'Stop reach')
-    near(at(tip)[12]+get(tip).scale.x/2,136.8,'Stop face')
-    if(keys[i]===keyTravel&&f.position===i+1){
-      const lug=bounds(get('Lug '+i))
-      near(lug.min.x,at(tip)[12]+get(tip).scale.x/2,'Lug seat')
-      if(lug.max.z-front(tip)<1.29)throw Error('Stop misses lug')
-      stats.contacts++
-    }
+    near(at(arm)[14],135-keys[i],'Bridge travel')
   }
 
   let bits=0
-  for(let i=0;i<16;i++){
+  for(let i=0;i<rows;i++){
     const finger='Finger '+i,collar='Collar '+i,wire='Spring '+i
     const base=92.5-5*f.seat,tip=front(finger)
     const stud=get('Stud '+f.address+' '+i)
@@ -216,15 +207,15 @@ export function inspectBarrel(engine,f,keys,setup=installedBarrel(engine),stats=
     }else near(lift,0,'Unloaded finger')
     if(lift>1.25)bits|=1<<i
   }
+  if(f.seat===1&&bits)stats.contacts++
   if(f.seat===1&&readComb(f.address,bits).bits!==f.bits)throw Error('Installed word differs')
   stats.poses++
 }
 
 // The bolt and fingers are stationary during an index. Bound every
 // intervening orientation, including an entire tooth between samples.
-export function checkIndexSweep(b,pairs,p){
-  const from=position(p.word.address),to=position(p.to)
-  const margins={bolt:Infinity,finger:Infinity,idleStop:Infinity}
+export function checkIndexSweep(b,pairs){
+  const margins={bolt:Infinity,finger:Infinity}
   for(const pair of pairs){
     const rotor=pair.find(o=>o.parent===b.rotor)
     if(!rotor)continue
@@ -234,20 +225,9 @@ export function checkIndexSweep(b,pairs,p){
     const outer=Math.hypot(rotor.position.x,rotor.position.z)+rotor.scale.z/2
     const half=rotor.scale.x/2
     const gap=reach-Math.hypot(outer,half)
-    if(fixed.name==='Stop '+(p.lane-1)){
-      // From 0 to 180 degrees the lug cannot reach to the left of
-      // its seated face. Beyond 180 degrees bound Z up to the farthest
-      // return angle. Even the longest permitted stroke stops short.
-      const a=(p.lane-Math.max(from,to))*pitchAngle
-      const z=(p.lane-Math.min(from,to))*pitchAngle
-      if(a<0||z>=2*Math.PI||box.max.x>138-half+eps||
-        z>Math.PI&&reach<=Math.max(0,outer*Math.cos(z))+half)
-        throw Error('Lug crosses selected stop during index')
-    }else{
-      if(gap<=eps)throw Error(fixed.name+' inside sweep of '+rotor.name)
-      const k=fixed.name==='Bolt'?'bolt':fixed.name.startsWith('Finger ')?'finger':'idleStop'
-      margins[k]=Math.min(margins[k],gap)
-    }
+    if(gap<=eps)throw Error(fixed.name+' inside sweep of '+rotor.name)
+    if(fixed.name==='Bolt')margins.bolt=Math.min(margins.bolt,gap)
+    if(fixed.name.startsWith('Finger '))margins.finger=Math.min(margins.finger,gap)
   }
   return margins
 }
@@ -341,7 +321,7 @@ export function auditBarrel(step=.5,only){
       inspectBarrel(engine,f,p.keys,setup,stats)
       drive(f,phi)
       if(phi===(p.late?270:60)&&p.word.address!==p.to){
-        const gaps=checkIndexSweep(engine.readers.barrel,setup.pairs,p)
+        const gaps=checkIndexSweep(engine.readers.barrel,setup.pairs)
         stats.indexClearance??={...gaps}
         for(const k in gaps)stats.indexClearance[k]=Math.min(stats.indexClearance[k],gaps[k])
       }

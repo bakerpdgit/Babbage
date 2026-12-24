@@ -17,11 +17,11 @@ export function buildStops(group,{brass,steel,iron,red,gold}){
   for(const side of [-1,1]){
     // The cheeks butt against the two fixed slideways on the press.
     block('Post '+side,iron,side*26.5,11,52,3,40,5.4)
-    block('Guide '+side,brass,0,8.5,52.42+side*.6,50,3,.8)
+    block('Guide '+side,brass,0,8.25,52.42+side*.6,50,2.5,.8)
   }
   const rail=block('Lift rail',red,0,29.7,53.6,50,.6,.8)
   const bars=lanes.map((x,i)=>{
-    for(const side of [-1,1])block('Land '+i+' '+side,steel,x+.75+side*.5,8.5,52.42,.5,3,.4)
+    for(const side of [-1,1])block('Land '+i+' '+side,steel,x+.75+side*.5,8.25,52.42,.5,2.5,.4)
     const slide=block('Stop '+i,i<3?gold:steel,x+.75,18.35,52.42,.5,23.3,.4)
     const weight=block('Weight '+i,i===2?red:brass,x+.75,30.35,53.12,1.6,.7,1.8)
     return {slide,weight}

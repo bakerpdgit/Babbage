@@ -4,7 +4,7 @@
 // a bail driven from the same shaft holds every rail out while the next
 // command is being set. Angles in degrees, lengths in installed mm.
 import {discs} from './cam-cut.js'
-import {throwAt,lifts} from './heads.js'
+import {throwAt,lifts,turning} from './heads.js'
 import {answered} from './keys.js'
 import {MechanicalFault} from './fault.js'
 
@@ -54,7 +54,9 @@ const path=(bail,...ids)=>ids.map(k=>k+'.'+bail)
 // The cam pushes a lever, and the lever pushes the plate against the rails.
 // The spring under the lever brings all three back.
 const pushes=(bail,remove)=>!path(bail,'cam','lever','plate').some(k=>lost(remove,k))
-const yields=(bail,remove)=>!lost(remove,'bailSpring.'+bail)
+// A shaft at rest holds up every bail but the one of the stop bolts.
+const shaftOf=bail=>bail==='probes'||bail==='bolts'?'rear':'reader'
+const yields=(bail,remove)=>!lost(remove,'bailSpring.'+bail)&&(bail==='bolts'||turning(remove,shaftOf(bail)))
 
 // The rails which stand in during one turn. `want` comes from the keys, and its
 // `bolt` tells whether an armed stop may be used. `kept` could not be pushed out at
@@ -104,6 +106,8 @@ export const coupled=(p,f)=>stands(p,fingers[f].rail)&&!['cam.','finger.','plung
 export function carried(p,f,phi){
   if(dropped(p,f))return 1
   if(!coupled(p,f))return 0
-  const {law}=fingers[f],u=throwAt(law,phi)/lifts(law)
+  const {law,rail}=fingers[f]
+  if(!turning(p.remove,shaftOf(rails[rail].bail)))return 0
+  const u=throwAt(law,phi)/lifts(law)
   return u<1e-9?0:u>1-1e-9?1:u
 }

@@ -1,7 +1,6 @@
 // Join the drawn solids, the part register and the removal trials.
 import {fixture} from './transmission.js'
 import {solids,classify,matching,decided} from './parts.js'
-import {cut} from './ablation.js'
 import {parts} from '../core/parts.js'
 
 const titles={engine:'Store, Mill, comparator and counters',operation:'Operation reader',variable:'Variable reader',cards:'Card camshaft',
@@ -29,11 +28,11 @@ export function survey(){
 export async function ledger(report){
   const {rows,ideal,faults,bodiless}=survey()
   if(faults.length)throw Error(faults.join('\n'))
-  const effect=new Map(report.results.map(r=>[r.id,r])),shaped=id=>cut.some(re=>re.test(id))
+  const effect=new Map(report.results.map(r=>[r.id,r]))
   const count=(ids,test)=>[...ids].filter(test).length
   const lines=[...rows].map(([g,r])=>[titles[g],r.working+r.ideal,r.fixed,r.trim,r.ids.size,
-    count(r.ids,id=>effect.get(id)?.effect==='acts'||shaped(id)),
-    count(r.ids,id=>effect.get(id)?.effect==='named'&&!shaped(id)),
+    count(r.ids,id=>effect.get(id)?.effect==='acts'),
+    count(r.ids,id=>effect.get(id)?.effect==='named'),
     count(r.ids,id=>effect.get(id)?.effect==='silent'),count(r.ids,id=>!effect.has(id))])
   const total=lines.reduce((a,l)=>l.map((v,i)=>i?(a[i]??0)+v:'**Total**'),[])
   const list=ids=>{
@@ -45,7 +44,7 @@ export async function ledger(report){
 
 **[CONCEIVED]** This page is written by \`node scripts/parts.js\`. It takes one part out of the engine at a time and records what happens. Do not edit it by hand.
 
-The [register](../core/parts.js) names ${report.parts.toLocaleString('en-GB')} removable parts. A name outside it is refused. The [table of solids](../audit/parts.js) says what each drawn solid is for and which registered parts it stands for. The [trials](../audit/ablation.js) cover the published and bootstrap programmes, eight [small decks](../audit/decks.js) and ten operations whose result does not fit.
+The [register](../core/parts.js) names ${report.parts.toLocaleString('en-GB')} removable parts. A name outside it is refused. The [table of solids](../audit/parts.js) says what each drawn solid is for and which registered parts it stands for. The [trials](../audit/ablation.js) cover the published and bootstrap programmes, ten [small decks](../audit/decks.js), a run with worn gears and ten operations whose result does not fit.
 
 | Result | Parts | Meaning |
 | --- | ---: | --- |
@@ -55,11 +54,11 @@ The [register](../core/parts.js) names ${report.parts.toLocaleString('en-GB')} r
 
 ## How the loss is noticed
 
-**By shape** means that the solver reads the part's cut or position, or that the motion goes wrong without the part, so that the engine stops somewhere else or gives a wrong figure. **By name** means that a check on the name alone stops the engine. Those parts are drawn and measured by the audits, but their shape does not yet produce the motion.
+**By motion** means that the other parts go wrong without this one. The engine then stops at another place, turns for longer or gives a wrong figure. **By name** means that a check on the name of the part stops the engine. That was the usual way at first, and nothing should be left there.
 
 A part may appear under two mechanisms, so the columns do not add up to the register.
 
-| Mechanism | Working solids | Fixed | Trim | Parts | By shape | By name | No effect | Not reached |
+| Mechanism | Working solids | Fixed | Trim | Parts | By motion | By name | No effect | Not reached |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 ${[...lines,total].map(l=>'| '+l.join(' | ')+' |').join('\n')}
 

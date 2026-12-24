@@ -2,7 +2,7 @@
 // zero stops and a reversing pinion driving a common friction drawbar.
 import {drivenSeat,strayClutch,strayStop} from './routing.js'
 import {storePress} from './address.js'
-import {combThrow} from './control-train.js'
+import {combThrow,combStands} from './control-train.js'
 import {pitch,tooth} from './contact.js'
 import {MechanicalFault} from './fault.js'
 
@@ -42,7 +42,7 @@ const upper=(id,i)=>id==='P'&&i>=16 // the second bank of the product register
 export function joined(remove,id,i){
   if(!remove?.length||!id)return true
   const at=id+'.'+i,rail=upper(id,i)?'upper':id
-  return has(remove,'clutch.'+at,'fork.'+at,'groove.'+at,'selector.'+rail,'rod.'+rail)
+  return has(remove,'clutch.'+at,'fork.'+at,'groove.'+at,'selector.'+rail,'rod.'+rail,...rail==='upper'?['route.line.upper']:[])
 }
 export function held(remove,id,i){
   if(!remove?.length)return true
@@ -87,11 +87,13 @@ export function controls(route,t){
   const x=angle*D.pitchRadius
   if(phi>=345&&Math.abs(x)>1e-8)throw new MechanicalFault(phi,'crossbar','home jaws','Racks still out when the jaws close','interlock')
   const forward=phi>=60&&phi<=end,back=phi>=returnStart&&phi<=returnEnd
+  // Without its comb nothing meets the wheels, see reset.js.
+  const comb=route.clearing&&!combStands(input.id,0,remove)
   if(forward||back){
     if(strayStop(remove))throw new MechanicalFault(phi,'finish.stop','crossbar','Stop bolt left up under the racks','interlock')
     const stray=route.train&&strayClutch(route,phi)
     if(stray)throw new MechanicalFault(phi,stray,output.id,'Second clutch closed under the rack','interlock')
-    const sourceFault=route.setting?source.seat||tip<=D.orbit+D.pinRadius:source.gap||tip>=D.orbit
+    const sourceFault=route.setting?source.seat||tip<=D.orbit+D.pinRadius:source.gap||tip>=D.orbit&&!comb
     if(forward&&(sourceFault||receiver.seat!==Number(!open&&(!mill||reverse))||t.clutch!==1)||
        back&&(receiver.seat!==Number(!!mill&&!reverse)||source.seat!==Number(restore)||
          t.clutch!==Number(!!mill)||tip<=D.orbit+D.pinRadius)||

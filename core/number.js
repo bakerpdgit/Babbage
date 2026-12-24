@@ -8,15 +8,12 @@ import {readStops} from './kinematics.js'
 
 export const lanes=Array.from({length:19},(_,i)=>(i-9)*2.4)
 export const numberGrid=lanes.flatMap((x,lane)=>
-  (lane===2?[0,5]:[0,1,2,3,4,5,6,7,8,9]).map(row=>({x,y:5-2*row,lane,row})))
+  (lane===2?[0,5]:[0,1,2,3,4,5,6,7,8,9]).map(row=>({x,y:5-2*row,lane,row,spare:lane===0&&10*row>Math.max(...columns)})))
   // The last card of a deck has one more hole, at the foot of the sign column.
   .concat({x:lanes[2],y:-13,row:9,end:true})
 
 function jam(phi,id,why){
   throw new MechanicalFault(phi,'number.'+id,'Number press',why,'interlock')
-}
-function need(p,phi,id){
-  if(p.remove.includes('number.'+id))jam(phi,id,'Number linkage disconnected')
 }
 export function punchNumber(id,value){
   if(!columns.includes(id)||! /^-?\d{1,3}(?:\.\d{1,13})?$/.test(value))throw Error('Invalid number card')
@@ -30,7 +27,7 @@ export const numberDeck=bootstrap=>seeds(bootstrap).map(([id,value])=>punchNumbe
 // The end hole is punched when a deck is laced together.
 export const closeDeck=deck=>deck.map((holes,i)=>[...holes.slice(0,182),i===deck.length-1])
 // The end pin pulls a wire which trips a latch for the rest of the run.
-export const last=(p,remove=[])=>!!p.holes[182]&&!remove.some(id=>id==='number.pin.182')
+export const last=p=>numberFrame(p,true,0).tips[182]===paper.drop
 export function prepareNumber(holes,number,remove=[]){
   if(holes.length!==numberGrid.length||holes.some(b=>typeof b!=='boolean'))jam(0,'sheet','Incomplete number card')
   return {bank:'number',holes,number,prior:number-1,step:1,length:63,remove,offset:0}
@@ -44,8 +41,15 @@ export function stopTeeth(p,row,phi){
   const {remove}=p,lost=k=>remove.includes('number.'+k)
   if(['bank',...['stop.','pinion.','line.'].map(k=>k+row)].some(lost)||
     delivered('nmStops','load',phi,remove)!==1)return null
-  return (p.seats[laneOf(row)]-1)/2
+  const seat=p.seats[laneOf(row)]
+  return hangs(seat)?null:(seat-1)/2
 }
+// The rail goes half a millimetre below the lowest head. A slide which finds
+// no head hangs on the rail, too low for any figure. Without the rail the
+// slides fall on until their weights lie on the guides. The rack behind such a
+// slide, or behind one which is gone, runs on to the end.
+const fallen=20.5
+const hangs=drop=>drop===null||drop>19
 
 // Loading stops at every wheel detent and at every step of the press.
 export const loadStops=()=>[...new Set([...readStops,...cardStops])].sort((a,b)=>a-b)
@@ -57,15 +61,18 @@ export function numberFrame(p,load,phi){
   const phase=pressPhase(load,phi)
   const stroke=load?'load':'number'
   const f=readerFrame(p,phase,numberGrid,pressDrive(p,phi,stroke))
-  const rail=travel.rail*railDrive(p,phi,stroke)
-  const slides=lanes.map(()=>rail)
+  const lost=k=>p.remove.length>0&&p.remove.includes('number.'+k),dropped=lost('rail')
+  const rail=dropped?fallen:travel.rail*railDrive(p,phi,stroke)
+  const slides=lanes.map((_,i)=>lost('slide.'+i)?null:rail)
   const contacts=lanes.map(()=>0)
   for(const [i,{lane,y,end}] of numberGrid.entries()){
     if(end)continue
     // Z of the underside of a 38 mm stem's head relative to the
     // spindle. The rear edge of the slide is at Z = 52.62.
     if(paper.park-f.tips[i]+38>=52.62)continue
-    slides[lane]=Math.min(slides[lane],6.7-(y+.7))
+    // A slide which is down already stops the head at its rear edge.
+    if(dropped){f.tips[i]=paper.park+38-52.62;continue}
+    if(slides[lane]!==null)slides[lane]=Math.min(slides[lane],6.7-(y+.7))
     contacts[lane]++
   }
   const label=load?(phi<60?'Seat Store clutch':phi<180?'Set wheels':phi<210?'Release clutch':
@@ -73,53 +80,45 @@ export function numberFrame(p,load,phi){
     phi<255?f.label:phi<330?'Lower stops':'Stops seated'
   return {...f,phase,rail,slides,contacts,label}
 }
-function seated(f,phi){
-  if(!f.locked||f.drive!==paper.drop||f.rail!==19)jam(phi,'rail','Unseated number press')
+function seated(f,phi,whole){
+  if(!f.locked||f.drive!==paper.drop||whole&&f.rail!==travel.rail)jam(phi,'press','Unseated number press')
   const fields=f.slides.map((drop,i)=>{
-    if(f.contacts[i]!==1)jam(phi,'field.'+i,'Exactly one punch required in field '+(i+1))
-    const value=(drop-1)/2
-    if(!Number.isInteger(value)||value<0||value>9)jam(phi,'slide.'+i,'Number stop between detents')
+    if(whole&&f.contacts[i]!==1)jam(phi,'field.'+i,'Exactly one punch required in field '+(i+1))
+    const value=hangs(drop)?9:(drop-1)/2
+    if(!Number.isInteger(value)||value<0||value>9)jam(phi,'field.'+i,'Number stop between detents')
     return value
   })
   const id=10*fields[0]+fields[1]
-  if(fields[2]!==0&&fields[2]!==5)jam(phi,'sign','Invalid sign stop')
+  if(fields[2]!==0&&fields[2]!==5&&!hangs(f.slides[2]))jam(phi,'sign','Invalid sign stop')
   const counts=fields.slice(3).reverse()
   return {axis:'V'+id,counts,sign:fields[2]&&counts.some(Boolean)?-1:1}
 }
 export function readNumber(p,phi=360){
-  if(!p.seats||p.released)jam(phi,'rail','No held number')
-  return seated(numberFrame(p,true,0),phi)
+  if(!p.seats||p.released)jam(phi,'press','No held number')
+  return seated(numberFrame(p,true,0),phi,!p.remove.length)
 }
 export function numberStop(s,phi){
   const p=s.numberPress,load=s.kind==='load'
   const f=numberFrame(p,load,phi)
   // The catch holds the press from 255 degrees in one turn to 285 in the next.
   if(!load&&phi<=270||load&&phi>270)pressStop(p,f.phase,numberGrid,f)
-  if(!load&&phi===255){
-    need(p,phi,'rail')
-    for(let i=0;i<lanes.length;i++)need(p,phi,'slide.'+i)
-  }
   if(!load&&phi===330){
-    seated(f,phi)
+    seated(f,phi,!p.remove.length)
     p.seats=f.slides
   }
   if(!load&&phi<330)return
   if(!load||phi<=210){
-    need(p,phi,'rail')
-    const result=seated(f,phi)
+    const result=seated(f,phi,!p.remove.length)
     if(p.seats?.length!==lanes.length||p.seats.some((x,i)=>x!==f.slides[i]))
-      jam(phi,'rail','Number stop moved under load')
+      jam(phi,'press','Number stop moved under load')
     if(load){
       if(s.axis!==result.axis||s.sign!==result.sign||result.counts.some((d,i)=>s.counts[i]!==d))
-        jam(phi,'rail','Store column or figure changed under load')
+        jam(phi,'press','Store column or figure changed under load')
     }
   }
-  if(load&&phi===255){
-    need(p,phi,'lift')
-    if(f.slides.some(Boolean))jam(phi,'lift','Pin head trapped under slide')
-  }
+  if(load&&phi===255&&f.slides.some(Boolean))jam(phi,'press','Pin head trapped under slide')
   if(load&&phi===360){
-    if(!p.withdrawn||!f.locked||f.tips.some(Boolean))jam(phi,'withdrawal','Number card still engaged')
+    if(!p.withdrawn||!f.locked||f.tips.some(Boolean))jam(phi,'pins','Number card still engaged')
     p.released=true
   }
 }

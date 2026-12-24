@@ -30,26 +30,38 @@ export function follower(id,phi){
   const h=a*b*Math.sin(unit)/(b*Math.sin((1-u)*unit)+a*Math.sin(u*unit))-19
   return Math.abs(h-Math.round(h))<1e-9?Math.round(h):Math.max(0,h)
 }
-export function requireLink(remove,phi,...parts){
-  if(!remove?.length)return
-  for(const part of parts)if(remove.includes('train.'+part))
-    throw new MechanicalFault(phi,'train.'+part,'crank takeoff','Interrupted control drive','interlock')
+const lost=(remove,id)=>!!remove?.length&&remove.includes('train.'+id)
+// The flexible shaft of the reader hangs on the end of this one. It turns no
+// further than the first link which is missing.
+export const extended=remove=>!lost(remove,'shaft')&&!lost(remove,'bearing')
+const most=id=>combs.includes(id)?4:2,pushed=id=>combs.includes(id)?30:id.startsWith('keeper')?255:240
+// How far the follower of a disc stands out. Without its disc it rests on the
+// shaft. Without its return spring it stays where the disc last pushed it.
+function thrust(id,phi,remove){
+  if(!remove?.length)return follower(id,phi)
+  if(lost(remove,'shoe.'+id))return 0
+  if(lost(remove,'return.'+id))return most(id)
+  return !extended(remove)||lost(remove,'cam.'+id)?0:follower(id,phi)
 }
 export function push(id,phi,gate,remove){
-  if(remove?.length)requireLink(remove,phi,'shaft','bearing',...['cam','shoe','line','return','buffer'].map(x=>x+'.'+id),...id==='close'?[]:['gate.'+id]) // the close drive has no spacer
-  const h=follower(id,phi)
+  const h=thrust(id,phi,remove)
+  if(gate>0&&id!=='close'&&lost(remove,'return.'+id))
+    throw new MechanicalFault(phi,'spacer '+id,'follower','Spacer against a raised follower','interlock')
   // A sliding spacer must be fully seated before a driving rise.
   if(h>0&&gate>1e-8&&gate<1-1e-8)
-    throw new MechanicalFault(phi,'train.gate.'+id,'follower','Partly inserted spacer','interlock')
+    throw new MechanicalFault(phi,'spacer '+id,'follower','Partly inserted spacer','interlock')
+  if(lost(remove,'line.'+id)||id!=='close'&&lost(remove,'gate.'+id))return 0
+  // The buffer brings the line and its button back. Without it they stay
+  // where they were pushed.
+  if(lost(remove,'buffer.'+id)&&(id==='close'||phi>=pushed(id)&&(gate>=1-1e-8||combs.includes(id))))return most(id)
   return gate>=1-1e-8?h:0
 }
 export const combGate=coupling // pushed by a clear rail of the supervising barrel
-export function combThrow(id,phi,remove){
-  const gate=combGate(phi)
-  const stroke=push(id,phi,gate,remove)
-  if(id==='P'&&stroke!==push('upper',phi,gate,remove))
-    throw new MechanicalFault(phi,'train.upper','P','Product combs out of step','interlock')
-  return stroke
+export const combThrow=(id,phi,remove)=>push(id,phi,combGate(phi),remove)
+// The upper bank of the product register has a comb of its own.
+export function combStands(id,i,remove){
+  const comb=id==='P'&&i>=16?'upper':id
+  return !remove?.length||combThrow(comb,90,remove)===4
 }
 // Read the actual output surfaces. At 180 degrees a zero width reading
 // puts the front of the pointer at Z 147.8. One pitch adds over 0.52 mm.
@@ -66,20 +78,21 @@ export function springSpan(extension){
 // of the width receiver, or below the plate of the quotient receiver.
 export const banks={P:'width',A:'quotient'}
 export const lands={width:8.14,quotient:4.9}
-export const spanOf=(id,s,frame)=>springSpan(id==='width'?frame?.beam?150.7-pointer(frame.beam):0:
+// A reader which has lost its line, or what it feels, runs out all the way.
+const senses={width:['pointer','senseP'],quotient:['fence','senseA']}
+export const spanOf=(id,s,frame,remove)=>springSpan(remove?.length&&senses[id].some(k=>lost(remove,k))?7.5:
+  id==='width'?frame?.beam?150.7-pointer(frame.beam):0:
   s.counter?.axis==='Q'?-(frame?.counter?.slides[1]??0):0)
 export const open=(id,span)=>id==='width'?span<lands.width:span>lands.quotient
 // One bail on the crank holds both feelers back except from 150 to 310 degrees.
 // Without its return spring it hangs clear of them for the whole turn.
-const lost=(remove,id)=>!!remove?.includes('train.'+id)
 export const released=(phi,remove)=>lost(remove,'return.feel')||lost(remove,'feelBail')?1:
-  lost(remove,'cam.feel')||lost(remove,'shoe.feel')?0:follower('feel',phi)/2
+  !extended(remove)||lost(remove,'cam.feel')||lost(remove,'shoe.feel')?0:follower('feel',phi)/2
 export function sampleTrip(id,s,frame,remove){
-  if(id==='width')requireLink(remove,180,'pointer','senseP','receiverP')
-  else requireLink(remove,180,'fence','senseA','receiverA')
   if(lost(remove,'feeler.'+id)||lost(remove,'feelSpring.'+id)||released(180,remove)<1)return false
   // A feeler which was never drawn back keeps the plate from moving at all.
-  return released(90,remove)===1||open(id,spanOf(id,s,frame))
+  // Without the plate of its receiver nothing is in its way.
+  return released(90,remove)===1||lost(remove,'receiver'+(id==='width'?'P':'A'))||open(id,spanOf(id,s,frame,remove))
 }
 // How far a limit spacer has come down, in mm. The nose of a feeler which is held
 // off meets its plate after half a millimetre. Once the plate goes home it may
@@ -101,24 +114,26 @@ export function keyed(id,s,remove){
 export function transmission(s,phi,frame,bank,remove){
   const id=banks[bank],aux=!!id&&keyed(id,s,remove)
   const pick=aux&&s.picks?.[id]&&phi>=180?released(phi,remove):0
-  const auxiliary=aux?push(id,phi,pick,remove):0
+  const auxiliary=!aux?0:s.picks?.[id]&&phi>=240&&lost(remove,'buffer.'+id)?2:push(id,phi,pick,remove)
+  const gone=id=>!!remove?.length&&remove.includes('limit.'+id)
   const wire=frame.rows?.at(-1)?.wire??0
-  const input=Math.max(wire,auxiliary)
+  const input=gone('cap')?0:Math.max(wire,gone(bank)?0:auxiliary)
   // The wire or striker seats the interposer. The keeper then holds
   // the cap up after the sensing element withdraws.
   const stage=s.safety?.armed?2:input
-  requireLink(remove,phi,'cap'+bank)
-  const keeper=push('keeper'+bank,phi,stage/2,remove)
+  const keeper=push('keeper'+bank,phi,lost(remove,'cap'+bank)||gone('trip')?0:stage/2,remove)
   // Retain the cap through the falling flank until the keeper clears.
   const recovery=s.recovery
-  const lift=Math.max(input,recovery?2*(1-rise(phi,342,354)):keeper===2?2:0)
+  const lift=Math.max(input,recovery?2*(1-rise(phi,342,354)):keeper===2&&!gone('keeper')?2:0)
   const locked=keeper===2&&lift===2
   const ram=push('close',phi,1,remove)
   // Either keeper can raise the same dog into the closing slide.
-  if(keeper>0)requireLink(remove,phi,'bell'+bank,'dog','valve','seat')
-  const dog=locked||recovery?ram:0
+  if(ram&&keeper>0&&phi<=255)throw new MechanicalFault(phi,'closing slide','dog','Dog raised against the slide','interlock')
+  const reaches=!remove?.length||!['bell'+bank,'dog','valve','seat'].some(k=>lost(remove,k))
+  const dog=(locked||recovery)&&reaches?ram:0
   const pull=recovery?.pull??0
-  const cutoff=recovery?2*(1-rise(pull,10,20)):dog
+  // The spring of the stem opens the valve when the pin lets go.
+  const cutoff=recovery?lost(remove,'valveSpring')?2:2*(1-rise(pull,10,20)):dog
   // 0.2 mm engagement on the outer edge of the stem. Its cylindrical
   // surface supports the pin once the valve has sprung back out.
   const pin=pull>0?(.2+.6*(1-rise(pull,20,30)))*rise(pull,0,10):cutoff===2?0:.2

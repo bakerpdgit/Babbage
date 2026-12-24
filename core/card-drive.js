@@ -33,7 +33,7 @@ export const disc=discs({
   print:[184,214,226,254]
 },{base:32,lift:3}) // large enough to keep every flank under 30 degrees
 // Travel at the far end of each lever.
-export const travel={index:12.5,detent:12.5,press:11.3,release:2.2,reset:2.8,rail:19,trip:3,
+export const travel={index:12.5,detent:12.5,press:11.3,release:2.2,reset:2.8,rail:19.5,trip:3,
   bail:3.5,step:2.4,feel:12.5,seat:3,stops:8.5,judge:8,land:6,print:8}
 export const pinionRadius=travel.index*2/Math.PI // one face of a square prism
 // Each train is one disc, tappet, spacer, lever, rod and return spring.

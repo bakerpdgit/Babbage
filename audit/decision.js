@@ -25,7 +25,7 @@ export function inspectDecision(engine,f,stats){
     near(o.position.y,beam.y,n)
     near(o.position.z+o.scale.y/2,195,n)
     near(193.5-a,d.valve.plungers[i],n)
-    if(name!=='service')line('Pilot line '+name,-1,x+.65,242.5,194.75)
+    line('Pilot line '+name,-1,x+.65,242.5,194.75)
     if(a<193.5-1e-6)count++
     reach=Math.max(reach,193.5-a)
   }

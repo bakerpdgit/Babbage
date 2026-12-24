@@ -20,12 +20,12 @@ export const layout={
   varPress:{x:279,pz:69.5,b:7.5*travel.press/3,out:'down',ends:[265,317]},
   varDetent:{x:291,pz:84.5,b:31.25,out:'down'},
   varTrip:{x:303,pz:69.5,b:7.5,out:'down'},
-  railDown:{x:336.7,pz:69.5,b:47.5,out:'along',push:true},
+  railDown:{x:336.7,pz:69.5,b:2.5*travel.rail,out:'along',push:true},
   numPress:{x:349,pz:69.5,b:7.5*travel.press/3,out:'down',ends:[335,387]},
   numDetent:{x:361,pz:84.5,b:31.25,out:'down'},
   railTrip:{x:367,pz:69.5,b:7.5,out:'down'},
   pressTrip:{x:373,pz:69.5,b:7.5,out:'down'},
-  railUp:{x:385.3,pz:69.5,b:47.5,out:'along',push:true},
+  railUp:{x:385.3,pz:69.5,b:2.5*travel.rail,out:'along',push:true},
   numIndex:{x:391,pz:84.5,b:-31.25,out:'along'},
   // These pull sheathed lines, see geometry/address.js.
   nmBail:{x:405,pz:69.5,b:2.5*travel.bail,out:'down',line:'bail'},
@@ -205,7 +205,7 @@ export function buildCardDrive(m){
     const x=layout[id].x
     return [block('number.rail','Rail rod '+id,steel,x,190.2,117,1.2,53,1.2),block('number.rail','Rail foot '+id,brass,x,163.7,112.3,1.2,.6,10.6),
       rod('number.rail','Rail pin '+id,steel,x,217,117,.55,2.4,0)]
-  }).concat(block('number.rail','Rail collar',brass,385.3,207.9,115,1.2,1.4,2.8)).map(o=>[o,o.position.y])
+  }).concat(block('number.rail','Rail collar',brass,385.3,208.4,115,1.2,1.4,2.8)).map(o=>[o,o.position.y])
   for(const [x,w] of [[335.6,5],[386.4,5]])block('number.seat','Rail spring seat '+x,iron,x,125.5,110.7,w,1,6)
   const lifter=[336.7,385.3].map((x,i)=>spring('number.rail.spring.'+i,'Rail spring '+i,x,0,112.3,1,.7))
   // Catches: one bolt under the press rocker, one over the rail collar.
@@ -335,7 +335,7 @@ export function buildCardDrive(m){
     const r=t.number?.rail??0
     // Each catch gives way to its passing nose, or to its trip lever. The
     // lever follows its catch in either case.
-    const u=numberCatch(q.number.press,h('pressTrip')),w=this.trip=pinCatch(q.variable.press,h('varTrip')),collarY=207.9-r
+    const u=numberCatch(q.number.press,h('pressTrip')),w=this.trip=pinCatch(q.variable.press,h('varTrip')),collarY=208.4-r
     const v=Math.max(h('railTrip')*3,collarY>188.91&&collarY<191.8?3:0)
     const sink=id=>disc.follow(trains[id].cam,phi)*disc.lift
     Object.keys(layout).forEach((id,i)=>{

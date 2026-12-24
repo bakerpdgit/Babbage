@@ -30,9 +30,11 @@ Multiplication uses the locked decade to select J. A zero ends that place. Other
 
 Division first scans J from the highest place until a nonzero digit is found. Sixteen zero responses stop the operation before P is loaded. Each successful [comparison](comparator.md) then requests a Q reading at the locked decade. Nine blocks a tenth subtraction, leaving P and Q untouched. A permitted subtraction is followed by one Q increment and a fresh comparison. Reaching nine itself is legal.
 
+If a feeler or its slide is missing, nothing holds it back or nothing moves. Zero and nine may then show together, which no digit can do, and the head cannot go home. Without the clamp the slides follow the feelers back and the reading is lost.
+
 ## Counting one tooth
 
-The bolt rises by 1.5 mm with the pickup gate, before 10°. With both ingress clutches open, the first dog takes up the space between its datum and the bolt. Subtracting its 1.2 mm width leaves one rack pitch, 2π mm. The [pickup](pickup.md) retains that setting and the [selector](decade.md) routes it to one shoe. The bolt withdraws over 30–36°. J couples on the draw, Q on return. A fork bank on Q moves the clutch sleeves through 0.3 mm. At 165° the counter must have moved exactly one tooth and all other places must be unchanged. The reading is spent. The clamp releases at 210–225°, the slides clear by 240° and the head parks by 334°.
+The bolt rises by 1.5 mm with the pickup gate, before 10°. With both ingress clutches open, the first dog takes up the space between its datum and the bolt. Subtracting its 1.2 mm width leaves one rack pitch, 2π mm. The [pickup](pickup.md) retains that setting and the [selector](decade.md) routes it to one shoe. Without the bolt the dog goes on to its datum, and the rack passes the end of the counter. The bolt withdraws over 30–36°. J couples on the draw, Q on return. A fork bank on Q moves the clutch sleeves through 0.3 mm. The reading is spent. The clamp releases at 210–225°, the slides clear by 240° and the head parks by 334°.
 
 ## Verification
 

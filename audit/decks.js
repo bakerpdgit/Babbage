@@ -62,6 +62,11 @@ export const turnsDeck=()=>deck([
 export const leastDeck=()=>deck([
   ['/',-1,2,4],['-',4,2,5,['stop']]
 ])
+// The three lists of twelve columns punch every hole of the twelve fields for
+// a result. Each pair of copies is then subtracted, and leaves nothing.
+export const holesDeck=()=>deck([
+  [1,2,[22,24,1,12,9,10,21,2,7,8,13,23]],[3,4,[11,13,24,9,23,4,8,22,1,10,21,2]],[5,6,[4,2,7,22,12,21,10,9,24,23,6,11]]
+].flatMap(([a,b,to],n)=>[['-',-a,-b,to],...Array.from({length:6},(_,i)=>['-',-to[2*i],-to[2*i+1],to[2*i],n===2&&i===5?['stop']:[]])]))
 // Two products a hair above the half that is rounded up, with one a hair below
 // it in between. A carry goes out of every place of P and on through every
 // place, and one unit lost or left over anywhere changes the last figure of
@@ -75,6 +80,10 @@ export const carryDeck=()=>deck([
 export const quotientDeck=()=>deck([
   ['/',1,2,4],['/',3,5,6,['stop']]
 ])
+// Sixteen negative results with one figure each, in another place every time.
+// Only the finger which finds that figure can ask for the minus sign.
+const places=columns.filter(id=>id!==24)
+export const minusDeck=()=>deck(places.map((id,i)=>['+',-id,24,id,i===15?['stop']:[]]))
 // Products just past 1,000, 10,000 and 100,000, which do not fit. The carry
 // into the place too many passes through a nine in the first three, and
 // starts in the place below in the others. The sum does the same for A.
@@ -83,9 +92,13 @@ const over=([a,b,op='*',ends='limit.width'])=>({cards:overDeck(op),numberCards:n
 export const overs=[['9.12','110'],['26','402'],['524','191'],
   ['500','2'],['500','20'],['500','200'],['500','500','+','limit.A']].map(row=>()=>over(row))
 export const decks={
+  minus:()=>({cards:minusDeck(),numberCards:numbers(places.map((id,i)=>[id,'-'+(i<3?10**i:'0.'+'1'.padStart(i-2,'0'))]))}),
   least:()=>({cards:leastDeck(),numberCards:numbers([[1,'0.0000000000003'],[2,'0.0000000000002']])}),
   index:()=>({cards:indexDeck(),numberCards:numbers([[1,'1'],[3,'2'],[5,'7']])}),
   turns:()=>({cards:turnsDeck(),numberCards:numbers([[1,'1'],[2,'2']])}),
+  // Every place of the first two numbers is a nought or a nine. The others
+  // bring the hundreds which no other deck has.
+  holes:()=>({cards:holesDeck(),numberCards:numbers([[1,'909.0909090909090'],[2,'90.9090909090909'],[3,'375.25'],[4,'-401.5'],[5,'865.0000000000001'],[6,'712.5']])}),
   print:()=>({cards:printDeck(),numberCards:numbers([[1,'6.2'],[2,'2.5'],[3,'4.0123456789876']])}),
   work:()=>({cards:workDeck(),numberCards:numbers([[1,'6.2'],[2,'2.5'],[3,'4']])}),
   loops:(V1='2',V3='1')=>({cards:trialDeck(),numberCards:numbers([[1,V1],[2,'1'],[3,V3]])}),
