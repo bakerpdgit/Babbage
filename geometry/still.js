@@ -7,12 +7,15 @@ import * as T from 'three'
 
 // Which parts a pass draws. The camera sees one of these layers at a time.
 export const every=0,hidden=1,still=2,moving=3,settling=4
-const fine=2 // points of the kept depths for each pixel, across and down
-const most=600 // rectangles to draw again at one time
+const most=500 // rectangles to draw again at one time
 
 const nothing=new T.DataTexture(new Uint8Array(4),1,1)
 nothing.needsUpdate=true
 const depths={value:nothing},kept={value:0}
+// Points of the kept depths for each pixel, across and down. A screen with
+// very small pixels needs only one.
+const fine={value:2}
+const enough=3.6e6 // pixels
 export const pass={value:0} // for the merged parts, which hold every layer
 
 // Teach a finish to stay behind the parts at rest. At their edges a part of
@@ -24,18 +27,18 @@ export function behindStill(material){
   if(!material.transparent)material.alphaToCoverage=true
   material.onBeforeCompile=(shader,renderer)=>{
     first.call(material,shader,renderer)
-    Object.assign(shader.uniforms,{stillDepths:depths,stillKept:kept})
+    Object.assign(shader.uniforms,{stillDepths:depths,stillKept:kept,stillFine:fine})
     const put=(chunk,code)=>{
       const at='#include <'+chunk+'>'
       if(!shader.fragmentShader.includes(at))throw Error('Shader has no '+chunk)
       shader.fragmentShader=shader.fragmentShader.replace(at,code(at))
     }
-    put('common',at=>at+'\nuniform highp sampler2D stillDepths;\nuniform float stillKept;')
+    put('common',at=>at+'\nuniform highp sampler2D stillDepths;\nuniform float stillKept;\nuniform int stillFine;')
     put('clipping_planes_fragment',at=>`float inFront=1.;
 if(stillKept>0.){
-  ivec2 at=ivec2(gl_FragCoord.xy)*${fine};
-  vec4 back=vec4(texelFetch(stillDepths,at,0).r,texelFetch(stillDepths,at+ivec2(1,0),0).r,
-    texelFetch(stillDepths,at+ivec2(0,1),0).r,texelFetch(stillDepths,at+ivec2(1,1),0).r);
+  ivec2 at=ivec2(gl_FragCoord.xy)*stillFine;int to=stillFine-1;
+  vec4 back=vec4(texelFetch(stillDepths,at,0).r,texelFetch(stillDepths,at+ivec2(to,0),0).r,
+    texelFetch(stillDepths,at+ivec2(0,to),0).r,texelFetch(stillDepths,at+ivec2(to,to),0).r);
   float across=dFdx(gl_FragCoord.z)*.25,up=dFdy(gl_FragCoord.z)*.25;
   inFront=dot(step(gl_FragCoord.z+vec4(-across-up,across-up,up-across,across+up),back+1e-7),vec4(.25));
   if(stillKept<2.)inFront=step(.5,inFront);
@@ -62,12 +65,12 @@ export function keepStill(renderer){
   back.renderOrder=-1e9;back.layers.set(moving)
   // The holes which parts leave when they start to move: empty rectangles as
   // far away as possible, and a mark which lets the renderer fill only them.
-  const corners=new T.BufferAttribute(new Float32Array(12*most),2).setUsage(T.DynamicDrawUsage)
+  const corners=new T.BufferAttribute(new Float32Array(12*(most+1)),2).setUsage(T.DynamicDrawUsage)
   const holes=new T.Mesh(new T.BufferGeometry().setAttribute('position',corners),new T.ShaderMaterial({
     vertexShader:'void main(){gl_Position=vec4(position.xy,1.,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(0.);}',
     depthFunc:T.AlwaysDepth,blending:T.NoBlending,toneMapped:false,side:T.DoubleSide,
     stencilWrite:true,stencilFunc:T.AlwaysStencilFunc,stencilRef:1,stencilZPass:T.ReplaceStencilOp}))
-  holes.frustumCulled=false
+  holes.frustumCulled=false;holes.geometry.boundingSphere=new T.Sphere()
   function punch(rects,w,h){
     rects.forEach(({x0,y0,x1,y1},i)=>{
       const [l,r,b,t]=[2*x0/w-1,2*x1/w-1,2*y0/h-1,2*y1/h-1]
@@ -94,13 +97,14 @@ export function keepStill(renderer){
     // Draw the parts at rest again: all of them, those within some rectangles,
     // or only the ones which have just come to rest, on top of the others.
     keep(scene,camera,w,h,rects,add){
-      if(large?.width!==w*fine||large.height!==h*fine){
-        this.drop();large=target(w*fine,h*fine,true);small=target(w,h,false)
+      const by=w*h>enough||2*Math.max(w,h)>renderer.capabilities.maxTextureSize?1:2
+      if(large?.width!==w*by||large.height!==h*by){
+        this.drop();large=target(w*by,h*by,true);small=target(w,h,false);fine.value=by
         shrink.material.uniforms.seen.value=large.texture;back.material.uniforms.seen.value=small.texture
       }
       depths.value=nothing;kept.value=0
       const rect=rects?.reduce(join),{stencil}=renderer.state.buffers
-      within(large,rect,fine);within(small,rect,1)
+      within(large,rect,by);within(small,rect,1)
       renderer.setRenderTarget(large);renderer.autoClear=!add&&!rects
       if(rects){
         punch(rects,w,h)
@@ -122,16 +126,26 @@ export function keepStill(renderer){
 }
 
 const join=(a,b)=>({x0:Math.min(a.x0,b.x0),y0:Math.min(a.y0,b.y0),x1:Math.max(a.x1,b.x1),y1:Math.max(a.y1,b.y1)})
-// Add the rectangle of pixels which a ball can touch to a list.
-const v=new T.Vector3()
-export function cover(rects,ball,camera,w,h){
-  v.copy(ball.center).applyMatrix4(camera.matrixWorldInverse)
-  const r=ball.radius,z=-v.z,p=camera.projectionMatrix.elements
-  const add=rect=>{if(rects.length<most)rects.push(rect);else rects[most-1]=join(rects[most-1],rect)}
-  if(z-r<=camera.near){add({x0:0,y0:0,x1:w,y1:h});return}
-  const side=(c,k)=>[(c-r)/(c-r<0?z-r:z+r)*k,(c+r)/(c+r>0?z-r:z+r)*k]
-  const [l,right]=side(v.x,p[0]),[b,t]=side(v.y,p[5])
-  const px=(n,size,by)=>Math.max(0,Math.min(size,by((n+1)/2*size)))
-  const next={x0:px(l,w,x=>Math.floor(x)-1),x1:px(right,w,x=>Math.ceil(x)+1),y0:px(b,h,x=>Math.floor(x)-1),y1:px(t,h,x=>Math.ceil(x)+1)}
-  if(next.x0<next.x1&&next.y0<next.y1)add(next)
+const area=r=>(r.x1-r.x0)*(r.y1-r.y0)
+// Add the rectangle of pixels which a box can touch to a list.
+const eight=new T.Matrix4()
+export function cover(rects,{min,max},world,camera,w,h){
+  const m=eight.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(world).elements
+  let l=Infinity,b=Infinity,r=-Infinity,t=-Infinity
+  for(let i=0;i<8;i++){
+    const x=i&1?max.x:min.x,y=i&2?max.y:min.y,z=i&4?max.z:min.z,far=m[3]*x+m[7]*y+m[11]*z+m[15]
+    if(far<=camera.near){l=b=-1;r=t=1;break}
+    const across=(m[0]*x+m[4]*y+m[8]*z+m[12])/far,up=(m[1]*x+m[5]*y+m[9]*z+m[13])/far
+    l=Math.min(l,across);r=Math.max(r,across);b=Math.min(b,up);t=Math.max(t,up)
+  }
+  const next={x0:Math.max(0,Math.floor((l+1)/2*w)-1),x1:Math.min(w,Math.ceil((r+1)/2*w)+1),
+    y0:Math.max(0,Math.floor((b+1)/2*h)-1),y1:Math.min(h,Math.ceil((t+1)/2*h)+1)}
+  if(next.x0>=next.x1||next.y0>=next.y1)return
+  for(const o of rects)if(o.x0<=next.x0&&o.y0<=next.y0&&o.x1>=next.x1&&o.y1>=next.y1)return
+  // Many large rectangles would cost more than a single one around them all.
+  rects.area=(rects.area??0)+area(next);rects.push(next)
+  if(rects.length>most||rects.area>w*h){
+    const one=rects.reduce(join)
+    rects.length=0;rects.push(one);rects.area=0
+  }
 }

@@ -44,6 +44,8 @@ export function pacer(){
       at=views.get(key);at.pace=null;at.held=0
       if(again)at.until=0
     },
+    // The pictures have become easier to draw, so every view starts afresh.
+    anew(){views.clear();view=null;at=undefined},
     // Asked at every tick of the screen: is it time for the next picture?
     due(now){
       const gap=now-seen

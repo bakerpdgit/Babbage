@@ -139,15 +139,21 @@ function buildSet(parts,shape,merge=false,low=()=>null){
 }
 
 function inBackground(jobs,done){
-  const worker=new Worker(new URL('./lod-worker.js',import.meta.url),{type:'module'}),shapes=[]
-  let left=jobs.length
-  worker.onmessage=({data:{id,...shape}})=>{
-    shapes[id]=shape
-    if(--left===0){worker.terminate();done(shapes)}
-  }
-  // Full shapes are always correct, so a failure here only costs speed.
-  worker.onerror=e=>{worker.terminate();console.warn('Distant shapes unavailable',e.message)}
-  jobs.forEach((job,id)=>worker.postMessage({id,...job}))
+  const shapes=[]
+  let next=0,left=jobs.length
+  const hands=Array.from({length:Math.max(1,Math.min(4,(navigator.hardwareConcurrency??2)>>1))},()=>{
+    const worker=new Worker(new URL('./lod-worker.js',import.meta.url),{type:'module'})
+    const more=()=>{if(next<jobs.length){const id=next++;worker.postMessage({id,...jobs[id]})}}
+    worker.onmessage=({data:{id,...shape}})=>{
+      shapes[id]=shape;more()
+      if(--left===0){finish();done(shapes)}
+    }
+    // Full shapes are always correct, so a failure here only costs speed.
+    worker.onerror=e=>{finish();console.warn('Distant shapes unavailable',e.message)}
+    more();more()
+    return worker
+  })
+  const finish=()=>hands.forEach(worker=>worker.terminate())
 }
 
 export function batchParts(root){
@@ -331,7 +337,7 @@ export function batchParts(root){
     const all=current.fresh
     current.fresh=false
     alone.children.length=0
-    const again=!!keep&&(!sorted||all||keep.again),moves=!Number.isNaN(turns),rested=last=>Math.abs(turns-last)>rest
+    const again=!!(keep&&(!sorted||all||keep.again)),moves=!Number.isNaN(turns),rested=last=>Math.abs(turns-last)>rest
     let settled=0
     const holes=[]
     sorted=!!keep
@@ -349,7 +355,10 @@ export function batchParts(root){
       return part.layer
     }
     // A part leaves the kept picture. What it covered must be drawn again.
-    const uncover=(sphere,world)=>cover(holes,ball.copy(sphere).applyMatrix4(world),camera,keep.w,keep.h)
+    const uncover=(g,world)=>{
+      if(!g.boundingBox)g.computeBoundingBox()
+      cover(holes,g.boundingBox,world,camera,keep.w,keep.h)
+    }
     const isNear=current===near
     for(let i=0;i<objects.length;i++){
       const o=objects[i],parent=parents[i],{part}=nodes[i]
@@ -365,15 +374,14 @@ export function batchParts(root){
       if(!under&&(part?direct:o.isMesh||o.isLine||o.isPoints||o.isSprite)){
         if(visible){listed[i]=1;alone.children.push(o)}
         if(!o.isInstancedMesh){
-          const lone=nodes[i].lone??={layer:moving,last:-Infinity,shown:false,dress:[],next:[],world:new T.Matrix4(),sphere:new T.Sphere()}
+          const lone=nodes[i].lone??={layer:moving,last:-Infinity,shown:false,dress:[],next:[],world:new T.Matrix4(),shape:null}
           const changed=redressed(lone,o)||moved[i]===1||visible!==lone.shown
           if(changed||anew){
             const layer=o.isMesh?layerOf(lone,changed):moving
             if(changed){
-              if(keep&&!again&&lone.layer===still&&lone.shown)uncover(lone.sphere,lone.world)
+              if(keep&&!again&&lone.layer===still&&lone.shown)uncover(lone.shape,lone.world)
               ready(o)
-              if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
-              lone.shown=visible;lone.world.copy(o.matrixWorld);lone.sphere.copy(o.geometry.boundingSphere)
+              lone.shown=visible;lone.world.copy(o.matrixWorld);lone.shape=o.geometry
             }
             lone.layer=layer
           }
@@ -382,7 +390,7 @@ export function batchParts(root){
       }else if(nodes[i].lone?.shown){
         // It is drawn with the others again.
         const {lone}=nodes[i]
-        if(keep&&!again&&lone.layer===still)uncover(lone.sphere,lone.world)
+        if(keep&&!again&&lone.layer===still)uncover(lone.shape,lone.world)
         lone.shown=false;lone.dress.length=0
       }
       if(!part)continue
@@ -399,7 +407,7 @@ export function batchParts(root){
       if(keep){
         if(changed&&!again&&part.layer===still&&part.shown){
           place.batch.getMatrixAt(place.id,matrix)
-          uncover(part.geometry.boundingSphere,matrix)
+          uncover(part.geometry,matrix)
         }
         if(layer!==part.layer||again){part.layer=layer;place.batch.setLayerAt?.(place.id,layer)}
       }
@@ -431,8 +439,7 @@ export function batchParts(root){
       const changed=altered(entry,visible),{layers,due,was}=entry
       const leave=i=>{
         if(layers[i]!==still||!was?.visible||i>=was.count)return
-        if(!was.full.boundingSphere)was.full.computeBoundingSphere()
-        uncover(was.full.boundingSphere,matrix.fromArray(was.places,16*i).premultiply(was.world))
+        uncover(was.full,matrix.fromArray(was.places,16*i).premultiply(was.world))
       }
       if(changed||again||settle)for(let i=0;i<o.count;i++){
         const own=changed===2||changed===1&&some[i]===1

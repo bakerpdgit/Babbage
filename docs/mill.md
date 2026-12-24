@@ -2,7 +2,7 @@
 
 ## Inspect two strokes
 
-In **Note G** choose **Single pass**, **Corrected** and **Negate**, then reset the machine.
+In **Note G** choose **Single pass** and switch both operations to **Corrected**, then reset the machine.
 
 1. Choose **Mill carriage → Next carriage**. Operation 11 pauses at 255°. Twelve keys hold the borrow sectors in engagement. Drag the short phase slider back to 210° to see the bridges before the lift. At 265° the wires are down. At 270° the bridges are clear. Advance to 315° and watch all twelve selected wheels step together.
 2. Reset and choose **Product & remainder → Next relay**. During division in Operation 4, follow the copper link between the banks. Scrub through 210–240° to see the lower bank pass a lift to the first cage of the upper bank. **Next stroke** advances within the calculation.

@@ -61,7 +61,14 @@ try{
  await page.screenshot({path:'test-results/note.png'})
  await page.locator('#camera').selectOption('steam')
  await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('Steam shut'))
- assert.equal(await page.locator('#speed').inputValue(),'1')
+ assert.equal(await page.locator('#speed').inputValue(),'.25')
+ // Every choice of the picture menu draws, and the page remembers the last one.
+ assert.equal(await page.locator('#quality').inputValue(),'full')
+ for(const [name,samples] of [['fine',2],['light',0],['simple',4],['full',4]]){
+   await page.locator('#quality').selectOption(name)
+   await page.waitForFunction(n=>document.querySelector('#canvas').picture.samples===n,samples)
+   assert.equal(await page.evaluate(()=>localStorage['babbage.picture']),name)
+ }
  await page.locator('#play').click()
  await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('Steam open'))
  await page.locator('#play').click()
@@ -372,9 +379,17 @@ try{
  assert.match(await page.locator('#history').textContent(),/V5 ÷ V4 → V11/)
  await page.locator('#dismiss').click()
  await page.locator('#reset').click()
- for(const [bootstrap,corrected,expected] of [[false,false,'0.2206349206'],[false,true,'-0.0333333333'],[true,true,'-0.0333333333'],[true,false,'-40.6682539683']]){
+ // Both operations start as published. The blue circle explains them.
+ for(const name of ['ratio','sign'])assert.equal(await page.locator('[data-'+name+'="published"]').getAttribute('aria-pressed'),'true')
+ await page.locator('[data-about]').click()
+ assert.match(await page.locator('.deck-about').innerText(),/Operation 24 leaves out a minus sign on purpose/)
+ await page.screenshot({path:'test-results/note-about.png'})
+ await page.locator('.deck-about [data-cancel]').click()
+ for(const [bootstrap,ratio,sign,expected] of [[false,false,false,'-0.2206349206'],[false,true,false,'0.0333333333'],[false,true,true,'-0.0333333333'],
+   [true,true,true,'-0.0333333333'],[true,false,true,'-40.6682539683'],[true,false,false,'-287.7317460317']]){
    await page.locator(bootstrap?'[data-mode="bootstrap"]':'[data-mode="single"]').click()
-   await page.locator(corrected?'[data-ratio="corrected"]':'[data-ratio="published"]').click()
+   await page.locator('[data-ratio="'+(ratio?'corrected':'published')+'"]').click()
+   await page.locator('[data-sign="'+(sign?'corrected':'published')+'"]').click()
    await page.locator('#turbo').click()
    await page.waitForFunction(value=>document.querySelector('[data-wheel]').textContent.replace('−','-')===value,expected,{timeout:30000})
    console.log('Verified',expected)

@@ -6,11 +6,12 @@ import { blank, examples, holes as orders, read, rehearse, write } from './progr
 import { cardPair, numberCard } from './punched.js';
 import './deck.css';
 
+// Note G as it was printed, with either correction, and with both.
 const presets = [
-  { corrected: false, negate: true },
-  { corrected: true, negate: true },
   { corrected: false, negate: false },
   { corrected: true, negate: false },
+  { corrected: false, negate: true },
+  { corrected: true, negate: true },
 ].map((config) => ({ ...config, cards: noteG(config) }));
 
 const sameCard = (left, right) =>
@@ -75,7 +76,7 @@ function keep(list) {
 const html = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 export function deck(container, onChange, onSkip, onGuide) {
-  let cards = noteG();
+  let cards = structuredClone(presets[0].cards);
   let bootstrap = false;
   // Null for Note G, else the name, note and numbers of another programme.
   let own = null;
@@ -99,7 +100,7 @@ export function deck(container, onChange, onSkip, onGuide) {
     </div>
     <p class="deck-notice" role="status" hidden></p>
     <h1>Note G</h1>
-    <p class="deck-intro"></p>
+    <p class="deck-intro"><span></span> <button type="button" class="deck-info" data-about aria-label="More about Note G and its corrections" title="More about Note G and its corrections">i</button></p>
 
     <div data-note-g>
     <div class="deck-segments" role="group" aria-label="Run mode">
@@ -117,8 +118,8 @@ export function deck(container, onChange, onSkip, onGuide) {
       <div class="deck-control">
         <div class="deck-control-title"><span>Op 24</span> <b data-sign-label>Result sign</b></div>
         <div class="deck-segments" role="group" aria-label="Operation 24 result sign">
-          <button type="button" data-sign="negate">Negate</button>
-          <button type="button" data-sign="literal">Literal</button>
+          <button type="button" data-sign="published">Published</button>
+          <button type="button" data-sign="corrected">Corrected</button>
         </div>
       </div>
     </div>
@@ -182,6 +183,30 @@ export function deck(container, onChange, onSkip, onGuide) {
       </form>
     </dialog>
 
+    <dialog class="deck-dialog deck-about" aria-labelledby="deck-about-title">
+      <div class="eyebrow"><span></span> Note G, 1843</div>
+      <h2 id="deck-about-title">Two small corrections</h2>
+      <p>Ada Lovelace’s table finds the Bernoulli number she calls B₇, which is −1/30. The Engine prints that answer once operations 4 and 24 are both set to Corrected.</p>
+      <h3>Operation 4 is a real mistake</h3>
+      <p>The table prints V5 ÷ V4. The result written in the same row, (2n − 1) ÷ (2n + 1), needs V4 ÷ V5. We can’t tell if the slip was Lovelace’s, Babbage’s or the printer’s. It is often called the first bug in a published programme.</p>
+      <h3>Operation 24 leaves out a minus sign on purpose</h3>
+      <p>The table adds V13 to V24, which gives the right size but not the minus sign. That is neither a bug nor a printing error. Lovelace explains that “we are not considering the signs of any of the B’s, merely their numerical magnitude”. Our Engine does print signs, so the corrected card subtracts V13 instead.</p>
+      <table>
+        <thead><tr><th scope="col">Operation 4</th><th scope="col">Operation 24</th><th scope="col">B₇, single pass</th></tr></thead>
+        <tbody>
+          <tr><td>Published</td><td>Published</td><td>−0.2206349206</td></tr>
+          <tr><td>Corrected</td><td>Published</td><td>0.0333333333</td></tr>
+          <tr><td>Published</td><td>Corrected</td><td>0.2206349206</td></tr>
+          <tr><td><b>Corrected</b></td><td><b>Corrected</b></td><td><b>−0.0333333333</b></td></tr>
+        </tbody>
+      </table>
+      <h3>Single pass or Bootstrap?</h3>
+      <p><b>Single pass</b> is the calculation in the table. It finds only B₇. The three numbers before it, B₁, B₃ and B₅, are put in on number cards.</p>
+      <p><b>Bootstrap</b> puts in none of them. The Engine finds B₁, B₃, B₅ and B₇ in turn and uses each answer to work out the next. Lovelace’s text describes this way of going on from one number to the next. A mistake then grows, because every wrong answer spoils the ones after it. With both operations as published, B₇ comes out near −287.7.</p>
+      <p class="deck-annotation">Today’s numbering differs. Lovelace’s B₁, B₃, B₅ and B₇ are now called B₂, B₄, B₆ and B₈.</p>
+      <div class="deck-dialog-actions"><button type="button" class="deck-save" data-cancel>Close</button></div>
+    </dialog>
+
     <dialog class="deck-dialog deck-chain" aria-labelledby="deck-chain-title">
       <div class="eyebrow"><span></span> Punched cards</div>
       <h2 id="deck-chain-title"></h2>
@@ -229,6 +254,7 @@ export function deck(container, onChange, onSkip, onGuide) {
   const dialog = panel.querySelector('.deck-card');
   const writer = panel.querySelector('.deck-writer');
   const chain = panel.querySelector('.deck-chain');
+  const about = panel.querySelector('.deck-about');
   const chooser = panel.querySelector('[name="programme"]');
   const file = panel.querySelector('input[type="file"]');
   const text = writer.querySelector('textarea');
@@ -302,7 +328,7 @@ export function deck(container, onChange, onSkip, onGuide) {
       cards: structuredClone(cards),
       bootstrap,
       corrected: sameCard(cards[3], presets[1].cards[3]),
-      negate: !sameCard(cards[23], presets[2].cards[23]),
+      negate: !sameCard(cards[23], presets[0].cards[23]),
     };
   }
 
@@ -329,7 +355,7 @@ export function deck(container, onChange, onSkip, onGuide) {
   function load(programme, mine) {
     // An example or a lesson keeps its own text, remarks and all.
     own = programme && { name: programme.name, note: programme.note, numbers: programme.numbers, mine, source: mine ? null : programme };
-    cards = programme ? structuredClone(programme.cards) : noteG();
+    cards = structuredClone((programme ?? presets[0]).cards);
     tell('');
     if (mine) shelve();
     lace();
@@ -346,15 +372,16 @@ export function deck(container, onChange, onSkip, onGuide) {
     panel.classList.toggle('deck-own', !!own);
     panel.querySelector('[data-reset]').hidden = !!own?.mine;
     panel.querySelector('h1').textContent = own?.name ?? 'Note G';
-    panel.querySelector('.deck-intro').textContent = own ? own.note :
-      'The published table reverses the operands of operation 4. Compare the two divisions on the Engine.';
+    panel.querySelector('.deck-intro span').textContent = own ? own.note :
+      'Ada Lovelace’s published programme needs two small corrections, in operations 4 and 24. Switch both to Corrected to fix them.';
+    panel.querySelector('[data-about]').hidden = !!own;
     panel.querySelector('.deck-credit').textContent = own
       ? 'Numbers loaded first: ' + own.numbers.map(([id, value]) => 'V' + id + ' = ' + value.replace('-', '−')).join(', ') + '.'
       : 'Operation sequence from Lovelace’s 1843 table. The punched cards and the machine that reads them are our own construction.';
     panel.querySelector('[data-wheel-label]').textContent = own ? 'Last result' : 'V24 · Wheels';
     panel.querySelector('[data-exact-label]').textContent = own ? 'Cards obeyed' : 'Exact reference';
     const ratio = own ? 'published' : ['published', 'corrected'].find((_, index) => sameCard(cards[3], presets[index].cards[3]));
-    const sign = own ? 'negate' : ['negate', 'literal'].find((_, index) => sameCard(cards[23], presets[2 * index].cards[23]));
+    const sign = own ? 'published' : ['published', 'corrected'].find((_, index) => sameCard(cards[23], presets[2 * index].cards[23]));
     for (const button of panel.querySelectorAll('[data-mode], [data-ratio], [data-sign]')) {
       const selected = button.dataset.mode
         ? button.dataset.mode === (bootstrap ? 'bootstrap' : 'single')
@@ -590,6 +617,9 @@ export function deck(container, onChange, onSkip, onGuide) {
     const { mode, ratio, sign, reset, cancel, skip } = button.dataset;
     if (cancel !== undefined) {
       button.closest('dialog').close();
+    } else if ('about' in button.dataset) {
+      about.showModal();
+      about.scrollTop = 0;
     } else if ('guide' in button.dataset) {
       onGuide();
     } else if ('new' in button.dataset) {
@@ -626,7 +656,7 @@ export function deck(container, onChange, onSkip, onGuide) {
         changed();
       }
     } else if (sign) {
-      const card = presets[2 * Number(sign === 'literal')].cards[23];
+      const card = presets[2 * Number(sign === 'corrected')].cards[23];
       if (!sameCard(cards[23], card)) {
         cards[23] = structuredClone(card);
         changed();
@@ -634,7 +664,7 @@ export function deck(container, onChange, onSkip, onGuide) {
     } else if (reset !== undefined && own) {
       load(own.source);
     } else if (reset !== undefined && cards.some((card, index) => !sameCard(card, presets[0].cards[index]))) {
-      cards = noteG();
+      cards = structuredClone(presets[0].cards);
       changed();
     }
   });

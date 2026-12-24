@@ -92,3 +92,21 @@ test('each speed keeps its own place',()=>{
   p.look('engine',false,.25);assert.equal(p.step,0);now=run(.25,now)
   p.look('engine',false,3);assert.equal(p.step,quick)
 })
+test('a chosen picture keeps its quality and only stays up longer',()=>{
+  for(const quality of ['full','fine','medium','light']){
+    const p=pacer(),steps=ladder(1,quality)
+    p.look('engine',false,1,quality)
+    play(p,()=>55,30)
+    assert.deepEqual(p.grade.slice(0,2),steps[0].slice(0,2))
+    assert.ok(p.grade[2]>1)
+  }
+  assert.equal(ladder(1,'simple'),ladder(1),'the simplified engine paces itself')
+})
+test('pictures which keep the parts at rest have their own place, and easier shapes start afresh',()=>{
+  const p=pacer()
+  p.look('engine',false,1,'full');play(p,()=>45,20)
+  assert.ok(p.step>0)
+  p.look('engine',false,1,'full',true);assert.equal(p.step,0)
+  p.look('engine',false,1,'full');assert.ok(p.step>0)
+  p.anew();p.look('engine',false,1,'full');assert.equal(p.step,0)
+})

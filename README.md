@@ -48,7 +48,7 @@ The browser checks use the Chromium supplied with Playwright. Run `npx playwrigh
 ## Try the two experiments
 
 1. Choose **Sense carries** to stop the example at 255°. The accumulator shows 099990. The units lever has tripped and five sectors are selected. Step through withdrawal and the common stroke to reach 100000. The selector also has a borrow chain, two independent carries and an addition without a carry.
-2. In **Engine**, leave Single pass, Published and Negate selected. Press **Turbo** to complete all strokes with intermediate drawing suppressed. Select the shaft readings to see the printed sheet and every register, or choose **Printer** and **Next line** to watch the result being printed. Select **Corrected** and repeat. The machine and constants are unchanged.
+2. In **Engine**, leave Single pass selected and both operations on Published. Press **Turbo** to complete all strokes with intermediate drawing suppressed. Select the shaft readings to see the printed sheet and every register, or choose **Printer** and **Next line** to watch the result being printed. Switch operations 4 and 24 to **Corrected** and repeat. The blue **i** explains both corrections and the two run modes. The machine and constants are unchanged.
 3. Choose **Bootstrap** to build the four results from scratch. Select operation 04 in the skip control and press Go. Set a low shaft speed or step by cog click to inspect the transfer. Select the live shaft readings to see the registers and completed operations.
 4. Select any operation row to change its arithmetic, routing and restore flags. Saving resets the mechanism. Edited Note G decks have no claimed reference answer. Reset machine preserves the deck. Reset deck restores the supplied cards.
 5. In **Register reset**, choose a bank and press **Next reset**. Move the stroke slider to watch the wheels stop at zero and the racks return.
@@ -83,7 +83,7 @@ The engraved upper indices track changes of value. For instance the printed divi
 
 - Operation 1 places 2n on three axes. Operations 4–6 clear their expendable operands. Operation 9 obtains the unchanged 2n from V6.
 - Operations 7, 12 and 23 test for zero. A nonzero result at 23 backs the prism to 13. Operations 10 and 21 preserve V11 for further factors. On the repeat, Operation 21 reads V23 in place of V22.
-- Operation 24 targets the zeroed result column for the current n. Negate subtracts V13 from that column. Literal adds V13 as printed. This choice affects subsequent bootstrap inputs.
+- Operation 24 targets the zeroed result column for the current n. Published adds V13 to that column as printed. Corrected subtracts it, because Note G leaves the signs out of its table on purpose. This choice affects subsequent bootstrap inputs.
 - Operation 25 increments V3 and clears V6, V7 and V11, with V13 already cleared on read. The run stops after n = 4. Programme edits change arithmetic and routing within that fixed control structure. An occupied destination must be cleared first.
 
 ## Mechanical validation and limits

@@ -144,17 +144,18 @@ export function viewport(canvas, onChange){
   let drawX=0,receiverZ=0,pacedAt=2,quality='auto'
   scene.add(paper.back)
   // The parts at rest are kept between pictures as long as nobody moves the
-  // camera. First the engine runs for a turn, which shows what moves.
+  // camera, and while the engine runs without a jump.
   const seen={at:new T.Matrix4(),lens:new T.Matrix4(),size:'',view:'',calm:0,turns:0,ran:0,kept:false}
   function resting(turns,size){
     const same=seen.at.equals(camera.matrixWorld)&&seen.lens.equals(camera.projectionMatrix)&&seen.size===size
     seen.calm=same?seen.calm+1:0
     seen.at.copy(camera.matrixWorld);seen.lens.copy(camera.projectionMatrix);seen.size=size
     const step=turns-seen.turns
-    seen.ran=step>=0&&step<.5?seen.ran+step:0
+    if(!(step>=0&&step<.5))seen.ran=0
+    else seen.ran+=step
     seen.moves=seen.ran>0&&seen.view===current
     seen.turns=turns;seen.view=current
-    return seen.calm>2&&seen.ran>1.05&&seen.moves
+    return seen.calm>(seen.kept?0:7)&&seen.ran>0&&seen.moves
   }
   function follow(x,z){
     controls.target.x+=x;controls.target.z+=z
@@ -185,6 +186,7 @@ export function viewport(canvas, onChange){
       engine.root.traverse(o=>{if(o.isMesh)for(const m of [].concat(o.material))inRoom(behindStill(m))})
     }
     if(engine)engine.root.visible=note
+    paper.drop();seen.kept=false
     if(batch)batch.drawing.visible=note
     model.root.visible=!note
     renderer.shadowMap.enabled=!note
@@ -296,15 +298,19 @@ export function viewport(canvas, onChange){
     const [samples,scale,ticks]=speed?pace.grade:best
     let work=null
     if(engine?.root.visible){
-      if(!batch){
+      const first=!batch
+      if(first){
         batch=batchParts(engine.root)
         scene.add(batch.drawing)
-        batch.prepare(onChange)
+        // Until the distant shapes are ready every picture takes longer.
+        batch.prepare(()=>{pace.anew();onChange()})
       }
       const {x:w,y:h}=paper.measure(scale),turns=frame.cycle+frame.phi/360
-      if(!speed)seen.ran=0
-      const keep=resting(turns,[w,h,isFar,quality].join())&&speed>0&&speed<=3
+      const keep=resting(turns,[w,h,isFar,quality].join())&&speed<=3
       const least=quality==='simple'?speck*2*Math.tan(camera.fov*Math.PI/360)/canvas.clientHeight:0
+      // Prepare the graphics card for moving pictures while the waiting sign is
+      // still up, so that Play starts at once.
+      if(first)paper.drawMoving(scene,camera,[samples,scale],batch,batch.sync(isFar,camera,range,NaN,{w,h,again:true}))
       work=batch.sync(isFar,camera,range,seen.moves?turns:NaN,keep?{w,h,again:!seen.kept}:null,least)
       seen.kept=keep
     }

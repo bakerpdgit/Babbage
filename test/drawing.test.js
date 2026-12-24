@@ -4,6 +4,7 @@ import * as T from 'three'
 import {fixture} from '../audit/transmission.js'
 import {batchParts,distant,shareCorners} from '../geometry/batch.js'
 import {simplify} from '../geometry/lod.js'
+import {moving,settling,still} from '../geometry/still.js'
 
 const {engine,m}=fixture()
 const camera=new T.PerspectiveCamera(30,1,.5,5000)
@@ -154,4 +155,69 @@ test('a part hidden while the shapes change is in its place when it shows again'
     close(seen.matrix,o.matrixWorld.elements,'the part is drawn where it stands')
   }
   o.position.copy(home)
+})
+// The page keeps a picture of the parts at rest and draws only the others.
+const keep={w:900,h:900}
+function turn(turns,size=keep){
+  engine.root.updateMatrixWorld(true)
+  return batch.sync(false,camera,range,turns,size)
+}
+test('a part which starts to move leaves the kept picture and later returns to it',()=>{
+  engine.update(m,false,'engine',3)
+  camera.position.set(300,500,1200);camera.lookAt(0,98,40)
+  batch.sync(false,camera,range,NaN)
+  assert.equal(turn(100,{...keep,again:true}).all,true)
+  assert.deepEqual(turn(100.1).holes.length,0)
+  assert.ok(parts.filter(p=>p.shown).every(p=>p.layer===still),'everything rests')
+  const part=parts.find(p=>p.shown&&p.layer===still&&p.o.name==='Reader shaft'),{o}=part,x=o.position.x
+  // Where it stood must be drawn again.
+  o.position.x+=1
+  const work=turn(100.2)
+  assert.equal(part.layer,moving);assert.equal(work.all,false);assert.ok(work.holes.length>0)
+  for(const {x0,y0,x1,y1} of work.holes)assert.ok(x0>=0&&y0>=0&&x1<=keep.w&&y1<=keep.h&&x1>x0&&y1>y0)
+  const place=near.places.get(part)
+  assert.equal(place.batch.data?place.batch.data.image.data[16*place.id+15]:moving,moving)
+  // It moves on without uncovering anything new, then rests for some turns.
+  o.position.x+=1;assert.equal(turn(100.3).holes.length,0)
+  let settled=0
+  for(let t=101;t<120&&!settled;t++){settled=turn(t).settled;if(settled)assert.equal(part.layer,settling)}
+  assert.ok(settled>0);batch.settle();assert.equal(part.layer,still)
+  o.position.x=x;turn(121)
+  assert.equal(part.layer,moving)
+})
+test('every visible part belongs to one pass, and none is lost through a whole run',()=>{
+  turn(200,{...keep,again:true})
+  let t=200
+  const known=[still,moving,settling]
+  for(let i=0;i<40;i++){
+    m.advance(75);t+=75/360;engine.update(m,false,'engine',3)
+    const work=turn(t)
+    for(const part of parts)if(part.shown){
+      assert.ok(known.includes(part.layer),part.o.name)
+      const {batch:own,id}=near.places.get(part)
+      if(own.data)assert.equal(own.data.image.data[16*id+15],part.layer,part.o.name)
+      const at=new T.Matrix4();own.getMatrixAt(id,at)
+      close(at.elements,part.o.matrixWorld.elements,part.o.name+' position')
+    }
+    for(const {o,layers} of instanced)for(let k=0;k<o.count;k++)assert.ok(known.includes(layers[k]),o.name)
+    if(work.settled)batch.settle()
+  }
+  assert.ok(parts.some(p=>p.shown&&p.layer===moving)&&parts.some(p=>p.shown&&p.layer===still))
+})
+test('the simplified engine leaves out only what looks small',()=>{
+  const least=.004,eye=camera.position,at=new T.Vector3()
+  engine.root.updateMatrixWorld(true)
+  batch.sync(true,camera,range,NaN,null,least)
+  let left=0
+  for(const part of parts){
+    if(!showing(part.o)||part.o.layers.test(camera.layers))continue
+    const {center,radius}=part.geometry.boundingSphere,{o}=part
+    const size=radius*o.matrixWorld.getMaxScaleOnAxis()/at.copy(center).applyMatrix4(o.matrixWorld).distanceTo(eye)
+    const {visible}=drawn(far.places.get(part))
+    if(size>1.2*least)assert.equal(visible,true,o.name)
+    if(!visible){left++;assert.ok(size<=1.2*least,o.name)}
+  }
+  assert.ok(left>300,left+' parts left out')
+  // The full engine is back as soon as it is asked for.
+  assert.ok(inspect(true).batched>4500)
 })
