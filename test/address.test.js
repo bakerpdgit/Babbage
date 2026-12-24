@@ -105,6 +105,11 @@ test('the index bar needs its spring as soon as V3 counts down',()=>{
   assert.deepEqual(run([]).trace.map(r=>r.expression.split(' → ')[1]),['V22','V3','V21'])
   assert.throws(()=>run(['address.barSpring.index']),/V22 must be cleared/)
 })
+test('the third place of the advancing column needs its plate and spring',()=>{
+  const run=remove=>new Machine({...decks.turns(),remove}).run()
+  assert.deepEqual(run([]).trace.map(r=>r.expression.split(' → ')[1]),['V22','V23','V24'])
+  for(const id of ['address.plate.23','address.plateSpring.23'])assert.throws(()=>run([id]),/No such Store column/,id)
+})
 test('a transfer needs the press bar, and a restoring read needs the restore slide',()=>{
   for(const id of ['address.pressBar','address.pressBail','cards.cam.stPress','cards.gate.transfer']){
     const m=new Machine({remove:[id]})

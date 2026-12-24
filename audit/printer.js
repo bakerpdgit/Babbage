@@ -1,15 +1,17 @@
 // Installed clearance of the printer, and proof that the drawn types, paper
 // and pawls stand where the solver says.
-import {Box3,Raycaster,Vector3} from 'three'
+import {Box3,Matrix4,Raycaster,Vector3} from 'three'
 import {fixture} from './transmission.js'
 import {collect,clashes,loose} from './install.js'
 import {decks} from './decks.js'
 import {Machine} from '../core/machine.js'
 import {press,types,slack} from '../core/printer.js'
-import {pitch} from '../core/contact.js'
+import {pitch,tooth} from '../core/contact.js'
+import {drive as D} from '../core/transfer-drive.js'
+import {stations} from '../core/transmission.js'
 import {platen,face} from '../geometry/printer.js'
 
-const v=new Vector3(),north=new Vector3(0,0,-1),sight=new Raycaster()
+const v=new Vector3(),pose=new Matrix4(),north=new Vector3(0,0,-1),sight=new Raycaster()
 const near=(a,b,id,tolerance=1e-6)=>{if(!(Math.abs(a-b)<=tolerance))throw Error(id+' stands '+(a-b).toFixed(4)+' mm out of place')}
 // Faces which are meant to run or lie against each other.
 const joints=[
@@ -33,6 +35,26 @@ export function inspectPrinter(engine,m,t,stats){
     near(p('Types '+i).position.x-d*pitch,platen.x,'Type '+i,1e-6)
     near(die.max.z,face,'Type face '+i,.001)
     stats.types=(stats.types??0)+1
+  }
+  // The accumulator is read like a Store column: its fork, the rod above the
+  // fork, its zero stop and its sign wheel all follow the solver.
+  if(f){
+    const at=(name,x,z,wide)=>{
+      const o=engine.root.getObjectByName(name),b=new Box3()
+      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+      for(let i=0;i<o.count;i++){
+        o.getMatrixAt(i,pose);b.copy(o.geometry.boundingBox).applyMatrix4(pose)
+        if(Math.abs((b.min.x+b.max.x)/2-x)<wide&&Math.abs((b.min.z+b.max.z)/2-z)<wide)return b
+      }
+      throw Error('No '+name+' at the accumulator')
+    }
+    const head=at('Selector heads',-252,68,4),rod=engine.routing.parts.get('A clutch core')
+    near(head.max.y,297-D.clutchGap*t.sourcePlate,'Fork of the accumulator',1e-4)
+    near(rod.position.y-rod.scale.y/2,head.max.y,'Rod of the accumulator',1e-4)
+    const {x,z,bank}=stations.find(p=>p.id==='A'),e=-bank.side
+    at('Catch rails',x-e*2,z+e*(t.drive.tip+8.6),.02)
+    near(engine.accumulator.sign.rotation.y,t.signSteps*tooth,'Sign wheel of the accumulator')
+    stats.read=(stats.read??0)+1
   }
   // Paper and cloth fill the gap at the impression, and nothing else does.
   const gap=box('Platen').min.z-face
@@ -92,7 +114,7 @@ export function auditPrinter(step=.5,only){
 }
 export function mergePrinter(parts){
   const total={...parts[0],strokes:parts.flatMap(p=>p.strokes)}
-  for(const p of parts.slice(1))for(const k of ['poses','clear','types','pressed','wound','tested'])total[k]=(total[k]??0)+(p[k]??0)
-  if(total.strokes.length!==shares.length||!(total.types>0&&total.pressed>0&&total.wound>0))throw Error('Incomplete sweep of the printer')
+  for(const p of parts.slice(1))for(const k of ['poses','clear','types','pressed','wound','read','tested'])total[k]=(total[k]??0)+(p[k]??0)
+  if(total.strokes.length!==shares.length||!(total.types>0&&total.pressed>0&&total.wound>0&&total.read>0))throw Error('Incomplete sweep of the printer')
   return total
 }

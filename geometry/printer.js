@@ -186,7 +186,8 @@ export function buildPrinter(m){
     return {g,add}
   }
   const P=turning('platen','Platen',platen,283.4)
-  P.add(collar('platen','Platen',rim,0,mid,0,R,1,tall,1))
+  // Cut finely, because the impression depends on how round it is.
+  P.add(piece('platen','Platen',extrude(Array.from({length:90},(_,i)=>[R*Math.cos(i*pi/45),R*Math.sin(i*pi/45)]),tall,[round(0,0,1)]).rotateX(-pi/2),rim,0,mid,0))
   P.add(collar('platen','Platen pulley paper',brass,0,279.6,0,7,1,1.4,1));P.add(collar('platen','Platen pulley cloth',brass,0,282.2,0,7,1,1.4,1))
   const cog=Array.from({length:press.teeth*6+1},(_,i)=>i).flatMap(i=>{
     const a=i*2*half/6,q=(r,b)=>[r*Math.cos(b+half),r*Math.sin(b+half)]

@@ -26,7 +26,7 @@ The requested shift selects a signed winding ratio. A 12.8 mm index rise produce
 
 ## Checks and limits
 
-Run `npm run audit:integrated` for all eighteen checks. The upper assembly inventory contains 12,931 solids. The [steam drive](steam.md) has a separate motion audit. The pickup audit covers both full-range shifts, the 17 loaded settings and a counter stroke. It uses 0.5° sampling for both full-range shifts, the counter and loaded positions 0, 7 and 16. The other settings are checked at eight event angles. The maximum-draw case exercises every key together. The retained test heads remain in place during loaded pickup checks. Position 7 uses mixed digits during subtraction.
+Run `npm run audit:integrated` for all of the installed checks. The upper assembly inventory contains 12,920 solids. The [steam drive](steam.md) has a separate motion audit. The pickup audit covers both full-range shifts, the 17 loaded settings and a counter stroke. It uses 0.5° sampling for both full-range shifts, the counter and loaded positions 0, 7 and 16. The other settings are checked at eight event angles. The maximum-draw case exercises every key together. The retained test heads remain in place during loaded pickup checks. Position 7 uses mixed digits during subtraction.
 
 | Check | Recorded count |
 | --- | ---: |

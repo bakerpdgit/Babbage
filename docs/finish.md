@@ -33,7 +33,7 @@ Sixteen fingers test A after all carries have settled. A pin at zero arrests its
 
 Run `node --test test/finish.test.js` for sign combinations, unequal and equal magnitudes, all ten guard positions on both axes, ties, rounding into units, zero detection, overflow, replay, mounting and fault injection. The tests include a displaced probe, lost latch and disconnected stops.
 
-Run `npm run audit:finish` for [the assembled sweep](../audit/finish.js) or `npm run audit:integrated` for [all eighteen reports](rigging.md#recorded-coverage). The finish sweep checks 122 additional solids against installed neighbours. It measures the actual collar facets, shoulders, clamp positions, zero pins, stops and sign wheel registration. Six strokes use half-degree sampling plus the exact stroke events. The other sign and guard cases use five event poses each.
+Run `npm run audit:finish` for [the assembled sweep](../audit/finish.js) or `npm run audit:integrated` for [the full set of reports](rigging.md#recorded-coverage). The finish sweep checks 122 additional solids against installed neighbours. It measures the actual collar facets, shoulders, clamp positions, zero pins, stops and sign wheel registration. Six strokes use half-degree sampling plus the exact stroke events. The other sign and guard cases use five event poses each.
 
 | Check | Recorded count |
 | --- | ---: |

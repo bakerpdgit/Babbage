@@ -32,7 +32,7 @@ On the accumulator, a zero pin limits a slide to 12.35 mm. Each of sixteen toes 
 
 Run `node --test test/outputs.test.js test/finish.test.js` for sign combinations, the zero veto, all guard digits, stroke timing, deliberately broken links and displaced meshes. Run `npm run audit:outputs` for the [installed sweep](../audit/outputs.js), or `npm run audit:integrated` for [all eighteen reports](rigging.md#recorded-coverage).
 
-The dedicated sweep adds 117 parts and checks 6,099 poses. Seven strokes use half-degree sampling. A further 26 use 22 event positions each. The audit also takes twelve samples from each of 40 service cases encountered during a published single pass. There were 196 observations of a crossbar seated at its stop. The counts include repeated configurations.
+The dedicated sweep adds 117 parts and checks 6,135 poses. Seven strokes use half-degree sampling. A further 26 use 22 event positions each. The audit also takes twelve samples from each of 43 service cases encountered during a published single pass. There were 196 observations of a crossbar seated at its stop. The counts include repeated configurations.
 
 Checks cover interference against installed neighbours, full rack travel envelopes, yoke pin registration, beam seating, individual toe overlap, line endpoints, cam phase and knife contact, spring height, spacers, lugs and crossbar stops. At six positions per dedicated stroke a contact graph looks for parts with no path to the installed assembly. An initial check found takeoff rods crossing guides and a J sleeve crossing a control line. The rods now pass below the clamps and the sleeve passes above the crossing.
 

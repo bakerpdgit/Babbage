@@ -1,6 +1,6 @@
 # Babbage progress and handover
 
-**Checkpoint: all ten stages of the current plan are built. The full batch for Stages 6–10 is still to pass.** The [pitch locks and gauge stops](barrel.md#pitch-locks) are driven, every drawn part is listed in the [parts ledger](parts.md), and one [card camshaft](cards.md) moves all three card readers. The holes in a card now reach the Store through the [store selector](address.md), and the [loop gear](backing.md) turns, reverses or stops the card chain. A [supervising barrel](supervisor.md) orders every stroke, and a [printer](printer.md) keeps the results on paper. Earlier work added the [steam drive](steam.md), [comparator](comparator.md), [counters](counters.md), [Mill sign and guard mechanisms](finish.md), [end catches and reset gear](reset.md), [crank control train](train.md), [reader camshaft](heads.md), [rear drive](rear.md), [output mechanism](outputs.md) and [powered barrel selection](barrel.md#powered-selection). The [stage log](#stage-log) records what each stage changed. None of this is committed yet, so the public release predates it.
+**Checkpoint: all ten stages of the current plan are done.** The [pitch locks and gauge stops](barrel.md#pitch-locks) are driven, every drawn part is listed in the [parts ledger](parts.md), and one [card camshaft](cards.md) moves all three card readers. The holes in a card now reach the Store through the [store selector](address.md), and the [loop gear](backing.md) turns, reverses or stops the card chain. A [supervising barrel](supervisor.md) orders every stroke, and a [printer](printer.md) keeps the results on paper. Earlier work added the [steam drive](steam.md), [comparator](comparator.md), [counters](counters.md), [Mill sign and guard mechanisms](finish.md), [end catches and reset gear](reset.md), [crank control train](train.md), [reader camshaft](heads.md), [rear drive](rear.md), [output mechanism](outputs.md) and [powered barrel selection](barrel.md#powered-selection). The [stage log](#stage-log) records what each stage changed. Commit `4cda279` holds all ten stages. The corrections that came out of the last full batch follow it.
 
 ## What counts as finished?
 
@@ -116,37 +116,49 @@ The current plan has ten stages. The owner asked on 24 December 2026 for Stages 
 - **Two drawing faults found late.** The two pilots of the Mill hung in the air for half of each stroke. Each now has a sleeve that props its plate open, and a spring that shuts it. In the last degree of a turn the gates did not yet follow their rails, by up to 0.4 mm. The fine sweep found that one in the second stage check.
 - **Checks.** Second stage check, 44 jobs from a frozen copy: 41 passed. `sweep:supervisor` failed on the fault above, which is now fixed. I stopped `script:parts` after an hour, because it ran whole programmes before trying the short decks, and `smoke` had not started. All three run again in the check of Stage 7, on the later sources.
 
-### Stage 7 · Printer · built, full batch running
+### Stage 7 · Printer · done
 
 - **Choice: the Store racks carry the types.** A read already brings each rack to rest at its own digit, so 17 bars of type and one cam are enough. No second set of figure wheels is needed. See the [printer](printer.md).
 - **Choice: the paper moves, not the types.** One carriage holds the platen, paper and inked cloth. Its return stroke works the pawl that winds the paper on, so there is no separate feed cam.
 - **Choice: printing is a hole in a card.** Card 24 of Note G has it, so each result is printed before it goes to the Store. This adds one turn per printed line. Every saved value is unchanged.
 - **Choice: the old output tape is gone.** It showed the wheels of V21–V24 without any mechanism. The shaft readings panel now lists the printed sheet.
 - **Fault found by the audit.** The first pawl was flat and cut into the ratchet. It now has a relieved edge, and the solver uses the same one. Its order line also crossed another sheath. It now runs 4 mm further forward.
-- **Checks.** The stage check was stopped after 19 minutes, with two of 46 jobs passed. The supervisor sweep had grown to 12 GB of memory and starved the computer. The clash search now keeps triangles as plain numbers, and builds them only where a surface comes near. It finds the same contacts at the same points, with about 60 MB instead of 1.4 GB for the first pose. The full batch replaces that check.
+- **Checks.** The stage check was stopped after 19 minutes, with two of 46 jobs passed. The supervisor sweep had grown to 12 GB of memory and starved the computer. The clash search now keeps triangles as plain numbers, and builds them only where a surface comes near. It finds the same contacts at the same points, with about 60 MB instead of 1.4 GB for the first pose. The full batch of Stage 8 replaces that check.
+- **Two drawing faults found by the full batch.** During a print the fork of the accumulator, its zero stop and its sign wheel stayed at home in the drawing, while the solver had moved them. The old clutch sweep noticed that a rod had left its fork by 0.03 mm. The [printer audit](../audit/printer.js) now measures all four. The platen was cut with too few sides, so its face stood up to 0.031 mm out as it turned.
 
-### Stage 8 · Closing gaps and requalifying · built, full batch running
+### Stage 8 · Closing gaps and requalifying · done
 
 - **Lines to the Mill.** Each of the 23 command rails now has a sheathed line, a plunger and a return spring at the camshaft which obeys it. See the [supervising barrel](supervisor.md).
 - **Card chains.** All eight visible links of each chain are now parts. Without one, the chain runs off at the first pull. No working solid is left without a part.
 - **A gap found by the parts trial.** The index bar has a spring which nothing needed in Note G. A new small deck counts V3 down and shows its loss. The solver had ignored it.
 - **Choice: list what stays ideal, with the reason.** The [parts ledger](parts.md#still-ideal) names seven items. The largest are the keys between the plungers and the cam spacers, and the two countdowns in division. Many other parts are still missed by name rather than by shape, and the ledger counts them.
-- **Checks.** The full batch of 76 jobs is running.
+- **A gap in the trials.** Note G uses two of the three places of the advancing column, so nothing showed that the third needs its plate and spring. A deck of three cards now does.
+- **Checks.** The full batch had 76 jobs and took 63 minutes. 73 passed, among them the parts trial, the browser test and the frame rate. Three failed: `sweep:routing` and `sweep:printer` on the two faults listed under Stage 7, and `test:engine-clearance` because its stand-in for the page could not draw type. @@rerun
 
-### Stage 9 · Smooth 2 and 3 rev/s · built, frame rate to confirm
+### Stage 9 · Smooth 2 and 3 rev/s · done
 
 - **Speeds.** The list now offers 2 and 3 rev/s.
 - **The aim is every tick of the screen.** A 60 Hz screen shows a 20 ms frame for one tick and the next for two, so 50 frames a second still stumbles. The [picture](../geometry/picture.js) gives up smooth edges first and sharpness second while the engine runs, and only as far as needed. A paused engine is always drawn at its best.
 - **Less work for each frame.** Parts which have not moved are skipped, and the renderer gets a short list instead of 9,000 nodes. The [reflections](../geometry/room.js) come from a cube texture, which halves their cost. Still pictures match the old ones to within 1 per cent of full brightness on average.
 - **Fault found by that comparison.** For a while the simpler distant shapes were chosen before the parts had a position, and round bases became hexagons. The [drawing test](../test/drawing.test.js) now covers it.
-- **Still to do.** Measure all three speeds on the GT 710 while no other program is using it.
+- **Result.** On the GT 710, with no other program using it, in a 1920 × 1000 window. No frame took longer than 33 ms.
 
-### Stage 10 · Programme library · built, full batch running
+  | View | Speed | Frames a second | Longest gap |
+  | --- | --- | ---: | ---: |
+  | Whole engine | 1, 2 and 3 rev/s | 57 | 27 ms |
+  | Printer | 3 rev/s | 59 | 21 ms |
+  | Decoder | 3 rev/s | 60 | 20 ms |
+  | Mill | 3 rev/s | 42 | 28 ms |
+  | Cards | 3 rev/s | 35 | 33 ms |
+
+- **Limits.** The whole engine reaches this at 72 per cent of full sharpness without smoothed edges. The Mill and card views are already at the lowest setting, 60 per cent. Other programs which use the graphics card slow all of them. With two busy windows open the engine fell to 24 frames a second.
+
+### Stage 10 · Programme library · done
 
 - **Choice: any programme runs on the same mechanisms.** The [library](programmes.md) has eight short examples which print their results. Note G stays the default.
 - **Choice: a programme is plain text.** One line makes one pair of cards. The writing desk shows the punched cards, names the line of any mistake, and works the programme out on paper first.
 - **Choice: the page keeps the last twelve programmes** in this browser, and saves or opens `.txt` files.
-- **Checks.** Each example prints the same on the engine as on paper. The browser test now chooses an example, writes a programme and finds it again.
+- **Checks.** Each example prints the same on the engine as on paper. The browser test now chooses an example, writes a programme and finds it again. It passed in the full batch.
 
 ## Evidence and restart instructions
 
@@ -159,7 +171,7 @@ All four cases were rerun headlessly for this handover, with operation 24 set to
 | Bootstrap | Published V5 ÷ V4 | 84 | 14,728 | −25621/630 | −40.6682539683 |
 | Bootstrap | Corrected V4 ÷ V5 | 84 | 17,302 | −1/30 | −0.0333333333 |
 
-The [output sweep](outputs.md) checks 6,099 poses and 196 stop contacts. The [clutch sweep](routing.md) covers 6,797 poses. The [variable reader sweep](variable.md) checks 4,666 poses and 559,920 pin positions. The [operation reader](operation.md) checks 6,126 poses, 61,260 pin positions and 24,504 key positions. The [number reader](number.md) checks 11,261 poses, 2,049,502 pin positions and 213,959 stop positions. The [barrel sweep](barrel.md) checks 65,004 poses across 60 combinations of key and transition, including 520,032 main cam readings, 325,020 decoder cam readings, 260,016 pilot cam readings and 7,140 observations of index roller contact. The drive checks include 2,210,136 mesh registrations. A further 434 live Mill handoffs are checked separately. The eighteen reports total 151,440 sampled poses, including repeated configurations. The [comparison breakdown](comparator.md#programme-timing) and [counter breakdown](counters.md#verification) separate the sensing turns. The [rear drive and barring sweep](rear.md) covers 4,009 poses and all three manual recoveries. The [reader camshaft sweep](heads.md) covers 6,777 poses and 223,641 cam contacts. The [crank control sweep](train.md#evidence-and-limits) checks 4,859 poses and 68,026 cam contacts across both assemblies. The [reset and overflow sweep](reset.md#verification) checks 5,404 poses. The counter sweep checks 3,236 poses. The [sign and guard sweep](finish.md#verification) checks 4,463 poses. The [steam drive](steam.md) has a dedicated 721-pose audit. The remaining [integrated checks](rigging.md#recorded-coverage) include 12,931 solids in the transmission inventory and 267,000 sheave checks across 4,450 pickup poses. They are sampled checks of specific mechanisms. The [inventory](../audit/transmission.js) classifies nested reader geometry as fixed obstacles. All three card readers and the barrel have separate moving sweeps. Power takeoffs for the card readers, continuous surface clearance and real-world power requirements remain open.
+The [output sweep](outputs.md) checks 6,135 poses and 196 stop contacts. The [clutch sweep](routing.md) covers 6,797 poses. The [variable reader sweep](variable.md) checks 5,458 poses and 654,960 pin positions. The [operation reader](operation.md) checks 6,954 poses, 69,540 pin positions and 27,816 key positions. The [number reader](number.md) checks 11,261 poses, 2,060,763 pin positions and 213,959 stop positions. The [barrel sweep](barrel.md) checks 68,340 poses across 60 combinations of key and transition, including 546,720 main cam readings, 341,700 decoder cam readings, 273,360 pilot cam readings and 7,140 observations of index roller contact. The drive checks include 2,323,560 mesh registrations. A further 434 live Mill handoffs are checked separately. The twenty-three reports total @@total sampled poses, including repeated configurations. The [comparison breakdown](comparator.md#programme-timing) and [counter breakdown](counters.md#verification) separate the sensing turns. The [rear drive and barring sweep](rear.md) covers 4,045 poses and all three manual recoveries. The [reader camshaft sweep](heads.md) covers 6,777 poses and 223,641 cam contacts. The [crank control sweep](train.md#evidence-and-limits) checks 4,859 poses and 68,026 cam contacts across both assemblies. The [reset and overflow sweep](reset.md#verification) checks 5,404 poses. The counter sweep checks 3,236 poses. The [sign and guard sweep](finish.md#verification) checks 4,463 poses. The [steam drive](steam.md) has a dedicated 721-pose audit. The remaining [integrated checks](rigging.md#recorded-coverage) include 12,920 solids in the transmission inventory and 267,000 sheave checks across 4,450 pickup poses. They are sampled checks of specific mechanisms. The [inventory](../audit/transmission.js) classifies nested reader geometry as fixed obstacles. All three card readers and the barrel have separate moving sweeps. Power takeoffs for the card readers, continuous surface clearance and real-world power requirements remain open.
 
 **Preservation.** The first site release includes the source, tests and handover in Git. Generated reports in `test-results/` are ignored by Git. The [live exhibit](https://bakerpdgit.github.io/Babbage/) is built from `main`.
 
@@ -177,8 +189,8 @@ npm run build
 
 **Checking.** Use the quick check while developing, the stage check at the end of each stage, and the full check after a milestone. The [README](../README.md#checks) lists the groups. [Saved traces](../test/golden.json) of all four programmes hold every operand and result. Their values must never change. Turn counts are stored separately, so a stage that adds real strokes can accept new ones with `node scripts/golden.js --accept-turns`, which first proves that the values still match.
 
-**Drawing.** The engine starts at 1 rev/s. At 100 rev/s each frame skips more than a whole turn, so that speed is only for moving ahead. The [viewport](../geometry/viewport.js) draws the engine's 4,800 separate parts in [batches](../geometry/batch.js), using [simplified copies](../geometry/lod.js) for parts so far away that a pixel covers more than half a millimetre. The model keeps every part at full detail, and the audits measure that. A new part needs no extra work to be batched. The [drawing test](../test/drawing.test.js) checks that each part appears exactly once, at the position and colour the model gives it. On a GeForce GT 710 the full engine rose from 26 to 58 frames a second at 797 × 711 pixels, and the longest gap between frames fell from 133 to 28 ms.
+**Drawing.** The engine starts at 1 rev/s. At 100 rev/s each frame skips more than a whole turn, so that speed is only for moving ahead. The [viewport](../geometry/viewport.js) draws the engine's 8,600 separate parts in [batches](../geometry/batch.js), using [simplified copies](../geometry/lod.js) for parts so far away that a pixel covers more than half a millimetre. The model keeps every part at full detail, and the audits measure that. A new part needs no extra work to be batched. The [drawing test](../test/drawing.test.js) checks that each part appears exactly once, at the position and colour the model gives it. On a GeForce GT 710 the full engine first ran at 26 frames a second with gaps of 133 ms in a small window. It now holds 57 in a full-size one, as Stage 9 records.
 
 **Suggested prompt for a fresh session**
 
-> Read docs/progress.md, docs/parts.md, docs/cards.md, docs/address.md and docs/backing.md. Continue with the next unfinished stage in the stage log. Preserve both exhibits, every value in test/golden.json, manual product-trip barring at 270° and the seated comb during word exchange. New mechanisms must fail through their motion when a part is missing. Audit their fit with audit/install.js, run the stage check and update this handover.
+> Read docs/progress.md, docs/parts.md, docs/cards.md, docs/address.md and docs/backing.md. All ten stages in the stage log are done. The next work is the list of what is still ideal in docs/parts.md. Preserve both exhibits, every value in test/golden.json, manual product-trip barring at 270° and the seated comb during word exchange. New mechanisms must fail through their motion when a part is missing. Audit their fit with audit/install.js, run the stage check and update this handover.

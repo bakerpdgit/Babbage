@@ -13,7 +13,7 @@ function buildFixture(){
   const noop=()=>{}
   const context={fillRect:noop,strokeRect:noop,clearRect:noop,fillText:noop,
     beginPath:noop,arc:noop,stroke:noop,fill:noop,
-    translate:noop,rotate:noop,moveTo:noop,lineTo:noop}
+    save:noop,restore:noop,scale:noop,translate:noop,rotate:noop,moveTo:noop,lineTo:noop}
   const previous=globalThis.document
   globalThis.document={createElement:()=>({getContext:()=>context})}
   try{

@@ -24,7 +24,7 @@ Step, Turbo and headless replay use ideal metered pulses with no elapsed boiler 
 
 The [crank control train](train.md) extends the common shaft beyond the front bearing. A latched trip closes a separate valve in the vertical supply pipe. Its cam, cable and valve checks span both assemblies and are recorded in `train.json`. The [barring gear and release pin](rear.md) have a separate recovery sweep.
 
-Run `npm run audit:steam` for [drive inspection](../audit/steam.js), or `npm run audit:integrated` for all eighteen reports. [Fault and regression tests](../test/steam.test.js) also run with `npm test`.
+Run `npm run audit:steam` for [drive inspection](../audit/steam.js), or `npm run audit:integrated` for the full set of reports. [Fault and regression tests](../test/steam.test.js) also run with `npm test`.
 
 | Measurement | Result |
 | --- | ---: |

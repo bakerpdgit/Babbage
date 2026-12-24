@@ -45,7 +45,7 @@ export async function ledger(report){
 
 **[CONCEIVED]** This page is written by \`node scripts/parts.js\`. It takes one part out of the engine at a time and records what happens. Do not edit it by hand.
 
-The [register](../core/parts.js) names ${report.parts.toLocaleString('en-GB')} removable parts. A name outside it is refused. The [table of solids](../audit/parts.js) says what each drawn solid is for and which registered parts it stands for. The [trials](../audit/ablation.js) cover the published and bootstrap programmes, four [small decks](../audit/decks.js) and the three overload demonstrations.
+The [register](../core/parts.js) names ${report.parts.toLocaleString('en-GB')} removable parts. A name outside it is refused. The [table of solids](../audit/parts.js) says what each drawn solid is for and which registered parts it stands for. The [trials](../audit/ablation.js) cover the published and bootstrap programmes, five [small decks](../audit/decks.js) and the three overload demonstrations.
 
 | Result | Parts | Meaning |
 | --- | ---: | --- |

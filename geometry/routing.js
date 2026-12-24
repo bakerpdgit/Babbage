@@ -111,7 +111,8 @@ export function buildRouting({iron,steel,rim,copper,brass,amber}){
     line(output,name+' clutch cable',[...start,[lane,start.at(-1)[1],157],[lane,288,157],[lane,288,172]])
     return (s,t)=>{
       const id=name==='upper'?'P':name
-      const selected=s.from===id||t.phi<36&&t.bank?.probe.port===id
+      // The printer reads the accumulator, so that is its source as well.
+      const selected=s.from===id||t.printing&&id==='A'||t.phi<36&&t.bank?.probe.port===id
       const seat=selected?t.sourcePlate:s.axis===id?t.targetPlate??t.clutch:0
       if(id==='Q')elbow.position.y=286.16-.3*seat
       move(core,'y',y-.3*seat,stop)

@@ -32,7 +32,7 @@ The I and J probes test the sign collars independently. Their readings remain cl
 
 Run `node --test test/rear.test.js` and `npm run audit:rear`. The [installed sweep](../audit/rear.js) writes `test-results/rear.json` and is included in `npm run audit:integrated`.
 
-The rear assembly adds 283 solids. The sweep covers 4,009 poses with 80,180 cam registrations. It includes four full sensing strokes at 0.5°, three further sensing cases at event angles, three trip recoveries, and 37 service cases sampled at twelve phases each. The audit checks the shaft connections, cam cuts, spring envelopes, contact endpoints, retained slides, barring rim and trip pin. It includes the cutaway parts hidden in close views. The support check traces contact paths at selected stops.
+The rear assembly adds 283 solids. The sweep covers 4,045 poses with 80,900 cam registrations. It includes four full sensing strokes at 0.5°, three further sensing cases at event angles, three trip recoveries, and 40 service cases sampled at twelve phases each. The audit checks the shaft connections, cam cuts, spring envelopes, contact endpoints, retained slides, barring rim and trip pin. It includes the cutaway parts hidden in close views. The support check traces contact paths at selected stops.
 
 The first fit fouled the frame at the brake return and grazed the slide guides at the probe springs. A loaded transfer and a V11 reset then revealed collisions with a rear pillar and the P rods. The pillar now stands at X −225 mm. The P rods descend at X −214 mm and reach the probe at X −194 mm below the crossbar. Both crossbars are also checked over their full nine-pitch travel against the new hardware.
 

@@ -45,9 +45,9 @@ The two side keepers travel with the extraction plate. Their available clearance
 
 ## Verification
 
-Run `node --test test/variable.test.js`, `npm run audit:variable` or `npm run audit:integrated`. The [reader sweep](../audit/variable.js) covers all 84 variable strokes of the published bootstrap and one additional corrected Operation 4. Both Operation 4 patterns and the two backing moves from 23 to 13 and from 25 to 1 receive half-degree sampling. The other strokes use 22 event angles.
+Run `node --test test/variable.test.js`, `npm run audit:variable` or `npm run audit:integrated`. The [reader sweep](../audit/variable.js) covers all 120 card strokes of the published bootstrap and one additional corrected Operation 4. Both Operation 4 patterns and the two backing moves from 23 to 13 and from 25 to 1 receive half-degree sampling. The other strokes use 22 event angles.
 
-The 4,666 sampled poses give 559,920 individual pin inspections. At capture, 842 pins pass and 9,358 stop on the paper. The audit checks rendered hole centres and inscribed radii, pin travel, guide and spring seats, register and keeper clearance, both spindle journals, card pitch, card-to-prism and card-to-card clearance, and an installed envelope against neighbouring hardware. The assembled check includes the parts hidden in the inspection views. The hinge orbit is bounded separately during indexing.
+The 5,458 sampled poses give 654,960 individual pin inspections. At capture, 1,255 pins pass and 13,265 stop on the paper. The audit checks rendered hole centres and inscribed radii, pin travel, guide and spring seats, register and keeper clearance, both spindle journals, card pitch, card-to-prism and card-to-card clearance, and an installed envelope against neighbouring hardware. The assembled check includes the parts hidden in the inspection views. The hinge orbit is bounded separately during indexing.
 
 ## Remaining work
 

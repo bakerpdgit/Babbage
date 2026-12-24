@@ -206,7 +206,7 @@ export function buildEngine(){
   root.add(routing.root)
   const masked=[]
   cardDrive.readers=readers
-  return {root,steam,train,heads,rear,cardDrive,address,backing,supervisor,printer,barrelDrive,outputs,routing,readers,update(m,near,view,row){
+  return {root,accumulator:axes.find(a=>a.id==='A'),steam,train,heads,rear,cardDrive,address,backing,supervisor,printer,barrelDrive,outputs,routing,readers,update(m,near,view,row){
     for(const p of masked)p.visible=true
     masked.length=0
     const clearing=view==='resetGear',limits=view==='limits'
@@ -264,10 +264,12 @@ export function buildEngine(){
       axis.lamp.material=active||source||driver?amber:brass
       const signed=s.route?t.rows[signRow]:null
       const linked=id!=='Q'
-      const selection=s.route||s.mill?(source?t.sourcePlate:active?t.targetPlate:0):active?s.setting?.store?t.drive.receiver.seat:t.clutch:0
+      // A print is a read of this axis with no receiver.
+      const printed=active&&!!s.print
+      const selection=printed?t.sourcePlate:s.route||s.mill?(source?t.sourcePlate:active?t.targetPlate:0):active?s.setting?.store?t.drive.receiver.seat:t.clutch:0
       const exposed=s.route?(active||source):view==='selector'&&id==='V2'
-      const tip=linked&&(!cut||exposed)?linkage.station(axis,selection,source||active&&!!s.reset):0
-      const signSteps=(s.reset||s.stamp||s.kind==='load')&&active?t.signSteps:signed&&active?signed.forward:signed&&source?signed.source:wheel.sign<0?5:0
+      const tip=linked&&(!cut||exposed)?linkage.station(axis,selection,source||printed||active&&!!s.reset):0
+      const signSteps=(s.reset||s.stamp||s.print||s.kind==='load')&&active?t.signSteps:signed&&active?signed.forward:signed&&source?signed.source:wheel.sign<0?5:0
       signs[id]=signSteps
       axis.sign.rotation.y=signSteps*tooth
       for(const {y,i} of wheels){

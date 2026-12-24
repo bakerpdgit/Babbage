@@ -39,7 +39,7 @@ Both receiver heads have a lost-motion spring. The test is sampled at 180° with
 
 Run `node --test test/train.test.js` for the [fault and replay tests](../test/train.test.js). They interrupt the shaft, bearing, followers, spacers, cables, springs, pickups, keeper outputs, dog and valve. They also displace rendered components to check that the inspection detects the change.
 
-Run `npm run audit:train` for the [combined inspection](../audit/train.js) and `npm run audit:integrated` for [all eighteen reports](rigging.md#recorded-coverage). This mechanism spans the upper and steam assemblies, so it has its own inventory. The inspection uses the full engine view, including the valve cheek hidden in the close-up.
+Run `npm run audit:train` for the [combined inspection](../audit/train.js) and `npm run audit:integrated` for [the full set of reports](rigging.md#recorded-coverage). This mechanism spans the upper and steam assemblies, so it has its own inventory. The inspection uses the full engine view, including the valve cheek hidden in the close-up.
 
 The combined sweep covers 229 control train parts and 20 guided lines. Its 18 strokes cover 4,859 poses and 68,026 cam contacts. P and Q resets, both terminal wires, both auxiliary trips and a loaded pickup use half-degree samples. Other reset banks, three beam readings and three Q head heights use event samples. The inspection measures the crank handoff, disc and knife positions, spring envelope, cable travel, sensing contacts, keeper and closing stroke. It also checks guide tubes by bounding consecutive rings of their rendered surfaces. The rest-position support test looks for a contact path into the assembled machine.
 

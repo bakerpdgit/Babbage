@@ -47,8 +47,13 @@ export const printDeck=()=>deck([
 export const indexDeck=()=>deck([
   ['+',5,1,25],['-',-3,1,3],['+',5,1,25,['stop']]
 ])
+// The ratchet of the advancing column has three places, and Note G uses two.
+export const turnsDeck=()=>deck([
+  ['+',1,2,26],['+',1,2,26],['+',1,2,26,['stop']]
+])
 export const decks={
   index:()=>({cards:indexDeck(),numberCards:numbers([[1,'1'],[3,'2'],[5,'7']])}),
+  turns:()=>({cards:turnsDeck(),numberCards:numbers([[1,'1'],[2,'2']])}),
   print:()=>({cards:printDeck(),numberCards:numbers([[1,'6.2'],[2,'2.5'],[3,'4.0123456789876']])}),
   work:()=>({cards:workDeck(),numberCards:numbers([[1,'6.2'],[2,'2.5'],[3,'4']])}),
   loops:(V1='2',V3='1')=>({cards:trialDeck(),numberCards:numbers([[1,V1],[2,'1'],[3,V3]])}),

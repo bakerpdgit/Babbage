@@ -21,7 +21,7 @@ class Witness extends Array{
 }
 export const programmes={
   published:{},bootstrap:{bootstrap:true,corrected:true},
-  work:decks.work(),loops:decks.loops('3'),columns:decks.columns(),index:decks.index(),
+  work:decks.work(),loops:decks.loops('3'),columns:decks.columns(),index:decks.index(),turns:decks.turns(),
   carry:{limitTrial:'carry'},product:{limitTrial:'product'},quotient:{limitTrial:'quotient'}
 }
 // Walk from one checkpoint to the next, noting the cycle at which each
