@@ -3,16 +3,16 @@ import {decisionGear} from './decision.js'
 // [CONCEIVED] Encoder drive and gauging gear. All dimensions are in mm.
 // A closed bore and two faces share the exact solver's profile stations.
 import * as T from 'three'
-import {profiles,baseCircle,gaugeY,nose,park} from '../core/decoder-power.js'
+import {profiles,baseCircle,gaugeY,nose,park,buffer,zero} from '../core/decoder-power.js'
 import {winder,differentialCase} from './gearing.js'
 import {reelY} from '../core/gearing.js'
 import {lanes} from '../core/decoder.js'
 
 function annularCam(c){
-  const points=[],indices=[]
+  const points=[],indices=[],w=(c.w??2)/2
   for(let i=0;i<c.count;i++){
     const a=i*2*Math.PI/c.count
-    for(const [x,r] of [[-1,1.5],[-1,c.cut[i]],[1,c.cut[i]],[1,1.5]])
+    for(const [x,r] of [[-w,1.5],[-w,c.cut[i]],[w,c.cut[i]],[w,1.5]])
       points.push(x,-r*Math.sin(a),r*Math.cos(a))
     for(let j=0;j<4;j++){
       const k=i*4+j,l=i*4+(j+1)%4,m=(k+4)%(4*c.count),n=(l+4)%(4*c.count)
@@ -38,11 +38,11 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
   box('Winder stay',iron,29,289,90,2,30,2)
   // Cable casing routes avoid the three existing return lines.
   const routes=[
-    [[-3,311,106],[-3,297,106],[-3,297,150],[169,297,150],[169,81,150],[169,81,145]],
+    [[-3,311,106],[-3,297,106],[-3,297,147],[169,297,147],[169,81,147],[169,81,145]],
     [[3,311,108],[3,287,108],[3,287,121],[123,287,121],[123,77,121],[129,77,121]],
     [[9,311,112],[9,293,112],[9,293,140],[132,293,140],[132,92,140],[139.25,92,140],[139.25,85,140]],
     [[15,311,114],[15,305,114],[15,305,266],[174,305,266],[174,96,266],[174,96,253]],
-    [[21,311,259],[174,311,259],[174,104,259],[174,104,253]]
+    [[21,311,165],[28,311,165],[28,311,259],[174,311,259],[174,104,259],[174,104,253]]
   ]
   const wheels=profiles.map((c,i)=>{
     const {id,x}=c
@@ -89,13 +89,46 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
   const {min,max}=coilMesh.boundingBox
   coilMesh.translate(0,0,-min.z).scale(1,1,1/(max.z-min.z))
   const coil=(id,x,y)=>piece('power',id,coilMesh,copper,x,y,0)
+  // The nose bar stands ahead of the gauge on two conical springs, each
+  // in a slot milled through the body. Solid, the bar is the hard face.
+  const cone=new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({length:65},(_,i)=>
+    new T.Vector3((.55-.35*i/64)*Math.cos(i*Math.PI/8),(.55-.35*i/64)*Math.sin(i*Math.PI/8),i/64))),64,.05,6)
+  cone.computeBoundingBox()
+  const span=cone.boundingBox
+  cone.translate(0,0,-span.min.z).scale(1,1,1/(span.max.z-span.min.z))
+  function nosed(name,x,y,width,at,metal,reach){
+    const s=new T.Shape(),half=width/2
+    s.moveTo(-half,.35);s.lineTo(half,.35);s.lineTo(half,-.35)
+    for(const c of [...at].reverse()){
+      s.lineTo(c-x+.7,-.35);s.lineTo(c-x+.7,.15);s.lineTo(c-x-.7,.15);s.lineTo(c-x-.7,-.35)
+    }
+    s.lineTo(-half,-.35)
+    s.closePath()
+    // Unit blank, so the installed size is its scale like any other bar.
+    const body=new T.ExtrudeGeometry(s,{depth:1,bevelEnabled:false}).translate(0,0,-.5).rotateX(Math.PI/2).scale(1/width,1,1/.7)
+    const o=piece('power',name,body,metal,x,y,0)
+    o.scale.set(width,1,.7)
+    const bar=box(name+' nose',copper,x,y,0,width,.8,.3)
+    const guides=at.map((c,i)=>[pin(name+' guide '+i,steel,c,y,0,.1,reach,2),piece('power',name+' cushion '+i,cone,copper,c,y,0)])
+    return (z,stop)=>{
+      // The stop holds the bar while the body closes the last half millimetre.
+      const front=Math.max(z-buffer,stop),back=z+.8
+      o.position.z=z+.65
+      bar.position.z=front+.15
+      for(const [guide,wire] of guides){
+        guide.position.z=front+.3+reach/2
+        wire.position.z=front+.3
+        wire.scale.z=back-front-.3
+      }
+    }
+  }
   const rack=[],fingers=[]
   // Static guide blocks locate both ends of each signal dog in Y.
   // The projecting nose can move in X while its socket follows Z.
   const beam=box('Branch slide',steel,183,101,0,1,94,1)
   for(let j=0;j<4;j++){
     const y=gaugeY(j)
-    const gauge=box('Gauge '+j,brass,159.5,y,0,39.6,1,1)
+    const gauge=nosed('Gauge '+j,159.5,y,39.6,[143,167],brass,1.4)
     const finger=box('Branch finger '+j,copper,0,y,0,4,1,1)
     const socket=box('Dog socket '+j,iron,0,y,0,1,1,1)
     const spindle=pin('Gauge rod '+j,steel,174,y,0,.35,2,2)
@@ -107,8 +140,17 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
   // Fixed frame and guide lands for the four longitudinal rods.
   // Keep the slot centre clear across the entire 36 mm stroke.
   for(const z of [163,253]){
-    box('Gauge standard '+z,iron,188,77,z,2,154,2)
-    box('Gauge foot '+z,brass,188,1,z+2,4,2,2)
+    // The rear standard straddles the steam regulator.
+    const high=z===253
+    box('Gauge standard '+z,iron,188,high?94:77,z,2,high?120:154,2)
+    if(!high)box('Gauge foot '+z,brass,188,1,z+2,4,2,2)
+    else{
+      box('Gauge saddle',iron,187.5,33,255,3,2,24)
+      for(const [name,at,k] of [['front',244,-1],['rear',266,1]]){
+        box('Gauge leg '+name,iron,187,16,at,2,32,2)
+        box('Gauge foot '+name,brass,187,1,at+2*k,4,2,2)
+      }
+    }
   }
   box('Gauge cap',iron,188,155,208,2,2,92)
   box('Gauge bed',iron,188,48,208,2,2,88)
@@ -142,7 +184,7 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
 
   // The return lines run from the first gauge, selected dog and a
   // short reference stop to a differential above the index fork.
-  const reference=box('Reference stop',brass,169,67,0,2,1,1)
+  const reference=nosed('Reference stop',169,67,2,[169],brass,.7)
   const refSpring=coil('Reference return',174,67)
   const refTie=box('Reference tie',steel,171.5,67,0,7,1,1)
   box('Zero abutment',iron,169,67,199,2,1,2)
@@ -187,13 +229,13 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
       o.position.z=(124.5+end)/2+r.back
       o.position.y=gaugeY(j)+4-(r.drops[j]===id?r.depth:0)
     }
-    const rear=247-d.drive
+    const rear=247+buffer-d.drive
     cross.position.z=rear+.5
     for(const o of pushers)length(o,rear+1,253)
     beam.position.z=d.target+1.5
     rack.forEach(({gauge,spindle,spring,button},j)=>{
       const a=d.gauges[j]
-      gauge.position.z=a+.5
+      gauge(a,d.stops[j])
       spindle.position.z=a+2
       button.position.z=a+3.25
       spring.position.z=a+3.5
@@ -211,7 +253,7 @@ export function buildPower({block,rod,piece,collar,conduit},{iron,brass,steel,co
     })
     actuator(d)
     decisions(f,inputs)
-    reference.position.z=d.reference+.5
+    reference(d.reference,d.drive?zero:-Infinity)
     refTie.position.z=d.reference+1.5
     refSpring.position.z=d.reference+2
     refSpring.scale.z=rear-d.reference-2

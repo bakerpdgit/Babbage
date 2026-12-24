@@ -4,6 +4,7 @@ import {columns} from './program.js'
 import {pitch,tooth,rackPreload,rackContact} from './contact.js'
 import {MechanicalFault} from './fault.js'
 import {controls,slide} from './transfer-drive.js'
+import {stopTeeth} from './number.js'
 
 export const store={x:0,z:-96,side:1,teeth:145}
 export const mill={x:-228,z:44,side:-1,teeth:67}
@@ -50,12 +51,13 @@ export function inspectTransmission(preload=rackPreload,ports=stations,posts=gui
   }
 }
 
-export function selectTransfer(from,to,restore,remove=[]){
+// `state` is the Store selector as the last address left it.
+export function selectTransfer(from,to,restore,remove=[],state=null){
   const input=ports.get(from),output=ports.get(to)
   if(!input||!output||input.bank===output.bank||
     (input.bank===mill && from!=='A')||(output.bank===mill && !['I','J'].includes(to)))
     throw new MechanicalFault(0,from,to,'Invalid transfer selection','selector')
-  return {input,output,restore,remove}
+  return {input,output,restore,remove,...(state?{store:{state,kind:input.bank===store?'read':'write'}}:{})}
 }
 
 export function millRoute(driver,direction,remove=[],axis='A'){
@@ -94,20 +96,20 @@ export function transferFrame(s,t){
     rack:digits.map(r=>Math.abs(r.dx)),dest:digits.map(r=>r.forward),source:digits.map(r=>r.source)}
 }
 
-// [CONCEIVED] The card stops limit the common drawbars instead of
-// arresting a source wheel. Two millimetres at the press give one pitch.
-export function settingRoute(axis,remove=[]){
+// [CONCEIVED] The Store racks run out against the stops of the number card.
+// A rack with no stop runs on to the end of its frame.
+export function settingRoute(axis,remove=[],state=null){
   const output=ports.get(axis)
   if(output?.bank!==store)throw new MechanicalFault(0,'number',axis,'Invalid number receiver')
-  return {setting:true,output,remove,restore:false}
+  return {setting:true,output,remove,restore:false,...(state?{store:{state,kind:'load'}}:{})}
 }
 export function settingFrame(s,t){
   const route=s.setting,port=route.output
   const drive=controls(route,t)
   const rows=[]
   for(let i=0;i<=signRow;i++){
-    const lane=i===signRow?2:18-i
-    const stop=i===signRow&&s.sign>0?0:(s.numberPress.seats[lane]-1)/2
+    // From 180 degrees the friction bars hold each rack where it stopped.
+    const stop=stopTeeth(s.numberPress,i,Math.min(180,Math.max(60,t.phi)))??9
     const r=slide(route,drive,i,stop,pitch*stop)
     const forward=nearInteger((pinionAngle(port,r.outward)-pinionAngle(port,0))/tooth)
     if(forward<0||forward>stop||!Number.isFinite(forward)||port.id!==s.axis)

@@ -20,9 +20,9 @@ The operation head is centred on X = 221 mm. Its [four slides](../geometry/opera
 
 | Shaft phase | Selector action |
 | --- | --- |
-| 0–15° | Raise the locking bar clear of the previous dog |
-| 15–30° | Return the previously selected key with the common comb |
-| 30–55° | Withdraw the comb and locating pins |
+| 0–30° | Raise the locking bar clear of the previous dog |
+| 30–45° | Return the previously selected key with the common comb |
+| 30–60° | Withdraw the locating pins, then the comb |
 | 60–180° | Turn both prisms with the feelers clear |
 | 180–210° | Seat the locating pins |
 | 210–255° | Advance the sensing pins and prove that exactly one key has reached its stop |

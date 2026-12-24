@@ -10,9 +10,12 @@ function first(op='*'){
   const m=new Machine()
   while(!m.stroke.operation)m.step('cycle')
   m.stroke.operation.holes=punchOperation({number:1,op})
-  m.step('cycle')
+  next(m)
   return m
 }
+
+// On to the next stroke in which the barrel turns.
+function next(m){do m.step('cycle');while(!m.stroke.barrel)}
 
 test('the retained key selects the starting lug without changing the drum',()=>{
   const saved=[...studs]
@@ -31,6 +34,7 @@ test('the retained key selects the starting lug without changing the drum',()=>{
     m.advance(45)
     assert.equal(m.view.barrel.bits,studs[word])
     m.step('cycle')
+    while(m.stroke.address)m.step('cycle')
     assert.equal(m.barrel.command,word)
     assert.equal(m.stroke.axis,'J')
     m.step('cycle')
@@ -63,7 +67,7 @@ test('broken barrel connections and a missing stud prevent arithmetic',()=>{
     assert.ok(m.axes.A.digits.every(d=>d===0))
   }
   const m=first()
-  m.advance(720)
+  next(m)
   m.stroke.barrel=null
   assert.throws(()=>m.step('cycle'),/Missing barrel/)
 })
@@ -86,7 +90,8 @@ test('a late decision waits for the latch, replays mid-index and returns home',(
   m.config.cards[0].op='-'
   m.reset()
   while(!m.stroke.barrel)m.step('cycle')
-  m.advance(720+255)
+  next(m)
+  m.advance(255)
   assert.equal(m.stroke.barrel.to,null)
   m.advance(15)
   assert.equal(m.stroke.barrel.to,5)
@@ -100,7 +105,8 @@ test('a late decision waits for the latch, replays mid-index and returns home',(
   m.step('card')
   assert.equal(m.barrel.command,0)
   const replay=first()
-  replay.advance(720+120)
+  next(replay)
+  replay.advance(120)
   const other=new Machine().restore(replay.snapshot())
   assert.deepEqual(replay.view.barrel,other.view.barrel)
   const back=replay.position
@@ -112,7 +118,8 @@ test('a late decision waits for the latch, replays mid-index and returns home',(
 test('a broken branch lever or false destination arrests the next transfer',()=>{
   for(const damage of [p=>p.remove=['barrel.branch'],p=>p.to=6]){
     const m=first('-')
-    m.advance(720+240)
+    next(m)
+    m.advance(240)
     damage(m.stroke.barrel)
     assert.throws(()=>m.step('cycle'),e=>e.part==='barrel.branch')
   }

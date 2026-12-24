@@ -9,9 +9,12 @@ export const sequencing=[
 ]
 export const pulse=(phi,[a,b,c,d])=>rise(phi,a,b)*(1-rise(phi,c,d))
 export const takeoff=phi=>rise(phi,270,sequencing[1].signal[1])
-export const selectorCuts=['press','tap'].flatMap((kind,k)=>sequencing.map((seq,bank)=>{
-  const h=k?.25:.5,count=5760
-  return {id:kind+bank,x:12*k+6*bank,h,bank,count,kind,
+// Follower lift, lane, bank spacing and disc width in mm. The two lock
+// discs are narrow. Each drives the blades of its own scale.
+const cuts=[['press',.5,0,6,2],['tap',.25,12,6,2],['lock',.07,23.2,2.2,.9]]
+export const selectorCuts=cuts.flatMap(([kind,h,x,step,w])=>sequencing.map((seq,bank)=>{
+  const count=5760,own=kind==='lock'
+  return {id:kind+bank,head:own?kind+bank:kind,x:x+step*bank,w,h,bank,count,kind,
     cut:Float64Array.from({length:count+1},(_,i)=>24+h*pulse(i/16,seq[kind]))}
 }))
 function jam(phi,id,message){
@@ -52,11 +55,11 @@ export function actuation(phi,gear,bank){
     if(v&&travel&&travel!==4)jam(phi,'spacer','Loaded selector spacer')
     return travel===4?v:0
   })
-  const press=cross[0]+cross[1],tap=cross[2]+cross[3]
+  const press=cross[0]+cross[1],tap=cross[2]+cross[3],locks=cross.slice(4)
   if(press<0||press>.5||tap<0||tap>.25)jam(phi,'tappet','Selector cam overtravel')
   if(tap&&press!==.5)jam(phi,'tappet','Tappet descending before fence seat')
   const rock=-Math.atan2(press,1),pitch=Math.atan2(tap,1.5)
   const lift=12*Math.tan(pitch)
-  if((press||tap)&&clutch.seat!==bank)jam(phi,'clutchBeam','Unseated pitch clutch')
-  return {clutch,cross,press,tap,rock,pitch,lift}
+  if((press||tap||locks.some(Boolean))&&clutch.seat!==bank)jam(phi,'clutchBeam','Unseated pitch clutch')
+  return {clutch,cross,press,tap,locks,rock,pitch,lift}
 }

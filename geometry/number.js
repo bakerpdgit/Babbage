@@ -41,11 +41,11 @@ export function buildStops(group,{brass,steel,iron,red,gold}){
 // Ink records the punched field, independently of the physical reading.
 export function numberCaption(holes){
   const fields=lanes.map(()=>[])
-  numberGrid.forEach(({lane,row},i)=>{if(holes[i])fields[lane].push(row)})
+  numberGrid.forEach(({lane,row},i)=>{if(holes[i])fields[lane]?.push(row)})
   if(fields.some(a=>a.length!==1))return 'Unreadable card'
   const digits=fields.flat().join('')
   return 'V'+Number(digits.slice(0,2))+'    '+(digits[2]==='5'?'−':'+')+
-    digits.slice(3,6)+'.'+digits.slice(6)
+    digits.slice(3,6)+'.'+digits.slice(6)+(holes[182]?'  last':'')
 }
 export function fieldLines(ctx){
   ctx.font='bold 15px Georgia'

@@ -34,7 +34,7 @@ test('only the long pin under the punch admits its Mill sequence',()=>{
     m.step('card')
     assert.equal(readout(m.axes.V11),['16.0000000000000','2.0000000000000','63.0000000000000','1.2857142857143'][i])
     assert.equal(m.stroke.operation.previous[i],2.8)
-    m.advance(30)
+    m.advance(45)
     assert.ok(m.view.operation.keys.every(x=>!x))
   }
 })
@@ -77,7 +77,7 @@ test('the retained key replays across extraction and the next reset',()=>{
   assert.deepEqual(copy.view.operation,m.view.operation)
   const pos=m.position
   m.step('card')
-  m.advance(22.5)
+  m.advance(37.5)
   assert.ok(m.view.operation.keys[3]>0&&m.view.operation.keys[3]<keyTravel)
   m.seek(pos)
   assert.deepEqual(m.view.operation,copy.view.operation)

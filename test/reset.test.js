@@ -67,8 +67,8 @@ test('a mid-reset snapshot reproduces the rack return and the next card',()=>{
   m.advance(113.5)
   const copy=new Machine().restore(m.snapshot())
   assert.deepEqual(copy.view,m.view)
-  m.step('cycle')
-  copy.step('cycle')
+  // To the end of the card, then on into the next.
+  for(const x of [m,copy]){x.step('card');x.step('cycle')}
   assert.deepEqual(copy.axes,m.axes)
   assert.equal(m.card.number,2)
   assert.ok(m.axes.P.digits.every(d=>!d))

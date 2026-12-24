@@ -76,14 +76,14 @@ Five [profile discs](../core/decoder-power.js) share an extension of the barrel 
 | Tray | 0.5 mm | 10 | 5 mm |
 | Clamp | 0.0625 mm | 16 | 1 mm |
 | Lifting bail | 0.5 mm | 8 | 4 mm |
-| Ordinary search | 1.5 mm | 24 | 36 mm |
-| Conditional search | 0.75 mm | 48 | 36 mm |
+| Ordinary search | 1.521 mm | 24 | 36.5 mm |
+| Conditional search | 0.760 mm | 48 | 36.5 mm |
 
 The tray clears the comb before withdrawal. The clamp and bail shoes permit longitudinal movement of the tray. The clamp must clear before the slides can change, and the tray must return and the clamp close before the fences can read again. At full reversal the clamp can lose 18% of its travel if the bias fails. See the [backlash estimate](feasibility.md#lost-motion-on-reversal).
 
 ### From the fences to the two slides
 
-Each of the 87 fences carries a pin whose length encodes the signed drum position. A 4 mm drop brings one pin in each field into the path of its sprung gauge. The gauge faces start at Z = 206 mm. With the tray out, the home stop is at 200 mm and the pins differ by 1.25 mm per flat. The gauge stops at contact while the search crossbar completes its stroke. A fourth gauge reads a stop set by the retained entry key.
+Each of the 87 fences carries a pin whose length encodes the signed drum position. A 4 mm drop brings one pin in each field into the path of its sprung gauge. The gauge faces start at Z = 206 mm. With the tray out, the home stop is at 200 mm and the pins differ by 1.25 mm per flat. A sprung nose meets the stop 0.5 mm before the hard face. The gauge slows evenly over 1 mm of crossbar travel, and the crossbar then completes its 36.5 mm stroke. A fourth gauge reads a stop set by the retained entry key.
 
 The [branch latch](../core/barrel.js) chooses hold, next, alternate or entry. A signal rail shifts its dog 2 mm across the matching gauge. Only that gauge can arrest the branch slide. Three lines carry the command, selected and reference displacements to the setting reels. The differential subtracts the command gauge position from the reference to set the datum, and from the selected gauge position to set the shoe. The ordinary sleeve applies 3/8 and the late sleeve transmits directly. The stored destination checks the branch and final registration. The measured distances drive the fork.
 
@@ -99,7 +99,7 @@ The four key bridges pull four lines individually. Each moves a graduated pin do
 
 ### Powered selection
 
-**[CONCEIVED]** In **Pilot cams**, choose **Push fence** at 5.75° and **Lower tappet** at 7°. Four [cams](../core/actuator.js) share the shaft between the five winding profiles. Each pair has two vertically guided knives, bank spacers and a spring-loaded crosshead. The unloaded knife follows under gravity. When both spacers are out the knives cannot drive the head. The selected fence cam lifts 0.5 mm. Only at full lift can the second cam deliver its 0.25 mm stroke.
+**[CONCEIVED]** In **Pilot cams**, choose **Push fence** at 5.75° and **Lower tappet** at 7°. Six [cams](../core/actuator.js) share the shaft between the five winding profiles. Two of the three pairs drive the fence and the tappet. The third drives the [pitch locks](#pitch-locks). Each pair has two vertically guided knives, bank spacers and a spring-loaded crosshead. The unloaded knife follows under gravity. When both spacers are out the knives cannot drive the head. The selected fence cam lifts 0.5 mm. Only at full lift can the second cam deliver its 0.25 mm stroke.
 
 In **Pilot amplifiers**, choose **Index 04**. A 3 mm draw tips a [slotted arm](../geometry/actuator.js) at a 3 mm offset. Its output 24 mm from the pivot raises the entry pin 24 mm. The four pilot settings in 0.75 mm increments therefore set the next roller 6, 12, 18 or 24 mm from its pivot. The common drawbar moves all ten heels 0.5 mm at a 1 mm offset. Idle pins lie at the pivots. Only the raised roller advances its plunger and moves the fence. The tappet uses a separate slotted lever with offsets of 1.5 and 12 mm. Its pressure bar depresses the aligned rod 2 mm. The four outlet springs raise the rod before the two fence springs return the slide.
 
@@ -107,7 +107,7 @@ In **Pitch clutch**, compare **Index 04** and **Late index**. The two bank pulls
 
 ### Winding gears and setting differentials
 
-Choose **Winding gears → Index 04**. The ordinary search follower travels 1.5 mm. Each rack drives a 20-tooth pinion at module 0.1 mm. Three successive drivers turn 20-tooth pinions, reversing on each mesh. The final drum pays out at a radius of 1 mm. An opposed strand compresses a spring as the drum pays out, biasing the teeth on reversal. The [feasibility review](feasibility.md) estimates the loss if that bias fails.
+Choose **Winding gears → Index 04**. The ordinary search follower travels 1.521 mm. Each rack drives a 20-tooth pinion at module 0.1 mm. Three successive drivers turn 20-tooth pinions, reversing on each mesh. The final drum pays out at a radius of 1 mm. An opposed strand compresses a spring as the drum pays out, biasing the teeth on reversal. The [feasibility review](feasibility.md) estimates the loss if that bias fails.
 
 | Line | Driver teeth | Travel multiplier |
 | --- | --- | ---: |
@@ -118,6 +118,19 @@ Choose **Winding gears → Index 04**. The ordinary search follower travels 1.5 
 | Conditional search | 60, 80, 80 | 48 |
 
 The [gearing solver](../core/gearing.js) uses the cut follower displacement, tooth counts and winding radii. In **Setting differentials**, the centre reel winds in the opposite sense to the reference and selection reels. Each change train has 8.4 mm centres. The early clutch selects 36 driving 48 teeth. The late clutch selects 56 driving 28. The other wheel turns freely. Two 32-tooth suns and two mutually meshing 16-tooth planets give each output carrier the mean rotation of its suns. The reversed winding makes the output proportional to the difference of the measured wire lengths. The effective ratios are 3/8 and 1. The [installed gears](../geometry/gearing.js) expose the carrier arms, pins, sleeves and output drums.
+
+### Pitch locks
+
+**[CONCEIVED]** In **Pitch locks**, choose **Enter scale** at 13.75° and **Seat blades** at 16°. In **Lock tongue**, choose **Tongue clear** at 66°. The [lock solver](../core/pitch-lock.js) and [installed parts](../geometry/pitch-lock.js) form one chain.
+
+1. The lock cam for the selected bank lifts 0.07 mm. A 1:10 slotted lever turns that into 0.7 mm at the line.
+2. The line pushes a rocker. The upper blade descends into the fixed scale and the lower blade rises into the travelling scale. Return springs withdraw both.
+3. Each blade has a tip 0.08 mm wide and enters a 0.24 mm slot. Its hard face registers the slide. A bowed leaf on the relieved side takes up the play. The blade is home at 0.6 mm and the spring takes the last 0.1 mm.
+4. Two proof bars ride on the blades and tilt a floating beam. The beam pulls a tongue out of the path of the disc yoke. The tongue must rise 1.75 mm. It has 1.8 mm only when both blades are home.
+
+The upper blade seats the scale against the frame, and the lower blade then seats the shoe against the scale. The play in the gears can push either slide either way, so the solver takes it as an input. By default the two errors oppose each other at their largest estimated size. A blade that meets a tooth stays 0.6 mm short. The tongue then stops the yoke after 0.8 mm, before the disc can reach the roller.
+
+The fork and comb cams now lift a third of their former height. A 3:1 slotted lever restores the stroke. This halves the pressure angle on both late flanks, to about 29°.
 
 ## Timing and clearances
 
@@ -150,15 +163,19 @@ All angles in the table refer to the input shaft. The bolt retreats 4 mm before 
 
 ## Verification and remaining work
 
-Run `node --test test/barrel.test.js test/barrel-drive.test.js test/decoder.test.js test/decoder-power.test.js test/gearing.test.js test/actuator.test.js`, `npm run audit:barrel` or `npm run audit:integrated`. The [installed audit](../audit/barrel.js) measures the [rendered hardware](../geometry/barrel.js) in engine coordinates. It bounds rotor sweeps, checks potential box contacts on separating axes, checks the stud and lug locations, measures key and finger contacts and compares the installed word with the emulator. Neighbour checks use the assembled inventory, the other drive groups and control tubes bounded between successive rings. The transmission inventory excludes the moving barrel, which has its own sweep.
+**A gap in the older audits, closed on 24 December 2026.** Ring-shaped parts recorded no depth, so their bounds were undefined. No bush, journal or index disc was compared with anything, and the check of the barrel drive against the other mechanisms passed without testing a single pair. With the depth recorded, the audit found the walking beam passing through the index disc on every turn, and 18 lines and frames passing through other mechanisms. The beam is now shorter, its solver stops a pickup beyond the slot, and those lines and frames have new routes. The bolt cams moved 5.5 mm along their shaft to clear the Mill's control cables. An unbounded part now fails the audit.
+
+The sweep also checks each blade, leaf, rocker, proof bar and tongue against its solved position, with 29,816 observations of a seated blade.
+
+Run `node --test test/barrel.test.js test/barrel-drive.test.js test/decoder.test.js test/decoder-power.test.js test/gearing.test.js test/actuator.test.js test/pitch-lock.test.js`, `npm run audit:barrel` or `npm run audit:integrated`. While developing, `npm run check -- quick barrel` runs these tests with one Note G run. The sweep is shared between four worker threads, one for each operation key. Each runs the whole programme, and the combined report must account for every key and transition. The [installed audit](../audit/barrel.js) measures the [rendered hardware](../geometry/barrel.js) in engine coordinates. It bounds rotor sweeps, checks potential box contacts on separating axes, checks the stud and lug locations, measures key and finger contacts and compares the installed word with the emulator. Neighbour checks use the assembled inventory, the other drive groups and control tubes bounded between successive rings. The transmission inventory excludes the moving barrel, which has its own sweep.
 
 The published bootstrap run exercised 84 operations and 13,848 barrel-controlled turns. The audit sampled all 48 distinct transitions under each key that used them, giving 60 combinations. It also sampled 12 changes of key including the first selection from rest. The first instance of each combination was sampled every 0.5° plus event angles, including 1/8° intervals across the selector movements and 1/16° intervals from 356° to 360°. Other card changes used event angles. The sweep checked 410 barrel parts against 15,388 neighbouring solids or tube segments, with 432 candidate pairs within the mechanism, 65,004 sampled poses and 5,016 observations of a lug seated against its stop. Counts include repeated configurations.
 
-The [drive audit](../audit/barrel-drive.js) checks 2,612 more parts at the same poses. The [decoder transmission audit](../audit/decoder-power.js) adds 325,020 profile contacts and 15,277 observations of a fully advanced search. It checks cam cuts, spindle directions, receiver travel, the four gauge stops, dog selection, reel pay-in and both setting slides. The report records 2,640 segments of couplings and line casings, 5,724 candidate pairs, 520,032 main cam readings, 325,020 decoder cam readings and 7,140 observations of disc contact. It checks the rear shaft phase, machined profiles, knife contacts, spacers, spring seats and winding clearance, cable travel at both ends, clutch gap, closed face socket, fork position and rolling ratio. The [installed decoder checks](../audit/decoder.js) compare 5,655,348 individual fence readings with their slide positions, follow 48,360 full bank engagements and measure the two blade seats, inclined beam, pickup and fork. The collision checks bound the translating teeth and use planar separation tests for the tilted slots. These checks share the barrel sample count.
+The [drive audit](../audit/barrel-drive.js) checks 2,800 more parts at the same poses. The [decoder transmission audit](../audit/decoder-power.js) adds 325,020 profile contacts and 15,277 observations of a fully advanced search. It checks cam cuts, spindle directions, receiver travel, the four gauge stops, dog selection, reel pay-in and both setting slides. The report records 2,994 segments of couplings and line casings, 6,294 candidate pairs, 520,032 main cam readings, 325,020 decoder cam readings and 7,140 observations of disc contact. It checks the rear shaft phase, machined profiles, knife contacts, spacers, spring seats and winding clearance, cable travel at both ends, clutch gap, closed face socket, fork position and rolling ratio. The [installed decoder checks](../audit/decoder.js) compare 5,655,348 individual fence readings with their slide positions, follow 48,360 full bank engagements and measure the two blade seats, inclined beam, pickup and fork. The collision checks bound the translating teeth and use planar separation tests for the tilted slots. These checks share the barrel sample count.
 
 The [decision audit](../audit/decision.js) checks 260,016 key pickups, 17,704 seated outlets and 434 additional live handoff poses. The handoff checks compare installed dog positions, the J slide and blade, the decade stop, the trip receivers and the selected outlet. For a completed scan they sample the retained cheek at 270°, check the order dog at 271.5° and compare that captured decision with the seated outlet at 274° and 277.5°. This allows the scan head to rewind without changing the measurement. The replay tests follow the retained signal through release.
 
-The [actuator audit](../audit/actuator.js) adds 260,016 pilot cam readings and 193,440 seated thrust ring observations. It measures the knife guides, gate positions, roller contact against each side of the tilted slots, spring seats, opposing drum windings, pressure bar, fork and four thrust rings. An [independent test](../test/actuator.test.js) rebuilds nearby pairs from the installed positions at five phases for each of the ten pilot stations, including a full service stroke.
+The [actuator audit](../audit/actuator.js) adds 390,024 pilot cam readings and 193,440 seated thrust ring observations. It measures the knife guides, gate positions, roller contact against each side of the tilted slots, spring seats, opposing drum windings, pressure bar, fork and four thrust rings. An [independent test](../test/actuator.test.js) rebuilds nearby pairs from the installed positions at five phases for each of the ten pilot stations, including a full service stroke.
 
 The [gear audit](../audit/gearing.js) checks 29 rotary meshes and five rack engagements per pose, giving 2,210,136 pitch and registration checks. It measures journal fit, shaft alignment, centre distances, axial overlap, tooth phase, carrier orbits, clutch seats and winding travel. The [gear regression](../test/gearing.test.js) also runs a separate [clearance check](../audit/teeth.js) on nine distinct pairs of cut outlines. It divides one pitch into 512 intervals in the fixed or carrier frame and subtracts a bound on relative tip travel to the nearest sample. The smallest resulting lower bound is 0.00195 mm for the rack pair. A deliberate half-tooth error fails the test. This check concerns the polygonal cuts at nominal phase. The solver assumes exact pitch motion with no lost motion under reversal.
 

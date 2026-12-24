@@ -35,7 +35,10 @@ function envelope(o,b){
   }
   return box
 }
-function neighbours(engine,solids){
+// These followers ride on parts of the Mill. Their working contacts are
+// inspected at every handoff in the sweep, not over a swept envelope.
+const riding=/^(Pilot shoe |Pickup (?!head$)|Counter tab|Counter blade|Trip toe |Trip tail )/
+function neighbours(engine,solids,swept){
   const others=[]
   for(const o of [...inventory(engine),...guides(engine.train.parts.values())]){
     others.push([o.name,new Box3(new Vector3(o.x-o.a,o.y-o.b,o.z-o.c),
@@ -56,7 +59,10 @@ function neighbours(engine,solids){
   // Only the end of a translating key shares its swept volume with
   // its own extension. Inspect the actual faces again at every sample.
   const region=new Box3()
-  for(const {box} of solids)region.union(box)
+  for(const {o,box} of solids){
+    if(![box.min,box.max].every(p=>[p.x,p.y,p.z].every(Number.isFinite)))throw Error('Unbounded part '+o.name)
+    region.union(box)
+  }
   for(const [name,outer,mesh] of others){
     if(!intersect(region,outer))continue
     for(const {o,box} of solids){
@@ -66,6 +72,7 @@ function neighbours(engine,solids){
       // every bend. Test each installed tube interval on a broad hit.
       if(mesh?.userData.points&&!guides([mesh]).some(({x,y,z,a,b,c})=>
         intersect(box,new Box3(new Vector3(x-a,y-b,z-c),new Vector3(x+a,y+b,z+c)))))continue
+      if(swept&&riding.test(o.name))continue
       throw Error(o.name+' obstructed by '+name)
     }
   }
@@ -142,7 +149,7 @@ export function installedBarrel(engine){
     near(r-o.scale.z/2,32,o.name+' root')
     if(o.parent!==b.rotor)throw Error('Detached '+o.name)
   }
-  return {pairs,adjacent,parts:solids.length,drive:installedDrive(engine,solids,neighbours)}
+  return {pairs,adjacent,parts:solids.length,drive:installedDrive(engine,solids,(e,s)=>neighbours(e,s,true))}
 }
 
 export function inspectBarrel(engine,f,keys,setup=installedBarrel(engine),stats={poses:0,contacts:0}){
@@ -242,11 +249,13 @@ export function checkIndexSweep(b,pairs,p){
   return margins
 }
 
-export function auditBarrel(step=.5){
+// Pass one operator to sample only the strokes entered by its key. Every
+// share still runs the whole programme, so mergeBarrel can compare them.
+export function auditBarrel(step=.5,only){
   if(!(step>0&&step<=30))throw RangeError('Invalid barrel sample interval')
   const {engine}=fixture(),setup=installedBarrel(engine)
   const takeoffs=[...engine.barrelDrive.parts.values()].filter(o=>
-    /^(Pilot shoe |Pickup |Counter tab|Counter blade|Trip toe |Trip tail )/.test(o.name))
+    riding.test(o.name))
   const stats={step,handoffs:0,parts:setup.parts,neighbours:setup.adjacent,candidates:setup.pairs.length,
     poses:0,contacts:0,turns:0,cards:0,edges:[],entries:{}}
   const {count,adjacent,segments,pairs}=setup.drive
@@ -262,6 +271,8 @@ export function auditBarrel(step=.5){
     inspectDrive(engine,f,setup.drive,stats)
   }
   const m=new Machine({bootstrap:true}),seen=new Set(),paths=new Set(),changes=new Set()
+  const mine=op=>only===undefined||op===only
+  let sampled=0
   const angles=new Set([...cardStops,0,30,60,180,210,240,255,270,273,330,345,355,356,357,357.125,357.5,359,359.25,360])
   for(let a=0;a<360;a+=step)angles.add(a)
   // Include selector travel and each profile edge in the short
@@ -271,7 +282,7 @@ export function auditBarrel(step=.5){
   const dense=[...angles].sort((a,b)=>a-b)
   while(!m.done){
     const p=m.stroke.barrel
-    if(m.stroke.operation){
+    if(m.stroke.operation&&mine(m.card.op)){
       const op=m.card.op
       const handoff=(m.operation?.locked??'home')+'>'+op
       const sample=changes.has(handoff)?cardStops:dense
@@ -290,7 +301,7 @@ export function auditBarrel(step=.5){
     if(p){
       if(p.late)m.advance(270)
       const path=operators[p.lane-1]+':'+p.word.command+'>'+p.to
-      if(!paths.has(path)){
+      if(mine(operators[p.lane-1])&&!paths.has(path)){
         // Before replay, check the actual Mill contacts while the
         // clamped readings and the selector are simultaneously visible.
         let capturedScan
@@ -316,6 +327,8 @@ export function auditBarrel(step=.5){
     paths.add(path)
     if(!seen.has(edge))stats.edges.push(edge)
     seen.add(edge)
+    if(!mine(operators[p.lane-1]))continue
+    sampled++
     // Replay the actual captured stroke with its retained key. Before
     // the branch is latched, the conditional cam has zero displacement.
     engine.readers.operation.selector.update(null,{keys:p.keys},'engine')
@@ -331,11 +344,28 @@ export function auditBarrel(step=.5){
       }
     }
   }
-  if(stats.selectorCams!==4*stats.poses||!stats.forkSeats||!stats.handoffs||!stats.selectorSeats||stats.keyPickups!==4*stats.poses||
+  if(m.barrel.address)throw Error('Barrel away from home')
+  Object.assign(stats,{paths:paths.size,keyedPaths:sampled,keyChanges:changes.size})
+  return only===undefined?completeBarrel(stats):stats
+}
+const added=['handoffs','poses','contacts','cards','drivePoses','profileContacts','selectedContacts','fenceReadings',
+  'bankContacts','retainedReadings','camContacts','rollerContacts','selectorCams','forkSeats','keyPickups','gearContacts',
+  'selectorSeats','bladeSeats','keyedPaths','keyChanges']
+export function mergeBarrel(shares){
+  const [total,...rest]=structuredClone(shares)
+  for(const share of rest)for(const k of new Set([...Object.keys(share),...Object.keys(total)])){
+    if(added.includes(k))total[k]=(total[k]??0)+(share[k]??0)
+    else if(k==='entries')Object.assign(total.entries,share.entries)
+    else if(k==='indexClearance')for(const id in share[k])total[k][id]=Math.min(total[k][id],share[k][id])
+    else if(JSON.stringify(total[k])!==JSON.stringify(share[k]))throw Error('Barrel shares disagree on '+k)
+  }
+  return completeBarrel(total)
+}
+function completeBarrel({paths,...stats}){
+  if(stats.keyedPaths!==paths)throw Error('Unsampled barrel transition')
+  if(stats.selectorCams!==6*stats.poses||!stats.bladeSeats||!stats.forkSeats||!stats.handoffs||!stats.selectorSeats||stats.keyPickups!==4*stats.poses||
     stats.gearContacts!==34*stats.poses)throw Error('Incomplete decision or gear sweep')
-  if(!stats.selectedContacts||stats.profileContacts!==5*stats.poses||!stats.rollerContacts||stats.drivePoses!==stats.poses||stats.cards!==84||!Array.from(operators).every(op=>stats.entries[op])||
-    seen.size!==48||!stats.contacts||m.barrel.address)throw Error('Incomplete barrel sweep')
-  stats.keyedPaths=paths.size
-  stats.keyChanges=changes.size
+  if(!stats.selectedContacts||stats.profileContacts!==5*stats.poses||!stats.rollerContacts||stats.drivePoses!==stats.poses||stats.cards!==120||!Array.from(operators).every(op=>stats.entries[op])||
+    stats.edges.length!==48||!stats.contacts)throw Error('Incomplete barrel sweep')
   return stats
 }

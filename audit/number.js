@@ -40,11 +40,13 @@ export function inspectNumber(engine,m,stats={}){
   const tail=v.parts.get('Pin tails').geometry.parameters
   near(tail.width,1.4,'Head width');near(tail.height,1.4,'Head height')
   near(tail.depth,.44,'Head length')
-  for(const [i,{lane}] of numberGrid.entries()){
+  for(const [i,{lane,end}] of numberGrid.entries()){
     const shaft=solid(pins(i),paper.pin,19),cap=solid(tails(i),.7,.22)
     for(const [name,b] of stopBoxes){
       if(intersect(b,shaft)||intersect(b,cap))throw Error(name+' strikes number pin '+i)
     }
+    // The end pin stands below the sign slide and pulls a wire instead.
+    if(end)continue
     const slide=boxes.get('Stop '+lane)
     if(Math.abs(slide.min.y-cap.max.y)<zero&&slide.min.x<cap.max.x&&slide.max.x>cap.min.x&&
         slide.min.z<cap.max.z&&slide.max.z>cap.min.z)contacts[lane]++
@@ -90,6 +92,7 @@ export function auditNumber(step=.5){
     neighbours:installedReader(engine,engine.readers.number)}
   const render=new Set([0,45,60,120,180,195,240,270,300,315,360])
   const seen=new Set()
+  let decks=0
   function sweep(m,dense){
     const load=m.stroke.kind==='load'
     const angles=new Set(load?[...readStops,...render]:cardStops)
@@ -110,6 +113,7 @@ export function auditNumber(step=.5){
   }
   for(const cfg of [{},{bootstrap:true},{numberCards:columns.map(id=>punchNumber(id,'-987.6543210987654'))}]){
     const m=new Machine(cfg)
+    decks++
     while(m.stroke.numberPress){
       const holes=m.stroke.numberPress.holes.join('')
       const dense=seen.size<6&&!seen.has(holes)||cfg.numberCards&&m.cycle===0
@@ -120,7 +124,8 @@ export function auditNumber(step=.5){
       stats.cases++
     }
   }
-  if(stats.cases!==26||stats.full!==7||stats.passed!==19*stats.cases||
+  // Nineteen figures on each card and one end hole in each deck.
+  if(stats.cases!==26||stats.full!==7||stats.passed!==19*stats.cases+decks||
     stats.pins!==numberGrid.length*stats.poses||stats.stops!==lanes.length*stats.poses)
     throw Error('Incomplete number coverage')
   return stats

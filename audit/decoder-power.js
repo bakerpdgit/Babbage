@@ -1,6 +1,7 @@
 // [CONCEIVED] Measure the installed input and output contacts. Test the
 // profile vertices once and the transmission closures at each pose.
-import {profiles,baseCircle,gaugeY,nose,park} from '../core/decoder-power.js'
+import {profiles,baseCircle,gaugeY,nose,park,searchStroke} from '../core/decoder-power.js'
+import {slideLoss} from '../core/gearing.js'
 import {near} from './variable.js'
 
 export function installPower(v){
@@ -94,7 +95,7 @@ export function inspectPower(v,f,pins,stats){
   axial('Bail core','y',at('Bail seat').y+.5,84)
   const drive=active?throws[3+d.bank]:0
   const rear=at('Search crossbar').z-.5
-  near(247-rear,drive,'Search cam')
+  near(247.5-rear,drive,'Search cam')
   for(const y of [96,104])axial('Search core '+y,'z',rear+1,253)
   const found=[park,park,park,park]
   for(let j=0;j<4;j++){
@@ -108,12 +109,29 @@ export function inspectPower(v,f,pins,stats){
     near(o.position.z-o.scale.z/2,root.position.z+.5,'Pin heel')
     if(Math.abs(o.position.y-gaugeY(j))<.8)found[j]=o.position.z+o.scale.z/2
   }
+  // A gauge stands clear of its stop, on its cushion, or on its hard face.
+  // Recover which from the nose bar and the milled body alone.
+  function buffered(n,stop){
+    const body=get(n),bar=get(n+' nose'),z=body.position.z-.65,front=bar.position.z-.15
+    near(front,Math.max(z-.5,drive?stop:-Infinity),n+' nose')
+    if(front>z+1e-6)throw Error('Nose through the body '+n)
+    const free=park-drive,over=stop+.5-free
+    // Equal shares of spring load: the body has slowed in proportion.
+    near(z,drive&&over>0?over>=1?stop:stop+.5-over+over**2/2:free,n+' stop')
+    for(let i=0;get(n+' cushion '+i);i++){
+      const wire=get(n+' cushion '+i),guide=get(n+' guide '+i)
+      near(wire.position.z,front+.3,n+' cushion')
+      near(wire.position.z+wire.scale.z,z+.8,n+' cushion seat')
+      near(guide.position.z-guide.scale.y/2,front+.3,n+' guide')
+      near(guide.position.x,wire.position.x,n+' guide')
+    }
+    return z
+  }
   let selected=park,engaged=0
   for(let j=0;j<4;j++){
     const gauge=at('Gauge '+j),finger=get('Branch finger '+j)
-    const z=gauge.z-.5
+    const z=buffered('Gauge '+j,found[j])
     near(gauge.y,gaugeY(j),'Gauge height')
-    near(z,Math.max(park-drive,found[j]),'Fence stop')
     const spring=get('Gauge return '+j)
     near(spring.position.z,z+3.5,'Gauge spring button')
     near(spring.position.z+spring.scale.z,rear,'Gauge return')
@@ -125,27 +143,31 @@ export function inspectPower(v,f,pins,stats){
     near(finger.position.x-finger.scale.x/2,at('Signal rail '+j).x-1,'Dog insertion')
     near(finger.position.z,at('Branch slide').z,'Branch carriage')
     if(finger.position.x-finger.scale.x/2<gauge.x+get('Gauge '+j).scale.x/2){
-      near(finger.position.z-.5,gauge.z+.5,'Selected gauge')
+      near(finger.position.z-.5,z+1,'Selected gauge')
       selected=z
       engaged++
     }
   }
   if(engaged>1||drive&&engaged!==1)throw Error('Conflicting branch selection')
-  const origin=at('Gauge 0').z-.5,zero=at('Reference stop').z-.5
-  near(zero,Math.max(200,park-drive),'Zero abutment')
+  const origin=at('Gauge 0').z-.65,zero=buffered('Reference stop',200)
   near(at('Branch slide').z-1.5,selected,'Branch readback')
   for(const [name,z,start,end] of [['origin',origin,1,270],['selected',selected,2,233],['zero',zero,2,274]]){
     axial('Input wire '+name,'z',z+start,end)
     spindle('Reel '+name,2)
     near(get('Reel '+name).rotation.y*1.8,(name==='origin'?-1:1)*(park-z),'Reel pay-in')
   }
-  const gain=d.bank===1?1:3/8
-  near(at('Moving datum').x-157,gain*(zero-origin),'Measured datum')
-  near(at('Travelling shoe').x-157,gain*(selected-origin),'Measured setting')
+  // The reels set both slides to within their free gear play. The blades
+  // remove it: measure the seated slides against the exact pitch.
+  const gain=d.bank===1?1:3/8,play=Math.min(drive,d.bank<0?0:slideLoss(d.bank))
+  const seated=d.bank>=0&&[1,-1].every(k=>Math.abs(Math.abs(at('Lock '+d.bank+' '+k).y-396)-.4)<1e-6)
+  for(const [n,wire] of [['Moving datum',zero-origin],['Travelling shoe',selected-origin]]){
+    const error=at(n).x-157-gain*wire
+    if(Math.abs(error)>(seated?0:play)+2e-5)throw Error('Unregistered '+n+' by '+error)
+  }
   axial('Output wire 0','x',at('Moving datum').x+33,233)
   axial('Output wire 1','x',at('Travelling shoe').x+2,233)
   if(stats){
     stats.profileContacts+=profiles.length
-    if(drive===36)stats.selectedContacts++
+    if(Math.abs(drive-searchStroke)<1e-6)stats.selectedContacts++
   }
 }

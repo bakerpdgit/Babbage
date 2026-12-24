@@ -1,3 +1,4 @@
+import {flankRelief} from './contact.js'
 // [CONCEIVED] Millimetres, radians, external spur pairs. The input
 // pinion runs under a 0.1 module rack. All output barrels wind at r=1.
 export const drivers=[[40,40,50],[80,40,40],[40,40,40],[60,80,40],[60,80,80]]
@@ -16,6 +17,10 @@ export const reelRadius=1.8
 export const orbit=3.6,spread=2*Math.asin(1/3)
 export const reelY=[420,403.2,436.8]
 export const cageY=[428.4,411.6]
+// Free slide travel on a full reversal: both input wheels and three
+// sun and planet contacts in the same sense. The carrier takes the mean.
+const losses=change.map(([,n])=>reelRadius*(4*flankRelief(.2)/(.1*n)+3*4*flankRelief(.15)/(2*2.4)))
+export const slideLoss=bank=>losses[bank]
 export function differential(origin,selected,reference,bank){
   const reels=[-origin,selected,reference].map(u=>u/reelRadius)
   const free=reels.map(a=>change.map(([driver,driven])=>-a*driver/driven))

@@ -4,15 +4,20 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { buildCarriage } from './carriage.js'
 import {banks} from '../core/comparator.js'
 import { buildEngine } from './engine.js'
+import { batchParts, distant } from './batch.js'
+import { inRoom, lightRoom } from './room.js'
+import { pacer, picture } from './picture.js'
 import { height as rowHeight } from '../core/transmission.js'
 
 export function viewport(canvas, onChange){
-  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
+  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:false,powerPreference:'high-performance'})
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=1.04
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
   const scene=new T.Scene()
+  // Parts are read between their update and the drawing, so do it once here.
+  scene.matrixWorldAutoUpdate=false
   const room=new RoomEnvironment(),pmrem=new T.PMREMGenerator(renderer)
   scene.environment=pmrem.fromScene(room,.04).texture
   scene.environmentIntensity=.69
@@ -57,7 +62,7 @@ export function viewport(canvas, onChange){
     unit:[[24,22,22],[.31,.5,1],63,108],
     hooks:[[-48,54,5],[-.24,-.14,-1],46,65],
     wires:[[37,53,35],[-.58,.18,1],46,65],
-    engine:[[0,98,40],[.24,.38,1],692,1170],
+    engine:[[30,98,30],[.24,.38,1],692,1270],
     steam:[[114,-33,250],[.1,.25,1],295,496],
     shaft:[[24,-47,190],[-1,.05,.55],197,336],
     transfer:[[-238,218,-26],[0,1,.56],320,408],
@@ -101,6 +106,8 @@ export function viewport(canvas, onChange){
     selectorCams:[[9,335,57],[.76,.42,1],35,54],
     pilotDrive:[[212,222,207],[1,.4,.78],88,85],
     changeFork:[[266,420,74],[.25,1,1],52,78],
+    pitchLocks:[[157,396.5,71],[.16,.24,1],17,26],
+    lockTongue:[[134,314,88],[.35,.3,1],24,32],
     winders:[[12,318,90],[.85,.42,1],36,46],
     distributor:[[217,180,187],[1,.69,.52],34,48],
     barrelCams:[[81,311,75],[.24,1,.67],116,170],
@@ -110,16 +117,23 @@ export function viewport(canvas, onChange){
     faceDrive:[[137,311,55],[.72,.21,1],88,90],
     barrelRods:[[138,24,119],[1,.21,.12],56,85],
     entry:[[185,143,112],[-.19,.78,1],84,147],
+    cardDrive:[[293,222,72],[.28,.42,1],118,235],
     number:[[361,131,70],[.025,.045,1],48,78],
     numberStops:[[361,142,106],[.12,.13,1],62,80],
     operation:[[221,131,70],[.025,.045,1],48,78],
     keys:[[224,130,115],[-.035,1,.58],44,66],
     variable:[[291,131,70],[.025,.045,1],48,78],
+    address:[[290,138,132],[-.42,.62,1],66,92],
+    storeSelect:[[-80,328,-110],[-.34,.3,1],84,150],
+    digitStops:[[520,150,-60],[.75,.3,1],220,320],
+    backing:[[514,140,46],[.35,.3,1],62,96],
+    supervisor:[[466,420,66],[.45,.42,1],110,170],
+    printer:[[384,142,-70],[.34,.2,1],300,250],
     pins:[[274,128,83],[-.93,.27,1],42,58],
-    cards:[[291,115,63],[.07,.31,1],246,318],
-    tape:[[291,34,122],[.1,1.2,1],111,248]
+    cards:[[291,115,63],[.07,.31,1],246,318]
   }
-  let current='perspective',dpr=Math.min(2,devicePixelRatio),slow=0
+  let current='perspective'
+  const pace=pacer(),{draw:paint}=picture(renderer)
   let drawX=0,receiverZ=0
   function follow(x,z){
     controls.target.x+=x;controls.target.z+=z
@@ -138,14 +152,19 @@ export function viewport(canvas, onChange){
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h) return
-    renderer.setPixelRatio(dpr);renderer.setSize(w,h,false)
+    renderer.setSize(w,h,false);pace.look(current,true)
     camera.aspect=w/h; camera.updateProjectionMatrix();focus(current)
   }
   new ResizeObserver(resize).observe(canvas);resize()
-  let engine
+  let engine,batch
   return {focus,setMode(note){
-    if(note && !engine){engine=buildEngine();scene.add(engine.root)}
+    if(note && !engine){
+      engine=buildEngine()
+      lightRoom(renderer,scene.environment)
+      engine.root.traverse(o=>{if(o.isMesh)inRoom(o.material)})
+    }
     if(engine)engine.root.visible=note
+    if(batch)batch.drawing.visible=note
     model.root.visible=!note
     renderer.shadowMap.enabled=!note
     floor.scale.setScalar(note?4.2:1)
@@ -154,10 +173,9 @@ export function viewport(canvas, onChange){
   },zoom(factor){
     camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target)
     controls.update()
-  },draw(frame,dt,row){
-    if(dt>40 && dt<300 && ++slow===20 && dpr>.8){
-      dpr=Math.max(.8,dpr*.8);renderer.setPixelRatio(dpr);slow=0
-    }
+  },draw(frame,dt,row,running){
+    pace.look(current)
+    if(running)pace.frame(dt,performance.now())
     if(model.root.visible){
       const z=frame.reverse?20:0
       if(current==='hooks')follow(drawX-frame.pull,0)
@@ -239,8 +257,20 @@ export function viewport(canvas, onChange){
       controls.target.y=views.millCarry[0][1]=y
     }
     floor.visible=current!=='transfer'&&current!=='selector'
-    const stats=model.root.visible?model.update(frame):engine.update(frame,camera.position.distanceTo(controls.target)<800,current,row)
-    renderer.render(scene,camera)
+    // Beyond this range one pixel covers more than `distant` installed mm.
+    const reach=camera.position.distanceTo(controls.target)
+    const range=distant*canvas.clientHeight*Math.min(2,devicePixelRatio)/(2*Math.tan(camera.fov*Math.PI/360)),isFar=reach>range
+    const stats=model.root.visible?model.update(frame):engine.update(frame,reach<800&&!isFar,current,row)
+    scene.updateMatrixWorld()
+    if(engine?.root.visible){
+      if(!batch){
+        batch=batchParts(engine.root)
+        scene.add(batch.drawing)
+        batch.prepare(onChange)
+      }
+      batch.sync(isFar,camera,range)
+    }
+    paint(scene,camera,running?pace.step:0)
     return stats
   }}
 }

@@ -27,6 +27,7 @@ export function millPilot(s,p){
         if(last!==b.last)fault(270,'width','Missed width limit')
         return pilot('width',last?3:0)
       }
+      if(!b.order)fault(270,'order','No comparison under the pilot')
       const complete=b.order.notch!==0||y===21.5&&b.a.bank!==3
       if(scanComplete(b)!==complete)fault(270,'order','Scan end disagreement')
       return pilot('order',!complete?0:id!==5&&b.order.travel<-.2?6:3)

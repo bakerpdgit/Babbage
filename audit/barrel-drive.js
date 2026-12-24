@@ -1,11 +1,13 @@
 import {slotGap,installActuator,inspectActuator} from './actuator.js'
+import {bladeGap,isBlade,installLocks,inspectLocks} from './pitch-lock.js'
+import {selectorCuts} from '../core/actuator.js'
 import {inspectDecision} from './decision.js'
 // [CONCEIVED] Drive checks use installed matrices. A radial profile,
 // journal or spring is checked against its mating surface separately.
 import {gearJoint,gearGap,installGears,inspectGears} from './gearing.js'
 import {installPower,inspectPower} from './decoder-power.js'
 import {installDecoder,inspectDecoder} from './decoder.js'
-import {ratioFixture} from './ratio-fixture.js'
+import {ratioFixture,extremes} from './ratio-fixture.js'
 import {Box3,Vector3} from 'three'
 import {barrelFrame,position,pitchAngle} from '../core/barrel.js'
 import {cams,tracks,rollerRadius} from '../core/barrel-drive.js'
@@ -22,7 +24,7 @@ function shape(o){
     const {axis,depth}=w??s,r=w?w.m*(w.n/2+1):s.r
     return around(s??p,...[0,1,2].map(i=>i===axis?depth/2:r))
   }
-  if(n.startsWith('Pilot cam '))return around(p,1,24.5,24.5)
+  if(n.startsWith('Pilot cam '))return around(p,selectorCuts.find(c=>c.id===n.slice(10)).w/2,24.5,24.5)
   if(n.startsWith('Timing '))return around(p,1,25.5,25.5)
   if(n.startsWith('Cam ')){
     const c=cams.find(c=>'Cam '+c.name===n)
@@ -36,6 +38,24 @@ function shape(o){
   if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
   return o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)
 }
+// Bores, pins and springs of the locks and gauge noses. Their audits
+// measure each of these seats separately.
+function lockJoint(n,s){
+  const id=n.split(' ').slice(2).join(' ')
+  if(/^(Lock|Gantry) bush /.test(n))return s==='Lock '+id
+  if(n==='Draw bush')return s==='Tongue draw'
+  // The end of a casing is seated in its own socket.
+  if(n.startsWith('Mount ')||n.startsWith('Gauge bearing '))return s==='Cord '+n.split(' ').at(-1)
+  if(n.startsWith('Search socket '))return s===(n.endsWith('96')?'Cord ordinary':'Cord conditional')
+  if(n==='Tongue bush')return s==='Tongue core'
+  if(n==='Tongue spring')return s==='Tongue core'
+  if(n.startsWith('Lock arm '))return s==='Lock ram '+id
+  if(/ (cushion|guide) \d$/.test(n)){
+    const gauge=n.replace(/ (cushion|guide) \d$/,'')
+    return s===gauge||s===n.replace('cushion','guide')
+  }
+  return false
+}
 function mated(a,b){
   const n=a.name,s=b.name
   if(n.startsWith('Pilot cam ')&&(s==='Extension axle'||s==='Pilot knife '+n.slice(10)))return true
@@ -46,10 +66,12 @@ function mated(a,b){
   if(n.startsWith('Actuator spring ')&&s==='Actuator core '+n.slice(16))return true
   if(n.startsWith('Rod spring ')&&s==='Outlet '+n.slice(11))return true
   if(n.startsWith('Fork ring ')&&s==='Clutch '+n.slice(10))return true
+  if((n==='Home collar'||n==='Early collar')&&s===n.replace('collar','pilot'))return true
   if(n.startsWith('Clutch flange ')&&s==='Clutch '+n.split(' ')[2])return true
   if(n.startsWith('Bias coil ')&&s==='Bias strand '+n.slice(10))return true
   if(n.startsWith('Bias bush ')&&s==='Bias strand '+n.slice(10))return true
   if(gearJoint(n,s))return true
+  if(lockJoint(n,s))return true
   if(s==='Extension axle'&&(n.startsWith('Timing ')||n==='Auxiliary journal'))return true
   if(n.startsWith('Timing ')&&s==='Stylus '+n.slice(7))return true
   if(n.startsWith('Mount ')&&s===({tray:'Tray core',lift:'Bail core',clamp:'Clamp core'})[n.slice(6)])return true
@@ -68,10 +90,22 @@ function mated(a,b){
     (type==='Ferrule'&&s==='Input '+id)||
     ((type==='Bush'||type==='Return')&&s==='Core '+id)
 }
+// A ring clears a neighbour outside its rim. It also clears a coaxial
+// shaft or sleeve which fits through its bore.
+function ringGap(a,b){
+  const ring=a.userData.journal
+  if(!ring)return false
+  const i=(ring.axis+1)%3,j=(ring.axis+2)%3,at=(o,k)=>o.position.getComponent(k)
+  const dx=at(b,i)-at(a,i),dy=at(b,j)-at(a,j)
+  const r=b.userData.journal?.axis===ring.axis?b.userData.journal.r:b.userData.axis===ring.axis?b.scale.x:null
+  if(r!==null)return Math.hypot(dx,dy)>=ring.r+r-1e-5||Math.hypot(dx,dy)+r<=ring.bore+1e-5
+  const {min,max}=shape(b),gap=(k,c)=>Math.max(0,min.getComponent(k)-c,c-max.getComponent(k))
+  return Math.hypot(gap(i,at(a,i)),gap(j,at(a,j)))>=ring.r-1e-5
+}
 // First resolve geared contacts and the YZ and XZ pilot slots.
 // The walking beam and selector rockers use XY separating axes.
 function xyOverlap(a,b){
-  if(gearGap(a,b)||gearGap(b,a)||slotGap(a,b))return false
+  if(gearGap(a,b)||gearGap(b,a)||slotGap(a,b)||bladeGap(a,b)||ringGap(a,b)||ringGap(b,a))return false
   if(!a.rotation.z&&!b.rotation.z)return true
   const pin=a.userData.axis===2?a:b.userData.axis===2?b:null
   const flat=pin===a?b:a
@@ -197,7 +231,7 @@ export function installedDrive(engine,barrelSolids,neighbours){
   }
   // Translation extrema occur at dwell boundaries. Include both
   // directions of the largest ratio, both banks and the neutral gates.
-  for(const late of [true,false])for(const delta of [22,-22]){
+  for(const late of [true,false])for(const delta of extremes(late)){
     const p=ratioFixture(late,delta)
     for(const phi of [0,2.5,5,5.75,6.5,7.5,30,60,120,180,240,270,271.5,273,274,300,330,345,357.5,360]){
       v.update(barrelFrame(p,phi))
@@ -308,6 +342,7 @@ export function installedDrive(engine,barrelSolids,neighbours){
   v.update(initial,connections)
   v.root.updateMatrixWorld(true)
   installActuator(v)
+  installLocks(v)
   return {gearing:installGears(v),power:installPower(v),decoder:installDecoder(v),pairs,adjacent,count:all.length,segments:solids.filter(s=>s.o.userData.points).length}
 }
 
@@ -332,6 +367,7 @@ export function inspectDrive(engine,f,setup,stats){
   }
   inspectDecoder(engine,f,setup.decoder,stats)
   inspectActuator(v,d,stats)
+  inspectLocks(v,d,stats)
   inspectDecision(engine,f,stats)
   inspectGears(v,d,setup.gearing,stats)
   inspectPower(v,f,setup.power,stats)
@@ -364,9 +400,11 @@ export function inspectDrive(engine,f,setup,stats){
   }
   for(const [id] of tracks){
     const u=at('Yoke '+id).z-105
-    near(u,d.outputs[id],id+' crosshead')
+    const step=id==='fork'||id==='comb'?3:1,out=step*u
+    near(out,d.outputs[id],id+' crosshead')
     if(id==='bolt'||id==='comb'){
-      near(hi('Input '+id),104+u,'Cable input')
+      near(hi('Input '+id),step>1?at('Step cap '+id).z-.25:104+u,'Cable input')
+      if(step>1)near(at('Step cap '+id).z,105.65+out,'Cable input')
       near(lo('Input '+id),95,'Ferrule')
       const end=id==='bolt'?at('Bolt heel').z+.75:b.parts.get('Yoke').matrixWorld.elements[14]+5.5
       if(id==='bolt'){
@@ -380,9 +418,10 @@ export function inspectDrive(engine,f,setup,stats){
       near(hi('Core '+id),147,'Output guide')
       near(at('Return '+id).z,lo('Core '+id),'Spring terminal')
       near(at('Return '+id).z+get('Return '+id).scale.z,143,'Spring bearing')
-      near(lo('Core '+id),id==='bolt'?127+u:132+u,'Cable stroke')
+      near(lo('Core '+id),id==='bolt'?127+out:132+out,'Cable stroke')
     }else{
-      near(lo('Input '+id),106+u,'Push rod input')
+      near(lo('Input '+id),step>1?at('Step cap '+id).z+.25:106+u,'Push rod input')
+      if(step>1)near(at('Step cap '+id).z,110.35+out,'Push rod input')
       near(hi('Input '+id),115,'Push rod end')
     }
   }
@@ -395,6 +434,7 @@ export function inspectDrive(engine,f,setup,stats){
   near(get('Face plug').scale.x,1.5,'Socket radius')
   near(get('Face plug').rotation.y,d.angle,'Socket angle')
   near(at('Pad 128').x+1,face-4,'Clutch thrust')
+  near(at('Bridge').x,at('Plate').x,'Yoke bridge')
   near(at('Pad 134').x-1,face,'Clutch withdrawal')
   near(at('Core clutch').x+get('Core clutch').scale.y/2,face-6,'Clutch line')
   near(at('Core clutch').x-get('Core clutch').scale.y/2,123,'Clutch ferrule')

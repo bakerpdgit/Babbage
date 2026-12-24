@@ -2,12 +2,15 @@
 // its slide only at full penetration. The plate stays down during loading.
 import {columns} from './program.js'
 import {MechanicalFault} from './fault.js'
-import {rise} from './control-train.js'
-import {paper,pressStop,readerFrame} from './variable.js'
+import {pressDrive,railDrive,delivered,travel} from './card-drive.js'
+import {paper,pressStop,readerFrame,cardStops} from './variable.js'
+import {readStops} from './kinematics.js'
 
 export const lanes=Array.from({length:19},(_,i)=>(i-9)*2.4)
 export const numberGrid=lanes.flatMap((x,lane)=>
   (lane===2?[0,5]:[0,1,2,3,4,5,6,7,8,9]).map(row=>({x,y:5-2*row,lane,row})))
+  // The last card of a deck has one more hole, at the foot of the sign column.
+  .concat({x:lanes[2],y:-13,row:9,end:true})
 
 function jam(phi,id,why){
   throw new MechanicalFault(phi,'number.'+id,'Number press',why,'interlock')
@@ -21,29 +24,44 @@ export function punchNumber(id,value){
   const fields=[...String(id).padStart(2,'0'),value.startsWith('-')?5:0,...a.padStart(3,'0'),...b.padEnd(13,'0')].map(Number)
   return numberGrid.map(({lane,row})=>fields[lane]===row)
 }
-export function numberDeck(bootstrap){
-  const seeds=bootstrap?[[1,'1'],[2,'2'],[3,'1']]:
-    [[1,'1'],[2,'2'],[3,'4'],[21,'0.1666666666667'],[22,'-0.0333333333333'],[23,'0.0238095238095']]
-  return seeds.map(([id,value])=>punchNumber(id,value))
-}
+export const seeds=bootstrap=>bootstrap?[[1,'1'],[2,'2'],[3,'1']]:
+  [[1,'1'],[2,'2'],[3,'4'],[21,'0.1666666666667'],[22,'-0.0333333333333'],[23,'0.0238095238095']]
+export const numberDeck=bootstrap=>seeds(bootstrap).map(([id,value])=>punchNumber(id,value))
+// The end hole is punched when a deck is laced together.
+export const closeDeck=deck=>deck.map((holes,i)=>[...holes.slice(0,182),i===deck.length-1])
+// The end pin pulls a wire which trips a latch for the rest of the run.
+export const last=(p,remove=[])=>!!p.holes[182]&&!remove.some(id=>id==='number.pin.182')
 export function prepareNumber(holes,number,remove=[]){
   if(holes.length!==numberGrid.length||holes.some(b=>typeof b!=='boolean'))jam(0,'sheet','Incomplete number card')
-  return {bank:'number',holes,number,prior:number-1,remove,offset:0}
+  return {bank:'number',holes,number,prior:number-1,step:1,length:63,remove,offset:0}
 }
 
-// Fold the sensing dwell across the shaft boundary. The first turn
-// stops the slides. On the second the lifting rail leads extraction.
-export function pressPhase(load,phi){
-  if(!load)return Math.min(270,phi)
-  return phi<=255?270:phi<=300?285+phi-255:330+(phi-300)/2
+// Row 16 is the sign. Two teeth of 2 mm on the slide become one pitch at
+// the stop, which stands in the path of the Store rack while the bank is in.
+export const signLane=2
+export const laneOf=row=>row===16?signLane:18-row
+export function stopTeeth(p,row,phi){
+  const {remove}=p,lost=k=>remove.includes('number.'+k)
+  if(['bank',...['stop.','pinion.','line.'].map(k=>k+row)].some(lost)||
+    delivered('nmStops','load',phi,remove)!==1)return null
+  return (p.seats[laneOf(row)]-1)/2
 }
+
+// Loading stops at every wheel detent and at every step of the press.
+export const loadStops=()=>[...new Set([...readStops,...cardStops])].sort((a,b)=>a-b)
+
+// The sensing dwell lasts across the shaft boundary. The first turn sets
+// the slides. On the second the rail lifts them before the pins leave.
+export const pressPhase=(load,phi)=>load?Math.max(270,phi):Math.min(270,phi)
 export function numberFrame(p,load,phi){
   const phase=pressPhase(load,phi)
-  const f=readerFrame(p,phase,numberGrid)
-  const rail=19*(load?1-rise(phi,210,255):rise(phi,255,330))
+  const stroke=load?'load':'number'
+  const f=readerFrame(p,phase,numberGrid,pressDrive(p,phi,stroke))
+  const rail=travel.rail*railDrive(p,phi,stroke)
   const slides=lanes.map(()=>rail)
   const contacts=lanes.map(()=>0)
-  for(const [i,{lane,y}] of numberGrid.entries()){
+  for(const [i,{lane,y,end}] of numberGrid.entries()){
+    if(end)continue
     // Z of the underside of a 38 mm stem's head relative to the
     // spindle. The rear edge of the slide is at Z = 52.62.
     if(paper.park-f.tips[i]+38>=52.62)continue
@@ -51,7 +69,7 @@ export function numberFrame(p,load,phi){
     contacts[lane]++
   }
   const label=load?(phi<60?'Seat Store clutch':phi<180?'Set wheels':phi<210?'Release clutch':
-    phi<255?'Raise stops':phi<300?'Withdraw pins':'Pins clear'):
+    phi<255?'Raise stops':phi<285?'Release catch':phi<330?'Withdraw pins':'Pins clear'):
     phi<255?f.label:phi<330?'Lower stops':'Stops seated'
   return {...f,phase,rail,slides,contacts,label}
 }
@@ -64,7 +82,6 @@ function seated(f,phi){
     return value
   })
   const id=10*fields[0]+fields[1]
-  if(!columns.includes(id))jam(phi,'address','No such Store column')
   if(fields[2]!==0&&fields[2]!==5)jam(phi,'sign','Invalid sign stop')
   const counts=fields.slice(3).reverse()
   return {axis:'V'+id,counts,sign:fields[2]&&counts.some(Boolean)?-1:1}
@@ -76,7 +93,8 @@ export function readNumber(p,phi=360){
 export function numberStop(s,phi){
   const p=s.numberPress,load=s.kind==='load'
   const f=numberFrame(p,load,phi)
-  if(!load&&phi<=270||load&&phi>255)pressStop(p,f.phase,numberGrid)
+  // The catch holds the press from 255 degrees in one turn to 285 in the next.
+  if(!load&&phi<=270||load&&phi>270)pressStop(p,f.phase,numberGrid,f)
   if(!load&&phi===255){
     need(p,phi,'rail')
     for(let i=0;i<lanes.length;i++)need(p,phi,'slide.'+i)
@@ -92,13 +110,8 @@ export function numberStop(s,phi){
     if(p.seats?.length!==lanes.length||p.seats.some((x,i)=>x!==f.slides[i]))
       jam(phi,'rail','Number stop moved under load')
     if(load){
-      need(p,phi,'selector')
-      need(p,phi,'sign')
-      if(s.axis!==result.axis||s.sign!==result.sign)jam(phi,'selector','Store address or sign mismatch')
-      for(const [i,d] of result.counts.entries()){
-        need(p,phi,'rack.'+i)
-        if(s.counts[i]!==d)jam(phi,'rack.'+i,'Digit rack missed its stop')
-      }
+      if(s.axis!==result.axis||s.sign!==result.sign||result.counts.some((d,i)=>s.counts[i]!==d))
+        jam(phi,'rail','Store column or figure changed under load')
     }
   }
   if(load&&phi===255){

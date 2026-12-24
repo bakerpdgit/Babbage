@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Machine,readout} from '../core/machine.js'
 import {columns} from '../core/program.js'
-import {lanes,numberGrid,punchNumber,readNumber} from '../core/number.js'
+import {lanes,numberGrid,punchNumber,closeDeck,readNumber} from '../core/number.js'
 import {fixture} from '../audit/transmission.js'
 import {inspectNumber} from '../audit/number.js'
 
@@ -15,7 +15,7 @@ function at(lane,row){
 
 test('changing only the holes selects the receiver, sign and all sixteen wheels',()=>{
   const m=one(),p=m.stroke.numberPress
-  p.holes=punchNumber(24,'-987.6543210987654')
+  p.holes=closeDeck([punchNumber(24,'-987.6543210987654')])[0]
   m.advance(330)
   assert.equal(m.stroke.kind,'number')
   assert.equal(p.seats.length,19)
@@ -70,11 +70,23 @@ test('blank, doubled, misregistered and unsupported selections fail before loadi
 
 test('lost guides, setting links, drive and release arrest the number bank',()=>{
   for(const id of ['number.detent','number.pin.0','number.spring.1','number.slide.4',
-    'number.rail','number.guide','number.sign','number.selector','number.rack.12',
-    'drivePinion','rod.V1','fork.V1.16','clutch.V1.0','shoe.3']){
+    'number.rail','number.guide','drivePinion','rod.V1','fork.V1.16','clutch.V1.0','shoe.3']){
     const m=new Machine({remove:[id]})
     assert.throws(()=>{m.step('cycle');m.step('cycle')},e=>e.part===id,id)
     assert.equal(readout(m.axes.V1),'0.0000000000000')
+  }
+  // A rack without its stop runs on past the figure.
+  for(const id of ['number.stop.12','number.pinion.16','number.line.0','number.bank','cards.lever.nmStops']){
+    const m=new Machine({remove:[id]})
+    assert.throws(()=>{m.step('cycle');m.step('cycle')},/missed its stop/,id)
+    assert.equal(m.phi,180)
+    assert.equal(m.axes.V1.digits.includes(8),id!=='number.pinion.16')
+  }
+  // With a line to the selector gone, no plate finds its notches.
+  for(const id of ['address.line.tens','address.line.units','address.bar.units','address.plate.24']){
+    const m=new Machine({remove:[id]})
+    assert.throws(()=>m.step('cycle'),/No such Store column/,id)
+    assert.equal(m.stroke.kind,'number')
   }
   for(const id of ['number.stuck.0','number.lift','number.withdraw','returnDrive']){
     const m=new Machine({remove:[id]})
@@ -116,7 +128,7 @@ test('the held press replays through loading and detects displaced hardware',()=
   engine.update(m,true,'engine')
   const v=engine.readers.number
   inspectNumber(engine,m)
-  assert.equal(v.links[1].card.geometry.parameters.shapes.holes.length,lanes.length+2)
+  assert.equal(v.links[1].card.geometry.parameters.shapes.holes.length,lanes.length+3) // two pegs and the end hole
   for(const [id,axis] of [['Stop 5','x'],['Guide 1','z'],['Weight 4','y'],['Post 1','x'],
     ['Lift rail','y'],['Pin tails','y'],['Relief 0','x']]){
     const o=v.bankStops.parts.get(id)??v.parts.get(id)

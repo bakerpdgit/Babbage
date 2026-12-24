@@ -8,6 +8,7 @@ import {hardware} from './heads.js'
 import {sheath} from './train.js'
 import {cams,tracks,rollerRadius} from '../core/barrel-drive.js'
 import {pitchAngle} from '../core/barrel.js'
+import {slots} from './slots.js'
 
 const pi=Math.PI
 function disc(c){
@@ -68,7 +69,7 @@ export function buildBarrelDrive({iron,brass,steel,copper,rim,amber}){
     // A sliding heel retains the spacer in a vertical slot on the yoke.
     const cheek=block(id,'Cheek '+n,iron,x+1.2,313,0,.6,6,2)
     return (d,i)=>{
-      const h=d.lifts[i],out=d.outputs[id],insert=d.bank===Number(c.late)?d.select:0
+      const h=d.lifts[i],out=d.yokes[id],insert=d.bank===Number(c.late)?d.select:0
       cam.rotation.z=d.angle
       tip.position.z=81.5+h
       flange.position.z=83.5+h
@@ -80,13 +81,23 @@ export function buildBarrelDrive({iron,brass,steel,copper,rim,amber}){
       gate.material=insert===1?amber:copper
     }
   })
-  const senders=tracks.map(([id,x])=>{
+  const senders=tracks.map(([id,x,,,,step])=>{
     const yoke=block(id,'Yoke '+id,brass,x,311,0,9,2,2)
     const pull=id==='comb'||id==='bolt'
-    const line=rod(id,'Input '+id,steel,x,311,0,.4,1,2)
-    const z=pull?96:114
-    collar(id,'Ferrule '+id,brass,x,311,z,1.25,.4,2)
-    box('Rail foot '+id,iron,x,307.375,z,1.4,4.75,2)
+    const high=step>1?317:311,z=pull?96:114
+    const line=rod(id,'Input '+id,steel,x,high,0,.4,1,2)
+    collar(id,'Ferrule '+id,brass,x,high,z,1.25,.4,2)
+    box('Rail foot '+id,iron,x,(high+303.75)/2,z,1.4,high-306.25,2)
+    if(step>1){
+      const lift=stepLever(id,x,pull)
+      return d=>{
+        const u=d.outputs[id]
+        yoke.position.z=105+d.yokes[id]
+        const end=lift(d.yokes[id],u)
+        line.position.z=(end+(pull?95:115))/2
+        line.scale.y=Math.abs(end-(pull?95:115))
+      }
+    }
     return d=>{
       const u=d.outputs[id]
       yoke.position.z=105+u
@@ -94,11 +105,35 @@ export function buildBarrelDrive({iron,brass,steel,copper,rim,amber}){
       line.scale.y=pull?9+u:9-u
     }
   })
+  // The crosshead pin works 3 mm above a fixed trunnion and the line pin
+  // 9 mm above it. A captive slot keeps the ratio exact at any angle.
+  function stepLever(id,x,pull){
+    const part=(name,...args)=>block(id,name+' '+id,...args)
+    const pin=(name,px,y,l)=>rod(id,name+' '+id,name==='Step pivot'?steel:rim,px,y,108,.3,l,0)
+    const turn=slots((name,...args)=>block(id,name,...args),{brass,copper})('Step lever '+id,x,308,108,-.5,11,false,.3)
+    part('Step post',iron,x+1,306.7,108,.6,3.4,1)
+    pin('Step pivot',x+.2,308,1)
+    const heel=part('Step heel',brass,x-.8,311,0,.6,.8,2.4)
+    const input=pin('Step input',x-.1,311,.8)
+    const cheek=part('Step cheek',brass,x+.8,317,0,.6,.9,2.4)
+    const output=pin('Step output',x+.1,317,.8)
+    const cap=part('Step cap',brass,x+.35,317,0,1.5,.9,.5)
+    return (u,v)=>{
+      turn(Math.atan2(u,3))
+      heel.position.z=107.2+u
+      input.position.z=108+u
+      output.position.z=108+v
+      cheek.position.z=(pull?107.1:108.9)+v
+      cap.position.z=(pull?105.65:110.35)+v
+      return (pull?105.4:110.6)+v
+    }
+  }
   // The outer casings end at the ferrules. Their exposed cores pull
   // the comb tongue and the underside of the bolt independently.
   const receivers=['comb','bolt'].map((id,i)=>{
-    const x=i?76:58,y=i?17.5:30,high=i?342:337,z=i?167:158
-    conduit(id,'Line '+id,[[x,311,95],[x,311,88],[x,high,88],[x,high,z],[138,high,z],[138,y,z],[138,y,147]])
+    const x=tracks.find(t=>t[0]===id)[1],y=i?17.5:30,high=i?342:337,z=i?167:158
+    const level=i?311:317
+    conduit(id,'Line '+id,[[x,level,95],[x,level,88],[x,high,88],[x,high,z],[138,high,z],[138,y,z],[138,y,147]])
     box('Receiver foot '+id,iron,142,y,145,4,2,4)
     collar(id,'Bush '+id,brass,138,y,145,2,.55,4)
     const start=i?102:107
@@ -163,7 +198,7 @@ export function buildBarrelDrive({iron,brass,steel,copper,rim,amber}){
   const slide=block('fork','Ratio slide',steel,147,0,55,1.6,82,1.6)
   // Slotted receiver and a two mm command stroke. The internal signed
   // lever ratio is constrained by the retained address difference.
-  conduit('fork','Line fork',[[40,311,115],[40,311,126],[40,410,126],[155,410,126],[155,410,55],[155,366,55]])
+  conduit('fork','Line fork',[[40,317,115],[40,317,126],[40,410,126],[155,410,126],[155,410,55],[155,366,55]])
   box('Upright',iron,161,270,55,4,176,4)
   for(const y of [266,348])collar('shaft','Thrust '+y,brass,138,y,55,4,1.5,4,1)
   box('Lower stay',iron,150.5,266,55,17,4,3)

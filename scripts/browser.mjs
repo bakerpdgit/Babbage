@@ -1,8 +1,9 @@
 import {chromium} from 'playwright'
+import {chromePath} from './chrome.js'
 import {createServer} from 'vite'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--enable-unsafe-swiftshader']})
-const server=await createServer({server:{host:'127.0.0.1',port:0,watch:null}})
+const browser=await chromium.launch({executablePath:chromePath(),args:['--enable-unsafe-swiftshader']})
+const server=await createServer({server:{fs:{strict:false},host:'127.0.0.1',port:0,watch:null}})
 try{
  await server.listen()
  const page=await browser.newPage({viewport:{width:1440,height:900}})
@@ -151,14 +152,23 @@ try{
    ['selectorCams','next-relay',7,'Divide ÷ key'],
    ['pilotDrive','next-transfer',120,'Divide ÷ key'],
    ['changeFork','next-relay',300,'Test divisor'],
+   ['pitchLocks','next-transfer',13.75,'Divide ÷ key'],
+   ['pitchLocks','next-relay',16,'Divide ÷ key'],
+   ['lockTongue','next-relay',66,'Divide ÷ key'],
    ['winders','next-transfer',120,'Divide ÷ key'],
    ['distributor','next-relay',300,'Test divisor'],
    ['reels','next-transfer',120,'Divide ÷ key'],
    ['bankLever','next-transfer',120,'Divide ÷ key'],
    ['barrelRods','next-transfer',45,'Divide ÷ key'],
-   ['variable','next-transfer',270,'V5 C / V4 C'],
-   ['pins','next-transfer',270,'V5 C / V4 C'],
-   ['pins','next-relay',330,'V5 C / V4 C']
+   ['variable','next-transfer',270,'V5ᶜ ÷ V4ᶜ'],
+   ['pins','next-transfer',270,'V5ᶜ ÷ V4ᶜ'],
+   ['pins','next-relay',30,'V5ᶜ ÷ V4ᶜ'],
+   ['backing','next-transfer',150,'Order held'],
+   ['backing','next-relay',330,'Landing'],
+   ['supervisor','next-transfer',7.5,'Flat'],
+   ['supervisor','next-relay',341,'Flat'],
+   ['printer','next-transfer',220,'Impression'],
+   ['printer','next-relay',240,'Wind the paper on']
  ]){
    if(view==='differential'||view==='outputDrive'||view==='routing')await page.locator('#reset').click()
    await page.locator('#camera').selectOption(view)
@@ -166,17 +176,23 @@ try{
    // Adjacent views can keep the same command label during a seek.
    // Wait for the stroke control to reflect the new frame as well.
    await page.waitForFunction(([text,phi])=>document.querySelector('#route').textContent.includes(text)&&
-     document.querySelector('#stroke').value===String(phi),[label,angle])
+     document.querySelector('#stroke').value===String(phi),[label,angle],{timeout:45000}).catch(async()=>{
+     throw Error([view,button,'wanted',label,angle,'· shows',await page.locator('#route').textContent(),
+       await page.locator('#stroke').inputValue(),await page.locator('#error').textContent()].join(' '))
+   })
    assert.equal(await page.locator('#stroke').inputValue(),String(angle))
    if(view==='barrelCams')assert.match(await page.locator('#linkage').textContent(),/Early · Driving · Radius 1\.875 mm/)
    if(view==='ratioLever')assert.match(await page.locator('#linkage').textContent(),/Pickup 1\.875 mm · Beam 45\.0° · Radius 1\.875 mm/)
    if(view==='decoderCams')assert.match(await page.locator('#linkage').textContent(),angle===358?/Releasing · Bail 0\.00/:/Tray 2\.50 mm · Clamped · Bail 3\.00/)
-   if(view==='gauge')assert.match(await page.locator('#linkage').textContent(),/Next · Stop 185\.00 mm · Travel 36\.0 mm/)
+   if(view==='gauge')assert.match(await page.locator('#linkage').textContent(),/Next · Stop 185\.00 mm · Travel 36\.5 mm/)
    if(view==='selectorCams')assert.ok((await page.locator('#linkage').textContent()).includes(
      angle===7?'Fence cam 0.500 mm · Tappet cam 0.125 mm':'Fence cam 0.250 mm · Tappet cam 0.000 mm'))
    if(view==='pilotDrive')assert.ok((await page.locator('#linkage').textContent()).includes('entry pilot · Pull 3.00 mm · Radius 24.00 mm'))
    if(view==='changeFork')assert.ok((await page.locator('#linkage').textContent()).includes('Late pitch · Fork 0.300 mm'))
-   if(view==='winders')assert.match(await page.locator('#linkage').textContent(),/Rack 1\.50 mm · Cable 36\.00 mm/)
+   if(view==='pitchLocks')assert.match(await page.locator('#linkage').textContent(),
+     angle===16?/Seated · Blades 0\.60 and 0\.60 mm · Slides out 0\.000 and 0\.000 mm/:/Entering/)
+   if(view==='lockTongue')assert.match(await page.locator('#linkage').textContent(),/Tongue 1\.80 mm · Yoke free/)
+   if(view==='winders')assert.match(await page.locator('#linkage').textContent(),/Rack 1\.52 mm · Cable 36\.50 mm/)
    if(view==='distributor')assert.match(await page.locator('#linkage').textContent(),/Next · counter pilot · Rod 2\.00 mm/)
    if(view==='reels')assert.match(await page.locator('#linkage').textContent(),/Datum 0\.000 mm · Shoe 1\.875 mm/)
    if(view==='decoder')assert.match(await page.locator('#linkage').textContent(),/Command 15 · Next 16 · Alternate 16/)
@@ -199,7 +215,7 @@ try{
  await page.locator('[data-ratio="corrected"]').click()
  await page.locator('#camera').selectOption('variable')
  await page.locator('#next-transfer').click()
- await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('V4 C / V5 C'))
+ await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('V4ᶜ ÷ V5ᶜ'))
  await page.locator('[data-ratio="published"]').click()
  await page.locator('#reset').click()
  await page.locator('#camera').selectOption('counter')
@@ -350,11 +366,38 @@ try{
    await page.waitForFunction(value=>document.querySelector('[data-wheel]').textContent.replace('−','-')===value,expected,{timeout:30000})
    console.log('Verified',expected)
  }
- for(const view of ['cards','mill','tape','store','barrel']){
+ for(const view of ['cards','mill','printer','store','barrel']){
    await page.locator('#camera').selectOption(view)
    await page.waitForTimeout(400)
    await page.screenshot({path:'test-results/'+view+'.png'})
  }
+ // The programme library: an example, a programme typed in, and its return
+ // from the browser's own store.
+ const programme=page.locator('[name=programme]')
+ await page.locator('#camera').selectOption('engine')
+ await programme.selectOption({label:'Fibonacci numbers'})
+ await page.locator('#turbo').click()
+ await page.waitForFunction(()=>document.querySelector('[data-active]').textContent==='Complete',null,{timeout:60000})
+ const printed=async()=>(await page.locator('.deck-sheet pre').textContent()).split('\n').map(Number)
+ assert.deepEqual(await printed(),[1,1,2,3,5,8,13,21,34,55,89,144,233,377,610,987])
+ await page.screenshot({path:'test-results/library.png'})
+ await page.locator('[data-cards]').click()
+ assert.equal(await page.locator('.deck-chain .punched').count(),3+2*4)
+ await page.locator('.deck-chain [data-cancel]').click()
+ await page.locator('[data-new]').click()
+ const words=page.locator('[name=programme-text]')
+ await words.fill('Name: Twice\nNumbers\nV1 = 3\nCards\nV1 + V2 → V1 ; print\nV1 + V1 → V4 ; print, stop')
+ assert.match(await page.locator('.deck-verdict').textContent(),/Line 5: V1 receives the result/)
+ await words.fill('Name: Twice\nNumbers\nV1 = 3\nCards\nV1c + V2 → V1 ; print\nV1 + V1 → V4 ; print, stop')
+ assert.match(await page.locator('.deck-verdict').textContent(),/Prints 2 lines, the last 6\.0/)
+ await page.locator('.deck-writer [type=submit]').click()
+ await page.locator('#turbo').click()
+ await page.waitForFunction(()=>document.querySelector('[data-active]').textContent==='Complete',null,{timeout:60000})
+ assert.deepEqual(await printed(),[3,6])
+ await programme.selectOption('note')
+ await programme.selectOption({label:'Twice'})
+ assert.equal(await page.locator('.deck-table tbody tr').count(),2)
+ await programme.selectOption('note')
  await page.setViewportSize({width:390,height:844})
  await page.waitForTimeout(400)
  await page.screenshot({path:'test-results/mobile-note.png',fullPage:true})

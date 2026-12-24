@@ -13,14 +13,15 @@ function atFour(config={}){
   return m
 }
 function sense(card){
-  const p=prepareVariable(card,3)
+  const p=prepareVariable(card,card.number-1)
   for(const phi of cardStops)variableStop(p,phi)
   return readVariable(p)
 }
 
 test('all variable fields and ordered destinations survive the spring-loaded read',()=>{
+  // Two sets of destinations fill the twelve words and name every column.
   for(const id of columns)for(const restore of [true,false]){
-    const a={id,restore},b={id:24,restore:!restore},dest=columns.toReversed()
+    const a={id,restore},b={id:24,restore:!restore},all=columns.toReversed(),dest=restore?all.slice(0,12):all.slice(5)
     const card={number:4,a,b,dest}
     assert.deepEqual(sense(card),{a,b,dest})
   }
@@ -39,13 +40,11 @@ test('two punched bits alone reverse Operation 4 and select the actual Store rou
   assert.deepEqual(changed.flatMap((b,i)=>b===reader.holes[i]?[]:[i]),[6,12])
   reader.holes=changed
   assert.equal(m.config.cards[3].a.id,5)
-  m.advance(270)
-  assert.equal(reader.route.a.id,4)
-  assert.equal(reader.route.b.id,5)
+  m.step('cycle')
   assert.equal(m.trace.length,3)
   m.step('cycle')
   assert.equal(m.stroke.from,'V4')
-  m.step('cycle')
+  m.step('cycle');m.step('cycle')
   assert.equal(m.stroke.from,'V5')
   m.step('card')
   assert.equal(m.trace[3].expression,'V4 ÷ V5 → V11')
@@ -55,12 +54,16 @@ test('two punched bits alone reverse Operation 4 and select the actual Store rou
 test('a blocked hole changes the sensed address, an impossible one stops before transfer',()=>{
   const m=atFour()
   m.stroke.reader.remove=['variable.block.6']
-  m.step('cycle')
+  m.step('cycle');m.step('cycle')
   assert.equal(m.stroke.from,'V4')
   const n=atFour(),before=structuredClone(n.axes)
   n.stroke.reader.remove=['variable.block.14']
+  n.step('cycle');n.step('cycle');n.step('cycle')
+  before.I=structuredClone(n.axes.I)
+  before.V5=structuredClone(n.axes.V5)
   assert.throws(()=>n.step('cycle'),/No such Store column/)
-  assert.equal(n.phi,270)
+  assert.equal(n.stroke.kind,'address')
+  assert.equal(n.phi,255)
   assert.deepEqual(n.axes,before)
 })
 
@@ -68,12 +71,15 @@ test('registration, withdrawal and latch faults inhibit the following transfer',
   for(const [fault,pattern] of [
     ['detent',/linkage disconnected/],['pin.9',/linkage disconnected/],
     ['spring.6',/linkage disconnected/],['withdrawal',/linkage disconnected/],
-    ['stuck.6',/Trapped pin/],['latch',/linkage disconnected/]
+    ['latch',/linkage disconnected/]
   ]){
     const p=prepareVariable(noteG()[3],3,['variable.'+fault])
     assert.throws(()=>{for(const phi of cardStops)variableStop(p,phi)},pattern)
     assert.throws(()=>readVariable(p),/No retained/)
   }
+  const held=atFour()
+  held.config.remove=held.stroke.reader.remove=['variable.stuck.6']
+  assert.throws(()=>held.step('card'),/Trapped pin/)
   const m=atFour()
   m.stroke.reader.offset=.6
   const before=structuredClone(m.axes)
@@ -82,8 +88,8 @@ test('registration, withdrawal and latch faults inhibit the following transfer',
   assert.deepEqual(m.axes,before)
   const n=atFour()
   n.advance(300)
-  n.stroke.reader.held[6]=false
-  assert.throws(()=>n.step('cycle'),/Lost variable selection/)
+  n.stroke.reader.offset=.6
+  assert.throws(()=>n.step('cycle'),/Keeper blocks/)
   const f=readerFrame(prepareVariable(noteG()[3],3),270)
   assert.throws(()=>checkReader({...f,keeperGap:-.1},285),/Keeper blocks/)
   assert.throws(()=>checkReader(f,90),/obstructs indexing/)

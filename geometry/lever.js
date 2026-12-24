@@ -1,7 +1,7 @@
 import {lanes} from '../core/decoder.js'
 // [CONCEIVED] Separate working planes let the pickup pass over the
 // fixed trunnion when the selected track is to be held.
-export function buildLever({block,rod},{brass,copper,iron,rim,steel,amber}){
+export function buildLever({block,rod},{brass,copper,iron,steel,amber}){
   const box=(...args)=>block('fork',...args)
   const pin=(...args)=>rod('fork',...args,2)
   const x=157,y=359.5
@@ -10,11 +10,13 @@ export function buildLever({block,rod},{brass,copper,iron,rim,steel,amber}){
   pin('Trunnion',steel,x,y,60.5,.5,6)
   const wrist=box('Wrist',copper,155,y,58.5,1.5,1.5,4)
   const input=pin('Input pin',steel,155,y,62,.45,3)
-  const beam=box('Walking beam',copper,x,y,64,84,3,1)
-  const lips=[],ways=[],lift=[]
+  // The index disc stands behind the left arm. The arm ends just beyond the
+  // longest coded return, 15 mm out, so its tip stays clear of the rim.
+  const left=-23,right=42,span=right-left,mid=(left+right)/2
+  const lips=[[box('Walking beam',copper,x,y,64,span,3,1),mid,0]],ways=[],lift=[]
   for(const k of [-1,1]){
     lips.push([box('Short lip '+k,brass,x,y,62.75,4,.8,1.5),-3,k*.85])
-    lips.push([box('Long lip '+k,brass,x,y,65.25,84,.9,1.5),0,k*1.05])
+    lips.push([box('Long lip '+k,brass,x,y,65.25,span,.9,1.5),mid,k*1.05])
     ways.push([box('Vertical way '+k,steel,x,361,66.75,1,64,1.5),k*1.1])
     lift.push([box('Lift way '+k,brass,x,y,68.25,62,1,1.5),k*1.1])
   }
@@ -22,15 +24,17 @@ export function buildLever({block,rod},{brass,copper,iron,rim,steel,amber}){
   const cap=pin('Pickup head',amber,x,y,69.5,1.4,1)
   const shoe=box('Travelling shoe',copper,x,394,66.75,4,2,1.5)
   const scale=box('Moving datum',brass,x,396,66.75,66,2,1.5)
-  // A pair of opposed locking blades proves both references on one
-  // of the two pitch scales. The scales share a sliding centre web.
+  // Opposed blades from geometry/pitch-lock.js enter one of the two pitch
+  // scales. The scales share a sliding centre web.
   const web=box('Scale web',brass,x,396,68.5,66,.5,2)
-  const fixed=box('Fixed chuck',iron,x,398,68.75,2,1,1.5)
-  const chuck=box('Moving chuck',iron,x,394,68.5,2,1,2)
+  // Each chuck is open between its cheeks for the two register blades.
+  const cheeks=[[-.56,.88],[.575,.85]]
+  cheeks.forEach(([dx,w],i)=>box('Fixed chuck '+i,iron,x+dx,398,68.75,w,1,1.5))
+  const chuck=cheeks.map(([dx,w],i)=>[box('Moving chuck '+i,iron,x+dx,394,68.5,w,1,2),dx])
   const scales=[0,1].map(k=>{
     const stops=lanes.map(l=>l.stops[k]).sort((a,b)=>a-b)
     const z=68.35+.75*k,metal=k?copper:steel
-    const blocks=[],pins=[]
+    const blocks=[]
     for(const side of [-1,1]){
       for(let i=-1;i<stops.length;i++){
         const left=(stops[i]??(stops[0]-1))+.12
@@ -39,16 +43,9 @@ export function buildLever({block,rod},{brass,copper,iron,rim,steel,amber}){
         const block=box('Scale '+k+' '+side+' '+i,metal,x+dx,396+side*.575,z,right-left,.65,.7)
         blocks.push({block,dx})
       }
-      pins.push({side,pin:box('Lock '+k+' '+side,rim,x,396,z,.24,1,.6)})
     }
     return d=>{
       for(const {block,dx} of blocks)block.position.x=x+d.datum+dx
-      for(const {pin,side} of pins){
-        const h=.5+(d.bank===k?d.lock*.6:0)
-        pin.scale.y=h
-        pin.position.y=396+side*(1.5-h/2)
-        pin.position.x=side===1?fixed.position.x:chuck.position.x
-      }
     }
   })
   box('Transom',iron,165,398,66.75,122,2,2.5)
@@ -63,7 +60,6 @@ export function buildLever({block,rod},{brass,copper,iron,rim,steel,amber}){
   return d=>{
     const t=d.tilt,u=Math.sin(t),v=Math.cos(t)
     input.position.y=wrist.position.y=y-d.outputs.fork
-    beam.rotation.z=t
     for(const [o,a,b] of lips){
       o.rotation.z=t
       o.position.x=x+a*v-b*u
@@ -73,7 +69,7 @@ export function buildLever({block,rod},{brass,copper,iron,rim,steel,amber}){
     for(const [o,dy] of lift)o.position.y=y+d.radius+dy
     shoe.position.x=stylus.position.x=cap.position.x=x+d.pickup
     scale.position.x=web.position.x=x+d.datum
-    chuck.position.x=shoe.position.x
+    for(const [o,dx] of chuck)o.position.x=shoe.position.x+dx
     for(const move of scales)move(d)
     hanger.position.y=bridge.position.y=stylus.position.y=cap.position.y=y+d.radius
     arm.position.y=y+d.radius-22

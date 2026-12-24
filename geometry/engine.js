@@ -8,6 +8,11 @@ import { buildHeads } from './heads.js'
 import { buildRouting } from './routing.js'
 import { buildOutputs } from './outputs.js'
 import { buildRear } from './rear.js'
+import {buildAddress} from './address.js'
+import {buildBacking} from './backing.js'
+import {buildSupervisor} from './supervisor.js'
+import {buildPrinter} from './printer.js'
+import {buildCardDrive} from './card-drive.js'
 import { buildTrain } from './train.js'
 import { buildReset } from './reset.js'
 import { buildFinish } from './finish.js'
@@ -179,6 +184,20 @@ export function buildEngine(){
   root.add(heads.root)
   const rear=buildRear({brass,steel,rim,copper,iron,amber})
   root.add(rear.root)
+  const cardDrive=buildCardDrive({brass,steel,rim,copper,iron,amber})
+  root.add(cardDrive.root)
+  const address=buildAddress({brass,steel,rim,copper,iron,amber})
+  root.add(address.root)
+  const backing=buildBacking({brass,steel,rim,copper,iron,amber})
+  root.add(backing.root)
+  // The order lines end on parts of the other mechanisms.
+  const supervisor=buildSupervisor({brass,steel,rim,copper,iron,amber},{
+    rocker:()=>backing.rocker.rotation.x,barrel:()=>readers.barrel.rotor.rotation.y,
+    restore:()=>address.parts.get('Restore slide').position.x-426.8,hook:id=>backing.parts.get('Hook cap '+id).position.z-138.5
+  })
+  root.add(supervisor.root)
+  const printer=buildPrinter({brass,steel,rim,copper,iron,amber})
+  root.add(printer.root)
   const barrelDrive=buildBarrelDrive({brass,steel,rim,copper,iron,amber})
   root.add(barrelDrive.root)
   const outputs=buildOutputs({brass,steel,rim,copper,iron,amber})
@@ -186,7 +205,8 @@ export function buildEngine(){
   const routing=buildRouting({brass,steel,rim,copper,iron,amber})
   root.add(routing.root)
   const masked=[]
-  return {root,steam,train,heads,rear,barrelDrive,outputs,routing,readers,update(m,near,view,row){
+  cardDrive.readers=readers
+  return {root,steam,train,heads,rear,cardDrive,address,backing,supervisor,printer,barrelDrive,outputs,routing,readers,update(m,near,view,row){
     for(const p of masked)p.visible=true
     masked.length=0
     const clearing=view==='resetGear',limits=view==='limits'
@@ -201,7 +221,7 @@ export function buildEngine(){
     const only=isolated?(view==='product'?'P':'A'):null
     for(const obj of frame)obj.visible=!cut&&!isolated&&view!=='decade'
     if(isolated)for(const axis of axes)if(axis.id===only)axis.axle.visible=axis.foot.visible=true
-    readers.root.visible=!cut&&!isolated&&view!=='store'&&view!=='decade'
+    readers.root.visible=!cut&&!isolated&&!['store','decade','printer'].includes(view)
     shoes.batch.visible=!cut&&!isolated
     for(const put of [ties,feet,rivets])put.batch.visible=!isolated
     for(const obj of transmission)obj.visible=!isolated||['Thrust lips','Thrust necks','Zero pins'].includes(obj.name)
@@ -244,7 +264,7 @@ export function buildEngine(){
       axis.lamp.material=active||source||driver?amber:brass
       const signed=s.route?t.rows[signRow]:null
       const linked=id!=='Q'
-      const selection=s.route||s.mill?(source?t.sourcePlate:active?t.targetPlate:0):active?t.clutch:0
+      const selection=s.route||s.mill?(source?t.sourcePlate:active?t.targetPlate:0):active?s.setting?.store?t.drive.receiver.seat:t.clutch:0
       const exposed=s.route?(active||source):view==='selector'&&id==='V2'
       const tip=linked&&(!cut||exposed)?linkage.station(axis,selection,source||active&&!!s.reset):0
       const signSteps=(s.reset||s.stamp||s.kind==='load')&&active?t.signSteps:signed&&active?signed.forward:signed&&source?signed.source:wheel.sign<0?5:0
@@ -316,15 +336,26 @@ export function buildEngine(){
     }
     heads.update(s,t,view)
     rear.update(m,t,view)
+    cardDrive.root.visible=readers.root.visible
+    address.root.visible=backing.root.visible=supervisor.root.visible=cardDrive.root.visible
+    printer.root.visible=cardDrive.root.visible||view==='printer'
+    if(printer.root.visible)printer.update(m,t,displacement)
+    if(cardDrive.root.visible){
+      cardDrive.update(s,t)
+      backing.update(m,t)
+      address.update(m,t,cardDrive.trip,backing.pawls)
+    }
     outputs.update(m,t,view)
     routing.update(m,t,view)
     readers.barrel.root.visible=readers.root.visible
     readers.update(m,view)
     barrelDrive.root.visible=readers.barrel.root.visible
     if(barrelDrive.root.visible)barrelDrive.update(t.barrel,decisionInputs(s,t))
+    // It feels the drum of the programme barrel, so it follows the readers.
+    if(supervisor.root.visible)supervisor.update(m,t)
     const controlView=['controls','coupling','takeup','shuttle'].includes(view)
     const powerView=['steam','shaft','camTrain','tripValve','barring'].includes(view)
-    const barrelView=['barrelCams','faceDrive','barrelRods','ratioLever','decoder','bankLever','decoderCams','gauge','reels','winders','distributor','pilotDrive','selectorCams','changeFork'].includes(view)
+    const barrelView=['barrelCams','faceDrive','barrelRods','ratioLever','decoder','bankLever','decoderCams','gauge','reels','winders','distributor','pilotDrive','selectorCams','changeFork','pitchLocks','lockTongue'].includes(view)
     if(barrelView||view==='routing'||view==='decade'||probing||controlView||powerView||rearView||overhead||comparing||counting||finishing||clearing||limits){
       for(const p of root.children){
         const visible=barrelView?p===barrelDrive.root||p===readers.barrel.root||p===readers.root||p===rear.root:p===routing.root||p===outputs.root||p===rear.root||p===heads.root||p===train.root|| (view==='routing'?false:rearView?p.name.startsWith('Finish ')&&p.name!=='Finish stops'||p===headRail||

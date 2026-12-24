@@ -55,8 +55,22 @@ export function inspectDecision(engine,f,stats){
     line('Key line '+j,0,rod.x,rod.y,142)
     line('Key line '+j,-1,pin.x,152.5,pin.z)
   }
-  check('Home pilot','y',at('Address 0.0').y+.3,66)
-  check('Early pilot','y',at('Bank beam early').y+.5,331)
+  // A pilot stands on its fence or rail. Under the supervising barrel it may
+  // hang by its sleeve instead, or still be falling.
+  const foot=(name,on,rest,top)=>{
+    const o=get(name),y=o.position.y-o.scale.y/2
+    if(!v.connections?.fall)near(y,on,name+' foot')
+    else if(y<on-1e-6||y>rest+1e-6)throw Error(name+' stands at '+y)
+    near(o.position.y+o.scale.y/2,top,name+' tail')
+  }
+  foot('Home pilot',at('Address 0.0').y+.3,60.3,68)
+  foot('Early pilot',at('Bank beam early').y+.5,323.5,331)
+  // Each sleeve is pinned to its rod and travels with it.
+  for(const [name,up] of [['Home',4.7],['Early',4.5]]){
+    const rod=get(name+' pilot'),ring=get(name+' collar').position
+    near(ring.y-(rod.position.y-rod.scale.y/2),up,name+' collar')
+    near(ring.x,rod.position.x,name+' collar');near(ring.z,rod.position.z,name+' collar')
+  }
   if(stats){
     stats.keyPickups=(stats.keyPickups??0)+4
     if(d.engage===1)stats.selectorSeats=(stats.selectorSeats??0)+1

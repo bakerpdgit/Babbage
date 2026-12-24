@@ -29,6 +29,7 @@ export class SteamDrive {
     this.valve=0
     this.lift=0
     this.tripped=false
+    this.coast=0 // degrees which the flywheel has still to carry
     this.firing=false
     this.venting=false
     this.elapsed=0
@@ -37,9 +38,10 @@ export class SteamDrive {
   close(){this.valve=0}
   // The series trip remains seated even when the operator calls for
   // admission. Manual barring and pin release are in limits.js.
-  trip(stroke){
+  trip(stroke,coast=0){
     if(stroke>=2){
       this.tripped=true
+      this.coast=coast
       this.close()
     }
     return this.tripped
@@ -78,6 +80,11 @@ export class SteamDrive {
   // detent. No wall time passes in those modes.
   transmit(phi,degrees,pulse,opening=this.valve){
     if(!degrees)return 0
+    if(this.coast){
+      const angle=Math.min(degrees,this.coast)
+      this.coast-=angle
+      return angle
+    }
     if(this.tripped)throw new MechanicalFault(phi,'train.valve','steam pipe','Trip valve shut','interlock')
     const admission=pulse?1:Math.min(this.valve,opening)
     if(!admission)return 0

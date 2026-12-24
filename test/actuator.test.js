@@ -18,9 +18,13 @@ test('feasibility screen separates free reversal loss from speed-dependent accel
   close(a.winders[1].lost,.18)
   close(a.winders[4].lost,.54)
   close(a.slides[0].lost,.02925)
-  assert.ok(a.slides.every(s=>s.freeErrorBeyondSlot>0))
+  // Even opposed errors on both slides leave each tip inside its slot.
+  assert.ok(a.slides.every(s=>s.captureMargin>.008))
   for(const [i,bank] of a.approaches.entries()){
-    assert.equal(bank.results.length,28)
+    assert.equal(bank.results.length,29)
+    // Without the cushion each of these would be an instant stop.
+    assert.ok(bank.hardest.stopMS2>1&&bank.hardest.stopMS2<12)
+    close(b.approaches[i].hardest.stopMS2/bank.hardest.stopMS2,9)
     close(b.approaches[i].fastest.mmSec,3*bank.fastest.mmSec)
     assert.ok(bank.fastest.mmSec>50)
     // Compare the analytic chord derivative with the actual winding
@@ -39,7 +43,7 @@ test('feasibility screen separates free reversal loss from speed-dependent accel
     close(b.strokes[i].peakMmSec,3*s.peakMmSec)
     close(b.strokes[i].peakMS2,9*s.peakMS2)
   }
-  assert.ok(a.pressureDegrees['fork.late']>58)
+  for(const id of ['fork.late','comb.late','lock1'])assert.ok(a.pressureDegrees[id]<30,id)
 })
 
 test('only full travel can pick up a pitch wheel and opposed pulls arrest the drive',()=>{
@@ -78,9 +82,8 @@ test('measure the installed cam, pins, springs, thrust cheeks and fork independe
   const p=entry(),f=barrelFrame(p,7)
   engine.readers.barrel.update(f,p.keys)
   v.update(f)
-  for(const {bank,jaw,blade} of review().slides){
+  for(const {bank,slot:jaw} of review().slides){
     const part=n=>v.parts.get(n)
-    close(part('Lock '+bank+' 1').scale.x,blade)
     const left=part('Scale '+bank+' 1 -1'),right=part('Scale '+bank+' 1 0')
     close(right.position.x-left.position.x-(left.scale.x+right.scale.x)/2,jaw)
   }

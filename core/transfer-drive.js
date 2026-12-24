@@ -1,6 +1,7 @@
 // [CONCEIVED] Positive selector rods, captured thrust forks, unilateral
 // zero stops and a reversing pinion driving a common friction drawbar.
 import {drivenSeat} from './routing.js'
+import {storePress} from './address.js'
 import {combThrow} from './control-train.js'
 import {pitch,tooth} from './contact.js'
 import {MechanicalFault} from './fault.js'
@@ -43,9 +44,12 @@ export function controls(route,t){
   const mill=route.mill,reverse=mill===-1
   const release=1-rise(phi,180,210)
   const head=route.train?.source
-  const source=route.setting?fork(0):fork(D.clutchGap*(head?drivenSeat(route,head+'.source',phi):
+  // The Store end is pressed through the lug of the selected plate.
+  const held=route.store&&storePress(route.store,phi,remove)
+  const source=route.setting?fork(0):fork(D.clutchGap*(route.store?.kind==='read'?held:head?drivenSeat(route,head+'.source',phi):
     push*(restore&&!mill?1-rise(phi,315,345):release)))
-  const receiver=route.clearing?fork(0):fork(D.clutchGap*(route.train?drivenSeat(route,route.train.id,phi):
+  const open=route.clearing||route.printing // no register receives
+  const receiver=open?fork(0):fork(D.clutchGap*(route.store&&route.store.kind!=='read'?held:route.train?drivenSeat(route,route.train.id,phi):
     mill?drivenSeat(route,output.id+(reverse?'.draw':'.return'),phi):push*release))
   const insertion=rise(phi,0,30)*(1-(mill?rise(phi,105,120):rise(phi,210,240)))
   const tip=route.setting?12.5:12.5-(route.clearing?combThrow(input.id,phi,remove):D.catchTravel*insertion)
@@ -68,7 +72,7 @@ export function controls(route,t){
     missing(phi,remove,'homeJaw','crossbar')
     if(!route.setting)missing(phi,remove,'catchRail.'+input.id,'zero stops')
     const sourceFault=route.setting?source.seat||tip<=D.orbit+D.pinRadius:source.gap||tip>=D.orbit
-    if(forward&&(sourceFault||receiver.seat!==Number(!route.clearing&&(!mill||reverse))||t.clutch!==1)||
+    if(forward&&(sourceFault||receiver.seat!==Number(!open&&(!mill||reverse))||t.clutch!==1)||
        back&&(receiver.seat!==Number(!!mill&&!reverse)||source.seat!==Number(restore)||
          t.clutch!==Number(!!mill)||tip<=D.orbit+D.pinRadius)||
        contact!==0)

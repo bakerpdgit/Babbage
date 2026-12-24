@@ -121,10 +121,12 @@ export function inspectPress(v,p,f,phi,stats,capture=phi===270){
     if(heel.min.z<lock.max.z-eps)throw Error('Detent fouled')
   }
   const turning=phi>60&&phi<180
-  const engaged=phi>=210
+  // The variable pins stay in the outgoing sheet until its next turn.
+  const outgoing=!p.bank&&phi<=60
+  const engaged=phi>=210||outgoing,holes=outgoing?p.before:p.holes
   // Check both the outgoing and the incoming sheet throughout pilot
   // travel. The drum is at a quarter-turn stop on either side of indexing.
-  const card=v.links[(phi<=60?p.prior:p.number)%8].card
+  const card=v.links[(phi<=60?p.prior:p.prior+(p.step??1))%8].card
   const sheet=turning?null:datum(card,v),face=turning?null:datum(v.faces[0],v)
   if(!turning){
     near(sheet.z,17.33,'Card seat');near(face.z,15.3,'Prism seat')
@@ -145,7 +147,7 @@ export function inspectPress(v,p,f,phi,stats,capture=phi===270){
     if(turning&&box.min.z<=sweep)throw Error('Pilot in hinge orbit')
     near(box.min.z,paper.park-f.pilot,'Pilot throw')
     if(!turning&&box.min.z<=paper.front){
-      if(engaged||phi<=30)near(box.min.z,13,'Pilot seating')
+      if(phi>=210||phi<=30)near(box.min.z,13,'Pilot seating')
       clears(sheet.holes[i],x-sheet.x,y-sheet.y,.65,'eye')
       clears(face.holes[i],x-face.x,y-face.y,.65,'registration relief')
     }
@@ -169,7 +171,7 @@ export function inspectPress(v,p,f,phi,stats,capture=phi===270){
     if(turning&&tip<=sweep)throw Error('Pin in hinge orbit '+i)
     if(engaged){
       const hole=sheet.holes.slice(2).find(h=>Math.hypot(h.x+sheet.x-x,h.y+sheet.y-y)<.5)
-      if(!!hole!==p.holes[i])throw Error('Punch mismatch '+i)
+      if(!!hole!==holes[i])throw Error('Punch mismatch '+i)
       if(hole){
         clears(hole,x-sheet.x,y-sheet.y,paper.pin,'paper '+i)
         clears(face.holes[i+2],x-face.x,y-face.y,paper.pin,'prism relief '+i)
@@ -267,9 +269,9 @@ export function auditVariable(step=.5){
   const m=new Machine({bootstrap:true}),seen=new Set()
   while(!m.done){
     if(m.stroke.reader){
-      const {number,prior}=m.stroke.reader
-      const dense=(number===4||prior>number)&&!seen.has(number)
-      if(dense)seen.add(number)
+      const {number,prior,step}=m.stroke.reader,id=step<0?'back':number
+      const dense=(number===4||prior>number)&&!seen.has(id)
+      if(dense)seen.add(id)
       sample(m,dense)
     }
     m.step('cycle')
@@ -277,7 +279,7 @@ export function auditVariable(step=.5){
   const edited=new Machine({corrected:true})
   while(edited.stroke.reader?.number!==4)edited.step('cycle')
   sample(edited,true)
-  if(stats.full!==4||stats.cases!==85||stats.passed+stats.stopped!==120*stats.cases)
+  if(stats.full!==4||stats.cases!==121||stats.passed+stats.stopped!==120*stats.cases)
     throw Error('Incomplete variable reader coverage')
   return stats
 }

@@ -7,6 +7,14 @@ import {gaugeY,nose} from '../core/decoder-power.js'
 import {stopDrive,signPosition} from '../core/outputs.js'
 import {retained} from '../core/finish.js'
 
+// How far the two pilots under the supervising barrel have fallen, in mm. The
+// plate lets a sleeve through as its rail is pushed. A sleeve which is down
+// props the plate open until the fence or rail below has lifted the pilot.
+export function pilotFall(t){
+  const s=t.supervisor,{register,drive}=t.barrel
+  const free=id=>!s.rails[id]?0:t.phi>180?1:Math.max(0,Math.min(1,(s.rail-.72)/.2))
+  return {entry:Math.min(register.drops[0]===0?register.depth:0,4*free('entry')),mill:Math.min(drive.rails[0],4*free('mill'))}
+}
 export function decisionInputs(s,t){
   const phi=t.phi,signs=s.kind==='signs'
   const sign=signs?s.reading:s.choice,order=s.probe?.order??s.counter?.order??sign?.order
@@ -19,7 +27,8 @@ export function decisionInputs(s,t){
     order:3*(order?.notch??0)*(s.probe?take:1)*(release?1-rise(phi,315,345):s.choice?.order?seat:1),
     counter:j?.slides[0]??0,head:j?.y??11,
     decade:Math.min(2,t.selector?.lift??s.lift??0),
-    guard:stopDrive(s,phi,false),minus:stopDrive(s,phi,true)
+    guard:stopDrive(s,phi,false),minus:stopDrive(s,phi,true),
+    fall:t.supervisor&&t.barrel?pilotFall(t):undefined
   }
 }
 
@@ -93,7 +102,8 @@ export function decisionGear({box,pin,conduit,collar},{iron,brass,steel,copper,r
   const send=[]
   function route(id,path){
     const i=pilots.indexOf(id),x=200.15+2.6*i
-    const [a,h]=path.at(-1),z=309+i*4,y=370+i*3
+    // The clutch tubes cross this space at even heights.
+    const [a,h]=path.at(-1),z=309+i*4,y=371+i*2
     line('Pilot line '+id,[...path,[a,h,z],[a,y,z],[x,y,z],[x,266,z],[x,266,194.75],[x,242.5,194.75]])
   }
   for(const [name,x] of [['sign',-211],['order',-197]]){
@@ -108,15 +118,18 @@ export function decisionGear({box,pin,conduit,collar},{iron,brass,steel,copper,r
   const tab=box('Counter tab',rim,0,0,65.0375,.35,.3,1.925)
   const blade=box('Counter blade',copper,0,139,66.2,.35,260,.4)
   const push=pin('Pickup counter',steel,0,268,66.2,.12,1,0)
-  route('counter',[[-337,268,66.2],[-338,268,66.2]])
+  // Rise above the comparator bridge.
+  route('counter',[[-337,268,66.2],[-338,268,66.2],[-338,273,66.2]])
   const rod=pin('Pickup decade',steel,-24,0,71.7,.16,1)
-  route('decade',[[-24,3,71.7],[-24,2,71.7]])
+  // Pass in front of the bearing plate and over the flywheel.
+  route('decade',[[-24,3,71.7],[-24,2,71.7],[-22,2,71.7],[-22,2,84],[-22,7,84]])
   route('width',[[-131.107,285,180]])
-  for(const [name,x] of [['guard',-246],['minus',-264]]){
+  for(const [name,x,side] of [['guard',-246,-244],['minus',-264,-266]]){
     const pull=pin('Pickup '+name,steel,x,300,0,.18,1,2)
     const stud=pin('Trip toe '+name,copper,x,300,0,.45,.5,2)
     const tail=pin('Trip tail '+name,steel,x,300,0,.14,1,2)
-    route(name,[[x,300,44]])
+    // Step aside from the bell tube and the draw cam.
+    route(name,[[x,300,44],[x,300,47],[side,300,47]])
     send.push(inputs=>{
       const gate=inputs?.[name]?.gate??0
       stud.position.z=41-3*gate
@@ -126,7 +139,10 @@ export function decisionGear({box,pin,conduit,collar},{iron,brass,steel,copper,r
   }
   const home=pin('Home pilot',steel,140,0,147,.16,1)
   const rail=pin('Early pilot',steel,159,0,116.5,.16,1)
-  route('entry',[[140,66,147],[140,68,147],[135,68,147]])
+  // The supervising barrel holds each pilot up by its sleeve until the
+  // stroke may enter the Mill.
+  const held=[collar('power','Home collar',brass,140,0,147,.6,.16,4.2,1),collar('power','Early collar',brass,159,0,116.5,.6,.16,4.2,1)]
+  route('entry',[[140,68,147],[140,70,147],[135,70,147]])
   route('advance',[[159,331,116.5],[159,343,116.5]])
   return (f,inputs)=>{
     const {valve,dogs}=f.drive
@@ -140,7 +156,10 @@ export function decisionGear({box,pin,conduit,collar},{iron,brass,steel,copper,r
     tab.position.y=(inputs?.head??11)+.65
     core(push,-337,blade.position.x-.175,'x')
     core(rod,3,8+(inputs?.decade??0),'y')
-    core(home,60.3-(f.register.drops[0]===0?f.register.depth:0),66,'y')
-    core(rail,323.5-f.drive.rails[0],331,'y')
+    // Alone on the bench nothing holds the pilots up.
+    const fall=inputs?.fall??{entry:f.register.drops[0]===0?f.register.depth:0,mill:f.drive.rails[0]},low=[60.3-fall.entry,323.5-fall.mill]
+    core(home,low[0],68,'y')
+    core(rail,low[1],331,'y')
+    held.forEach((o,i)=>{o.position.y=low[i]+[4.7,4.5][i]})
   }
 }

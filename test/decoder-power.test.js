@@ -39,7 +39,9 @@ test('a changed cam profile changes actual tray travel and stops an incomplete s
   }finally{clamp.cut[index]=saved}
   const d=barrelFrame(p,13).drive
   assert.throws(()=>transmission(p,13,{...d.gear,back:4},0),/before selection/)
-  assert.throws(()=>transmission(p,14,{...d.gear,early:35},0),/ahead of gauge/)
+  // The locks follow their own cam, so take the shaft on to its flank.
+  const {gear}=barrelFrame(p,14).drive
+  assert.throws(()=>transmission(p,14,{...gear,early:35},0),/ahead of gauge/)
 })
 
 test('entry, hold, ordinary and alternate channels resolve signed motion through the wire lengths',()=>{

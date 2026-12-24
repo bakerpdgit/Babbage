@@ -2,40 +2,19 @@ import {profiles} from '../core/decoder-power.js'
 // [CONCEIVED] Register-shaft extension, graduated pilot rack and fork train.
 // The lever rollers use exact cylindrical contact in the narrow phase.
 import * as T from 'three'
+import {springs as springSet,slots,rod} from './slots.js'
+import {buildLocks} from './pitch-lock.js'
 import {selectorCuts} from '../core/actuator.js'
 import {pilots} from '../core/decision.js'
 import {cageY} from '../core/gearing.js'
 const pi=Math.PI
 
-function springBlank(){
-  const path=new T.CatmullRomCurve3(Array.from({length:97},(_,i)=>
-    new T.Vector3(.47*Math.cos(i*pi/8),i/96,.47*Math.sin(i*pi/8))))
-  const g=new T.TubeGeometry(path,96,.055,6)
-  g.computeBoundingBox()
-  const {min,max}=g.boundingBox
-  return g.translate(0,-min.y,0).scale(1,1/(max.y-min.y),1)
-}
-
 export function buildActuator({box,pin,piece,collar,conduit},{iron,steel,brass,copper,amber,rim},annularCam){
   const line=(name,points)=>conduit('power',name,points,.16,.8)
   const bush=(...args)=>collar('power',...args)
-  const coil=springBlank()
-  function spring(name,x,y,z,axis=1,r=1){
-    const o=piece('power',name,coil,copper,x,y,z)
-    if(axis===2)o.rotation.x=pi/2
-    o.scale.set(r,1,r)
-    o.userData.returnSpring=axis
-    return (a,b)=>{
-      o.position.setComponent(axis,a)
-      o.scale.y=b-a
-    }
-  }
-  function rod(o,a,b,axis=2){
-    o.position.setComponent(axis,(a+b)/2)
-    o.scale.y=b-a
-  }
+  const spring=springSet(piece,copper),slot=slots(box,{brass,copper})
 
-  // Four narrow discs sit in the gaps between the winding cams. A
+  // Six discs sit in the gaps between the winding cams and beyond. A
   // withdrawn spacer clears even the crest of its unselected cam.
   const cams=selectorCuts.map((c,i)=>{
     const {id,x}=c
@@ -53,8 +32,8 @@ export function buildActuator({box,pin,piece,collar,conduit},{iron,steel,brass,c
     box('Gate support '+id,iron,x,342.5,62,.5,6,.6)
     const h=c.bank?334:323,z=c.bank?137:116.5,u=111+4*i
     const tail=pin('Gate tail '+id,steel,u,0,z,.13,1)
-    line('Gate cable '+id,[[x,339,62.5],[x,339,68+i*2],[x,352+i*2,68+i*2],
-      [u,352+i*2,68+i*2],[u,352+i*2,z],[u,h+6,z]])
+    line('Gate cable '+id,[[x,339,62.5],[x,339,68+i*2],[x,369+i*2,68+i*2],
+      [u,369+i*2,68+i*2],[u,369+i*2,z],[u,h+6,z]])
     return d=>{
       const lift=d.gear.auxiliary[i],t=d.rails[c.bank]
       disk.rotation.x=d.angle-pi/2
@@ -66,10 +45,10 @@ export function buildActuator({box,pin,piece,collar,conduit},{iron,steel,brass,c
       rod(tail,h+.5-t,h+6,1)
     }
   })
-  box('Knife rail',iron,8.25,337.5,53.5,20.5,.7,.7)
+  box('Knife rail',iron,12,337.5,53.5,28,.7,.7)
   box('Knife post',iron,-1.5,341.675,53.5,.7,7.65,.7)
   box('Knife hanger',iron,-1.5,346,57.075,.7,1,7.85)
-  box('Actuator lintel',iron,9,346,62,20,1,2)
+  box('Actuator lintel',iron,13,346,62,28,1,2)
   box('Actuator leg',iron,-1.5,342,62,1,9,1)
   box('Actuator strut',iron,-4.25,337,62,6.5,1,1)
   box('Actuator pillar',iron,-7,320,62,1,33,1)
@@ -94,40 +73,25 @@ export function buildActuator({box,pin,piece,collar,conduit},{iron,steel,brass,c
     }
   })
 
-  const strokes=['press','tap'].map((name,i)=>{
-    const x=i?15:3
-    const head=box('Actuator head '+name,brass,x,340.5,55,7,1,1.6)
+  const locks=buildLocks({box,pin,piece,collar,conduit},{iron,steel,brass,copper,amber,rim},{spring,rod,slot})
+  const heads=[['press',3,7],['tap',15,7],...selectorCuts.filter(c=>c.kind==='lock').map(c=>[c.head,c.x,.9])]
+  const strokes=heads.map(([name,x,w],i)=>{
+    const head=box('Actuator head '+name,brass,x,340.5,55,w,1,1.6)
     const core=pin('Actuator core '+name,steel,x,0,55,.15,1)
     const back=spring('Actuator spring '+name,x,341,55)
     bush('Actuator guide '+name,iron,x,346,55,.8,.15,1,1)
     box('Actuator tie '+name,iron,x,346,58.4,.7,.7,5.2)
     return d=>{
-      const u=d.valve.power[name]
+      const u=i<2?d.valve.power[name]:d.valve.power.locks[i-2]
       head.position.y=340.5+u
-      rod(core,341+u,345.5,1)
+      // A lock core runs on to the short arm of its own lever.
+      rod(core,341+u,i<2?345.5:347.1+u,1)
       back(341+u,345.5)
     }
   })
-  line('Distributor drive',[[3,346.5,55],[3,364,55],[3,364,174],[194,364,174],[194,187,174],[194,187,203]])
+  line('Distributor drive',[[3,346.5,55],[3,366,55],[3,366,174],[194,366,174],[194,187,174],[194,187,203]])
   line('Bail drive',[[15,346.5,55],[15,361,55],[15,361,176],[231,361,176],[231,207,176],[231.65,207,178.5],[231.65,196,178.5]])
 
-  // Each pair of lips straddles a 0.3 mm roller. They are solidly
-  // joined by the end cap, clear of the maximum slot coordinate.
-  function slot(name,x,y,z,start,end,horizontal=false){
-    const mid=(start+end)/2
-    const lips=[-1,1].map(j=>box(name+' lip '+j,brass,x,y,z,.36,
-      horizontal?.3:end-start,horizontal?end-start:.3))
-    const bridge=box(name+' cap',copper,x,y,z,.36,horizontal?.9:.3,horizontal?.3:.9)
-    return angle=>{
-      const s=Math.sin(angle),c=Math.cos(angle)
-      for(const [i,o] of [...lips,bridge].entries()){
-        const along=i===2?end+.15:mid,across=i===2?0:(2*i-1)*.3
-        const u=horizontal?across:along,v=horizontal?along:across
-        o.position.set(x,y+u*c-v*s,z+u*s+v*c)
-        o.rotation.x=angle
-      }
-    }
-  }
   const cross=box('Rocker drawbar',steel,209,187,216,31,.6,.6)
   const cord=pin('Rocker cord',brass,194,187,0,.14,1,2)
   box('Rocker pedestal',iron,194,187,203.5,1,1,1)
@@ -216,6 +180,7 @@ export function buildActuator({box,pin,piece,collar,conduit},{iron,steel,brass,c
     for(const set of cams)set(d)
     for(const set of tensioners)set(d)
     for(const set of strokes)set(d)
+    locks(d)
     for(const set of levers)set(v)
     cross.position.z=216+u.press
     rod(cord,204,cross.position.z-.3)

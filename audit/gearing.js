@@ -1,10 +1,12 @@
 // [CONCEIVED] Swept discs, machined bores, pitch tangency and tooth
 // phase measured from installed meshes, independently of the drive law.
 import {near} from './variable.js'
+import {slideLoss} from '../core/gearing.js'
 const pi=Math.PI
 const inputs=['origin','selected','zero']
 const names=['tray','clamp','lift','ordinary','conditional']
 export function gearJoint(n,s){
+  if(n.startsWith('Carrier arm '))return s==='Carrier '+n.slice(12).split('.')[0]
   if(n.startsWith('Arbor ')&&!n.includes(' ',6)){
     const k=n.slice(6)
     return s==='Pinion '+k||s==='Driver '+k||s==='Arbor bush '+k
@@ -34,8 +36,8 @@ export function gearJoint(n,s){
 }
 export function gearGap(a,b){
   // A planet pin can pass the corner of the sun's bounding square.
-  const disk=o=>o.userData.wheel?o.userData.wheel.m*(1+o.userData.wheel.n/2):o.scale.x
-  return a.name.startsWith('Planet pin ')&&(b.name.startsWith('Planet ')||b.name.startsWith('Sun '))&&
+  const disk=o=>o.userData.wheel?o.userData.wheel.m*(1+o.userData.wheel.n/2):o.userData.journal?.r??o.scale.x
+  return a.name.startsWith('Planet pin ')&&/^(Planet |Sun |Carrier (datum|shoe)$)/.test(b.name)&&
     Math.hypot(a.position.x-b.position.x,a.position.y-b.position.y)>=disk(a)+disk(b)-1e-6
 }
 
@@ -132,7 +134,9 @@ export function inspectGears(v,d,setup,stats){
   }
   for(const [i,id] of ['datum','shoe'].entries()){
     const drum=get('Payout '+id),angle=drum.rotation.z
-    near(angle*1.8,i?d.pickup:d.datum,'Carrier output')
+    // The slide may stand anywhere within the free play of its train.
+    const slide=get(i?'Travelling shoe':'Moving datum').position.x-157
+    if(Math.abs(angle*1.8-slide)>(d.bank<0?0:slideLoss(d.bank))+2e-5)throw Error('Carrier output '+id+' at '+angle*1.8+' vs '+slide)
     near(get('Carrier '+id).rotation.z,angle,'Drum key')
     for(let j=0;j<2;j++){
       const k=id+'.'+j,t=get('Sun shaft '+k).rotation.y

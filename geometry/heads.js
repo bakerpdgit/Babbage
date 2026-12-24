@@ -59,7 +59,7 @@ export function hardware(name){
   }
   function collar(group,id,metal,x,y,z,r,bore,depth,axis=2){
     const o=piece(group,id,annulus(r,bore,depth),metal,x,y,z)
-    o.userData.journal={axis,r,bore}
+    o.userData.journal={axis,r,bore,depth}
     if(axis===0)o.rotation.y=pi/2
     if(axis===1)o.rotation.x=-pi/2
     return o

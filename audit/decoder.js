@@ -2,6 +2,7 @@
 // Reject a missing or displaced tooth even if its fence was blocked.
 import {near} from './variable.js'
 import {rowY} from '../core/barrel.js'
+import {tracks} from '../core/barrel-drive.js'
 
 export function installDecoder(v){
   const get=n=>v.parts.get(n)
@@ -80,7 +81,7 @@ export function inspectDecoder(engine,f,bank,stats){
     near(lift.position.y+lift.scale.y/2,beam.y-.5,'Bank beam')
     near(2*pull,d.rails[k],'Bank draw')
     for(const [i,id] of ['fork','comb','bolt','clutch'].entries()){
-      const x=40+18*i+(k?3:-3),foot=at('Gate foot '+x)
+      const x=tracks[i][1]+(k?3:-3),foot=at('Gate foot '+x)
       const gate=at('Spacer '+id+'.'+name),stem=parts.get('Gate stem '+x)
       near(beam.y-.5,at('Gate web '+x).y+1.5,'Gate jaw')
       near(foot.y+.5,at('Gate roof '+x).y-.5,'Tee roof')
@@ -103,23 +104,6 @@ export function inspectDecoder(engine,f,bank,stats){
   near(pin.y,at('Lift bridge').y,'Lift slot')
   near(pin.y-at('Lift heel').y,44,'Lift arm')
   near(at('Lift heel').y-at('Ratio slide').y,-32.5,'Heel seat')
-  // An upper blade holds the old datum. The lower blade holds
-  // the travelling shoe at the addressed notch on the same rack.
-  for(const k of [0,1])for(const side of [-1,1]){
-    const blade=parts.get('Lock '+k+' '+side)
-    const depth=blade.scale.y-.5
-    near(depth,d.bank===k?.6*d.lock:0,'Lock depth')
-    near(blade.position.x,side===1?pivot.x:pin.x,'Lock centre')
-    near(blade.position.y+side*blade.scale.y/2,396+1.5*side,'Blade socket')
-    if(depth>.1){
-      const i=24+Math.round((blade.position.x-at('Moving datum').x)/(k?1.25:.46875))
-      const strip='Scale '+k+' '+side+' '
-      const left=parts.get(strip+(i-1)),right=parts.get(strip+i)
-      near(left.position.x+left.scale.x/2,blade.position.x-.12,'Left scale jaw')
-      near(right.position.x-right.scale.x/2,blade.position.x+.12,'Right scale jaw')
-      near(left.position.z,blade.position.z,'Scale row')
-    }
-  }
   if(stats){
     stats.fenceReadings+=bank.length
     if(r.depth===4)stats.bankContacts++

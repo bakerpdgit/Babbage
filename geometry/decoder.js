@@ -2,6 +2,7 @@
 // takeoffs for ordinary and conditional moves. All dimensions in mm.
 import {lanes} from '../core/decoder.js'
 import {rowY} from '../core/barrel.js'
+import {tracks} from '../core/barrel-drive.js'
 
 export function buildDecoder({block,rod},{brass,copper,iron,rim,steel,amber}){
   const box=(...args)=>block('decoder',...args)
@@ -69,7 +70,7 @@ export function buildDecoder({block,rod},{brass,copper,iron,rim,steel,amber}){
     const transfer=box('Bank lift '+name,steel,161.4,0,z,.8,high-291,.8)
     const beam=box('Bank beam '+name,copper,96.9,high,z,130,1,1)
     const lids=[]
-    for(const [i,x] of [40,58,76,94].entries()){
+    for(const [id,x] of tracks){
       const a=x+(k?3:-3)
       // A tee on the spacer runs lengthwise between the lips.
       const floor=high-3
@@ -78,7 +79,7 @@ export function buildDecoder({block,rod},{brass,copper,iron,rim,steel,amber}){
       const upper=box('Gate roof '+a,brass,a,0,0,1.4,1,z-98.5)
       const lower=[-1,1].map(sign=>box('Gate sill '+a+' '+sign,brass,a+sign*.5,0,0,.4,1,z-98.5))
       const jaw=box('Gate web '+a,iron,a,0,z,1.4,3,1)
-      lids.push({post,foot,upper,lower,jaw,id:['fork','comb','bolt','clutch'][i]})
+      lids.push({post,foot,upper,lower,jaw,id})
     }
     return d=>{
       const travel=d.rails[k],t=Math.atan2(travel,20),c=Math.cos(t),s=Math.sin(t)
@@ -100,7 +101,7 @@ export function buildDecoder({block,rod},{brass,copper,iron,rim,steel,amber}){
       for(const {post,foot,upper,lower,jaw,id} of lids){
         const h=high-3-travel
         post.position.y=(h+316-travel)/2
-        post.position.z=101+d.outputs[id]
+        post.position.z=101+d.yokes[id]
         foot.position.y=h+.5
         foot.position.z=post.position.z
         for(const o of [upper,...lower])o.position.z=(98+z-.5)/2

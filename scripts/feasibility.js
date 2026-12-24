@@ -6,5 +6,5 @@ writeFileSync('test-results/feasibility.json',JSON.stringify(report,null,2)+'\n'
 console.table(report.strokes)
 console.table(report.winders)
 console.table(report.slides)
-console.table(report.approaches.map(({id,fastest})=>({id,...fastest})))
+console.table(report.approaches.flatMap(({id,fastest,hardest})=>[{id,case:'fastest',...fastest},{id,case:'hardest stop',...hardest}]))
 console.log(report.pressureDegrees)

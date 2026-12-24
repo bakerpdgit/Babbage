@@ -4,6 +4,7 @@ import {Machine} from '../core/machine.js'
 import {studs,position,barrelTurn,barrelFrame,readComb} from '../core/barrel.js'
 import {latchGate} from '../core/decoder-power.js'
 import {lanes,decode} from '../core/decoder.js'
+import {slideLoss} from '../core/gearing.js'
 import {fixture} from '../audit/transmission.js'
 import {installedBarrel} from '../audit/barrel.js'
 import {inspectDrive} from '../audit/barrel-drive.js'
@@ -58,7 +59,9 @@ test('the real branch can move the shoe only after sensing and before the beam i
   const f=a=>barrelFrame(p,a).drive
   assert.equal(f(270).pickup,0)
   assert.ok(f(275).pickup>0&&f(275).pickup<27.5)
-  assert.equal(f(277.5).pickup,27.5)
+  // The gears leave the shoe out by their free play until the blades seat.
+  assert.ok(Math.abs(Math.abs(f(277.5).pickup-27.5)-slideLoss(1))<1e-9)
+  assert.equal(f(278).pickup,27.5)
   assert.equal(f(277.5).lock,0)
   assert.equal(f(278).lock,1)
   assert.equal(f(278).tilt,0)

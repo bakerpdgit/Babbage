@@ -1,4 +1,5 @@
 import {actuation,proveActuator,pulse,sequencing,selectorCuts} from './actuator.js'
+import {registerSlides,seat} from './pitch-lock.js'
 // [CONCEIVED] Five additional profiles on the barrel shaft. Low throws
 // operate geared winding sleeves. Positive travel is towards +Z.
 import {drivers,winding,differential} from './gearing.js'
@@ -7,14 +8,16 @@ import {crankAngle} from './steam.js'
 import {rise} from './control-train.js'
 import {MechanicalFault} from './fault.js'
 
+// The last gauge reaches its hard face as the crossbar comes to rest.
+export const buffer=.5,searchStroke=36+buffer
 const ramp=(a,b,c,d)=>u=>rise(u,a,b)*(1-rise(u,c,d))
 const bail=u=>2+2*ramp(0,5,355,356)(u)-2*ramp(356,356.75,359.375,360)(u)
 const tracks=[
   ['tray',5,10,ramp(0,5,357.5,359)],
   ['clamp',1,16,ramp(356.75,357.125,359,359.375)],
   ['lift',4,8,u=>bail(u)/4],
-  ['ordinary',36,24,u=>pulse(u,sequencing[0].search)],
-  ['conditional',36,48,u=>pulse(u,sequencing[1].search)]
+  ['ordinary',searchStroke,24,u=>pulse(u,sequencing[0].search)],
+  ['conditional',searchStroke,48,u=>pulse(u,sequencing[1].search)]
 ]
 export const baseCircle=24
 // Fine cuts in the working arcs. Exact circular dwells.
@@ -28,7 +31,8 @@ function camTravel(c,angle){
   const k=Math.min(c.count-1,Math.floor(arc)),a=c.cut[k],b=c.cut[k+1],t=arc-k
   const step=2*Math.PI/c.count
   const r=a===b?a:a*b*Math.sin(step)/(a*Math.sin(t*step)+b*Math.sin((1-t)*step))
-  return r-baseCircle
+  const lift=r-baseCircle
+  return Math.abs(lift)<1e-12?0:lift
 }
 function readCam(c,angle){
   return winding(c.teeth,camTravel(c,angle))
@@ -59,7 +63,9 @@ export function provePower(p,phi){
   for(const id of ['trayLink','clampLink','bailLink','gate','datumLine','shoeLine','differential','pitchSleeve'])need(id)
   for(const j of [0,1,2,3])need('gauge.'+j)
   if(p.gate!=null)need('signal.'+p.gate)
-  for(const id of ['reference','search','gaugeReturn','selectedLine'])need(id)
+  for(const id of ['reference','search','gaugeReturn','selectedLine','zeroBuffer'])need(id)
+  for(const j of [0,1,2,3])need('gaugeBuffer.'+j)
+  for(const id of ['tongue','tongueSpring'])need(id)
   for(const name of ['origin','selected','zero'])need('reel.'+name)
   for(const id of ['datum','shoe'])for(const part of ['sun0','sun1','planet0','planet1','carrier','change'+Number(p.late)])
     need(id+'.'+part)
@@ -73,6 +79,14 @@ export function provePower(p,phi){
 export const zero=200,park=206,unit=1.25
 export const nose=id=>zero+unit*(id<=4?id:4-id)
 export const gaugeY=j=>56+30*j
+// The crossbar pushes each gauge through a spring. A second, conical
+// spring behind the nose takes a growing share from first contact, so the
+// gauge slows evenly and stops on its hard face. The crossbar runs on.
+export function arrest(sweep,stop){
+  const over=stop+buffer-sweep
+  if(over<=0)return sweep
+  return over>=2*buffer-1e-9?stop:stop+buffer-over+over*over/(4*buffer)
+}
 export const branchNames=['Hold','Next','Alternate','Entry']
 export function latchGate(p,field,phi,pilot={source:'service',travel:3*field,stroke:.75*(field+1)}){
   if(!Number.isInteger(field)||field<0||field>3||!!p.entry!==(field===3))
@@ -83,6 +97,7 @@ export function latchGate(p,field,phi,pilot={source:'service',travel:3*field,str
   if(p.gate!==field)fault(phi,'pilot','Unseated distributor')
   p.to=id
 }
+const idle={remove:[]}
 export function transmission(p,phi,gear,bank){
   const late=bank===1,ready=p&&(!late||phi>=270)
   const power=actuation(phi,gear,bank)
@@ -98,7 +113,7 @@ export function transmission(p,phi,gear,bank){
   // gauge. Its end face advances with the tray as it moves out.
   const stops=drive?[...p.word.drops.map(id=>nose(id)-5+gear.back),keyFace(p.keys,phi)]:[]
   const sweep=park-drive
-  const gauges=Array.from({length:4},(_,i)=>drive?Math.max(sweep,stops[i]):park)
+  const gauges=Array.from({length:4},(_,i)=>drive?arrest(sweep,stops[i]):park)
   // The stationary signals shift the sliding dogs 2 mm in X.
   // Only a dog overlapping the 179.3 mm gauge edge can stop the slide.
   let target=park,caught=-1
@@ -112,14 +127,15 @@ export function transmission(p,phi,gear,bank){
   if(!Number.isFinite(target))fault(phi,'gate','Missing selected dog')
   // Both pickup wires pay in from the same zero. A third sleeve on
   // the drive subtracts the 6 mm run-in from the datum wire.
-  const reference=Math.max(zero,sweep)
+  const reference=arrest(sweep,zero)
   const pitch=power.clutch.seat
   if(drive&&pitch!==bank)fault(phi,'clutchYoke','Search before pitch selection')
   const ratio=pitch===1?1:3/8
   const gearing=differential(park-gauges[0],park-target,park-reference,Math.max(0,pitch))
-  const [{travel:datum},{travel:pickup}]=gearing.stages
-  const lock=!p?0:pulse(phi,sequencing[Number(late)].lock)
-  if(lock&&(drive!==36||gauges[0]!==stops[0]||target!==stops[field]))
+  const locks=registerSlides(p??idle,phi,p?bank:-1,drive,searchStroke,gearing.stages.map(s=>s.travel),power.locks)
+  const {datum,pickup}=locks
+  const lock=bank<0?0:Math.min(...locks.blades[bank])/seat
+  if(p&&locks.strokes[bank]&&(drive!==searchStroke||gauges[0]!==stops[0]||target!==stops[field]))
     fault(phi,'scale','Locks ahead of gauge stops')
-  return {valve,gearing,datum,pickup,dogs,lock,drive,field:field??-1,engage,gauges,target,reference,ratio}
+  return {valve,gearing,stops:gauges.map((_,i)=>stops[i]??-Infinity),datum,pickup,dogs,lock,locks,drive,field:field??-1,engage,gauges,target,reference,ratio}
 }

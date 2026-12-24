@@ -1,7 +1,7 @@
 // [CONCEIVED] Transverse separating axes for the new YZ slotted
 // rockers and the XZ change fork. The axial interval was tested first.
 export function slotGap(a,b){
-  const slot=o=>(o.name.includes(' lip ')||o.name.endsWith(' cap')||o.name==='Clutch end')&&/^(Amplifier |Reducer |Bail rocker |Clutch )/.test(o.name)
+  const slot=o=>(o.name.includes(' lip ')||o.name.endsWith(' cap')||o.name==='Clutch end')&&/^(Amplifier |Reducer |Bail rocker |Clutch |Lock lever |Step lever )/.test(o.name)
   if(!slot(a)){
     if(!slot(b))return false
     ;[a,b]=[b,a]
@@ -9,7 +9,8 @@ export function slotGap(a,b){
   const k=a.name.startsWith('Clutch ')?1:0,i=1-k
   const dx=b.position.getComponent(i)-a.position.getComponent(i)
   const dz=b.position.z-a.position.z
-  const m=a.matrixWorld.elements,t=b.matrixWorld.elements
+  const m=a.matrixWorld.elements
+  let t=b.matrixWorld.elements
   const point=b.userData.axis===k
   if(point){
     const gap=u=>{
@@ -18,7 +19,13 @@ export function slotGap(a,b){
     }
     return Math.hypot(gap(4*i),gap(8))>=b.scale.x-1e-5
   }
-  if(b.geometry.type!=='BoxGeometry')return false
+  // A rod running along or across the slot plane shows its side view.
+  const round=b.userData.journal??(b.userData.axis===undefined?null:{axis:b.userData.axis,r:b.scale.x,depth:b.scale.y})
+  if(round){
+    const half=[i,2].map(j=>round.axis===j?round.depth/2:round.r)
+    t=Array(16).fill(0)
+    t[5*i]=2*half[0];t[10]=2*half[1]
+  }else if(b.geometry.type!=='BoxGeometry')return false
   for(const mat of [m,t])for(const u of [4*i,8]){
     const x=mat[u+i],z=mat[u+2]
     const span=r=>Math.abs(x*r[5*i]+z*r[4*i+2])+Math.abs(x*r[8+i]+z*r[10])
@@ -40,7 +47,7 @@ export function installActuator(v){
       const a=2*Math.PI*k/c.count
       for(let j=0;j<4;j++){
         const r=j===0||j===3?1.5:c.cut[k],i=4*k+j
-        near(geo.getX(i),j>1?1:-1,'Selector disc face')
+        near(geo.getX(i),(j>1?1:-1)*c.w/2,'Selector disc face')
         near(geo.getY(i),-r*Math.sin(a),'Pilot cam cut')
         near(geo.getZ(i),r*Math.cos(a),'Pilot cam cut')
       }
@@ -105,7 +112,7 @@ export function inspectActuator(v,d,stats){
     near(bore,stem.scale.x,'Knife guide bore')
     if(axis!==1||Math.abs(guide.position.y-stem.position.y)+depth/2>stem.scale.y/2)
       throw Error('Unseated selector stem '+id)
-    const gate=at('Pilot gate '+id),head=at('Actuator head '+c.kind)
+    const gate=at('Pilot gate '+id),head=at('Actuator head '+c.head)
     const h=c.bank?334:323
     axial('Gate tail '+id,'y',at('Bank beam '+(c.bank?'late':'early')).y+.5,h+6)
     axial('Gate pull '+id,'z',gate.z+.45,61.5)
@@ -116,9 +123,9 @@ export function inspectActuator(v,d,stats){
       near(head.y,gate.y+1.5,'Actuator crosshead')
     }
   }
-  for(const k of ['press','tap']){
+  for(const k of ['press','tap','lock0','lock1']){
     const a=at('Actuator head '+k).y+.5
-    axial('Actuator core '+k,'y',a,345.5)
+    axial('Actuator core '+k,'y',a,k.startsWith('lock')?347.1+a-341:345.5)
     coil('Actuator spring '+k,a,345.5)
   }
   const beam=at('Pilot fence'),draw=at('Rocker drawbar')
@@ -144,6 +151,15 @@ export function inspectActuator(v,d,stats){
     near(upper.z-213,at('Pilot '+name).z-get('Pilot '+name).scale.y/2-193.5,name+' rod')
   }
   slot('Bail rocker',['Bail pivot','Bail follower','Bail roller'])
+  for(const k of [0,1])slot('Lock lever '+k,['Lock pivot '+k,'Lock input '+k,'Lock output '+k])
+  for(const id of ['fork','comb']){
+    slot('Step lever '+id,['Step pivot '+id,'Step input '+id,'Step output '+id])
+    const u=at('Yoke '+id).z-105,z=at('Step pivot '+id).z
+    near(at('Step input '+id).z-z,u,'Step heel '+id)
+    near(at('Step heel '+id).z,107.2+u,'Step heel '+id)
+    near(at('Step output '+id).z-z,3*u,'Step ratio '+id)
+    near(at('Step output '+id).y-311,2*(at('Step input '+id).y-at('Step pivot '+id).y),'Step arms '+id)
+  }
   const press=at('Bail sole')
   near(190-at('Bail follower').y,at('Actuator head tap').y-340.5,'Bail cable')
   near(press.y,at('Bail roller').y-6.15,'Bail strap')
@@ -177,7 +193,7 @@ export function inspectActuator(v,d,stats){
     }
   }
   if(stats){
-    stats.selectorCams=(stats.selectorCams??0)+4
+    stats.selectorCams=(stats.selectorCams??0)+selectorCuts.length
     stats.forkSeats=(stats.forkSeats??0)+(d.valve.power.clutch.seat>=0?4:0)
   }
 }

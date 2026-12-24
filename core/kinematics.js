@@ -2,11 +2,15 @@
 // a sensing interval, withdrawal, and one common stroke of the carry sectors.
 import {numberFrame} from './number.js'
 import {operationFrame} from './operation.js'
-import {readerFrame,advanceFraction} from './variable.js'
+import {readerFrame} from './variable.js'
+import {addressFrame} from './address.js'
+import {disc} from './card-drive.js'
 import {resetFrame} from './reset.js'
 import {readFrame,stampFrame} from './finish.js'
 import {counterFrame} from './counter.js'
 import {balance} from './comparator.js'
+import {judgeFrame,landingFrame} from './backing.js'
+import {printFrame} from './printer.js'
 import {pitch} from './contact.js'
 import {transferFrame,settingFrame} from './transmission.js'
 import {millFrame} from './mill.js'
@@ -43,7 +47,7 @@ export function timing(phi, kind) {
     restored:Math.floor(back)+ramp(back%1,0,1),
     returnClutch:transfer?lift(phi,210,255,315,345):0,
     reset:ramp(phi,330,360),
-    index:indexing?advanceFraction(phi):0,
+    index:indexing?disc.follow('index',Math.min(phi,180)):0,
     comb:indexing?1-lift(phi,0,30,210,255):1
   }
 }
@@ -74,17 +78,28 @@ export function pose(s,phi) {
   if(s.numberPress){
     t.number=numberFrame(s.numberPress,s.kind==='load',phi)
     t.label=t.number.label
+    if(s.address)t.address=addressFrame(s.address,phi,t.number.slides)
     if(s.setting)return settingFrame(s,t)
     if(s.kind==='number')return {...t,travel:0,clutch:0,engaged:false,dest:s.start,rack:s.counts,
       offset:s.offset,active:t.number.drive?t.number.tips.length:2,load:t.number.drive?2:0}
   }
+  if(s.address){
+    const backing=s.judge?judgeFrame(s.judge,phi):undefined
+    const address=addressFrame(s.address,phi,undefined,backing?.released)
+    if(backing)return {...t,address,backing,label:backing.label,engaged:false,clutch:0,travel:0,dest:s.start,rack:s.counts,
+      offset:s.offset,active:backing.bar?4:2,load:address.bail+(backing.bar?1:0)}
+    return {...t,address,label:address.label,engaged:false,clutch:0,travel:0,dest:s.start,rack:s.counts,
+      offset:s.offset,active:address.feel?7:address.step?1:2,load:address.bail?2:1}
+  }
   if(s.reader){
     const reader=readerFrame(s.reader,phi)
     const operation=operationFrame(s.operation,phi)
-    return {...t,reader,operation,label:reader.label,travel:0,dest:s.start,rack:s.counts,offset:s.offset,
+    const backing=landingFrame(s.landing,phi,reader.tips)
+    return {...t,reader,operation,backing,label:reader.label,travel:0,dest:s.start,rack:s.counts,offset:s.offset,
       active:reader.drive?reader.tips.length+operation.tips.length:reader.locked?0:4,load:reader.drive?2:0}
   }
   if(s.reset)return resetFrame(s,t)
+  if(s.print)return printFrame(s.print,t)
   if(s.reading){
     const test=readFrame(s.reading,phi)
     return {...t,test,label:test.label,engaged:false,clutch:0,travel:0,

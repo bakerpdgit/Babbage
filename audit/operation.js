@@ -96,7 +96,7 @@ export function auditOperation(step=.5){
   while(!m.done){
     const p=m.stroke.operation
     if(p){
-      const id=p.prior>p.number?'back'+p.number:m.card.op
+      const id=p.step<0?'back':p.prior>p.number?'seam':m.card.op
       const angles=new Set(cardStops)
       if(!seen.has(id)){
         seen.add(id)
@@ -123,7 +123,7 @@ export function auditOperation(step=.5){
       inspectOperation(engine,m,stats)
     }
   }
-  if(stats.full!==6||stats.cases!==84||stats.passed+stats.stopped!==10*stats.cases||
+  if(stats.full!==6||stats.cases!==120||stats.passed+stats.stopped!==10*stats.cases||
     stats.keyChecks!==4*stats.poses)throw Error('Incomplete operation sweep')
   return stats
 }

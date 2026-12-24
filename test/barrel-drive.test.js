@@ -1,4 +1,4 @@
-import {ratioFixture} from '../audit/ratio-fixture.js'
+import {ratioFixture,extremes} from '../audit/ratio-fixture.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Machine} from '../core/machine.js'
@@ -35,7 +35,7 @@ test('all eight profiles follow the common crank in neutral without releasing a 
 })
 
 test('the face drive never shifts the roller under power, including late reversals',()=>{
-  for(const late of [false,true])for(const delta of [-22,-1,0,1,22]){
+  for(const late of [false,true])for(const delta of [-1,0,1,...extremes(late)]){
     const plan=ratioFixture(late,delta)
     let last
     const start=late?282:72,end=late?318:168
@@ -56,6 +56,8 @@ test('the face drive never shifts the roller under power, including late reversa
     }
     near(last.radius,0)
   }
+  // The short arm of the beam ends before the pickup could reach the disc.
+  assert.throws(()=>barrelDrive(ratioFixture(true,-14),300),/beyond the walking beam/)
 })
 
 test('withdrawal, contact and release are reachable with cog stepping and deterministic replay',()=>{
@@ -76,14 +78,14 @@ test('withdrawal, contact and release are reachable with cog stepping and determ
 })
 
 test('loss of torque or any selected transmission link arrests input before the Store moves',()=>{
-  const m=entry(),checkpoint=m.checkpoints.get(m.cycle-1)
+  const m=entry(),checkpoint=[...m.checkpoints.values()].at(-1)
   const missing=['train.shaft','heads.takeoff','heads.shaft','rear.flex','rear.journals','rear.shaft',
     ...['takeoff','journals','camshaft','selector','plate','roller','spline','spindle','crown','brake','forkBox',
       ...['comb','bolt','clutch','fork'].flatMap(id=>['yoke.'+id,'cable.'+id,'receiver.'+id,
         ...['cam','knife','spring','gate'].map(part=>part+'.'+id+'.early')])].map(n=>'barrel.'+n)]
   for(const name of missing){
     m.reset(checkpoint)
-    m.step('cycle')
+    while(!m.stroke.barrel)m.step('cycle')
     const axes=structuredClone(m.axes)
     m.stroke.barrel.remove=[name]
     assert.throws(()=>m.step('cycle'),e=>e.part===name,name)

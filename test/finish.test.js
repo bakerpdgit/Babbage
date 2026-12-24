@@ -82,7 +82,7 @@ test('zero fingers test all sixteen places, cancellation and tiny results inhibi
       m.step('cycle')
     }
     assert.equal(m.axes.V4.sign,1)
-    assert.equal(m.runUp,true)
+    assert.equal(m.backing.set,0)
     assert.equal(readout(m.axes.V4),'0.0000000000000')
   }
 })

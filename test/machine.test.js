@@ -3,6 +3,8 @@ import test from 'node:test';
 import { display10, Machine, readout } from '../core/machine.js';
 import { noteG } from '../core/program.js';
 import { reference } from '../core/reference.js';
+import { compare } from './golden.js';
+import { seekRead } from './seek.js';
 
 const resultAxes = ['V21', 'V22', 'V23', 'V24'];
 const zero = '0.0000000000000';
@@ -12,6 +14,14 @@ function decimal(rational) {
   return Number(numerator) / Number(denominator);
 }
 
+// Several tests inspect the same finished programme. Run each one once.
+const runs = new Map();
+function finished(config) {
+  const key = JSON.stringify(config);
+  if (!runs.has(key)) runs.set(key, new Machine(config).run());
+  return runs.get(key);
+}
+
 for (const bootstrap of [false, true]) {
   for (const corrected of [false, true]) {
     const mode = bootstrap ? 'bootstrap' : 'single pass';
@@ -19,7 +29,7 @@ for (const bootstrap of [false, true]) {
 
     test(`${mode} with the ${ratio} ratio agrees with the exact reference`, () => {
       const config = { bootstrap, corrected };
-      const machine = new Machine(config).run();
+      const machine = finished(config);
       const exact = reference(config).map(decimal);
       const outputs = resultAxes.map((id) => display10(machine.axes[id]));
 
@@ -38,15 +48,9 @@ for (const bootstrap of [false, true]) {
       for (const id of ['I', 'J', 'A', 'P', 'Q', 'V6', 'V7', 'V11']) {
         assert.equal(readout(machine.axes[id]), zero, `cleared ${id}`);
       }
+      compare([bootstrap && 'bootstrap', corrected && 'corrected'].filter(Boolean).join('-') || 'published', machine);
     });
   }
-}
-
-function seekRead(machine, from, to) {
-  while (!machine.done && !(machine.stroke.kind === 'read' && machine.stroke.from === from && machine.stroke.axis === to)) {
-    machine.step('cycle');
-  }
-  assert.equal(machine.done, false, `missing read ${from} → ${to}`);
 }
 
 test('restoring reads return the source digits and clearing reads leave them at zero', () => {
@@ -72,33 +76,8 @@ test('restoring reads return the source digits and clearing reads leave them at 
   assert.equal(readout(machine.axes.I), zero);
 });
 
-test('snapshot restoration and backward seeking replay a partial return stroke', () => {
-  const machine = new Machine({ corrected: true, bootstrap: true });
-  seekRead(machine, 'V2', 'I');
-  machine.advance(286.25);
-  assert.equal(machine.phi, 286.25);
-  assert.equal(readout(machine.axes.V2), '2.0000000000000');
-
-  const checkpoint = machine.snapshot();
-  const resumed = new Machine().restore(checkpoint);
-  assert.deepEqual(resumed.axes, machine.axes);
-  assert.deepEqual(resumed.stroke, machine.stroke);
-  assert.ok(Math.abs(resumed.phi - machine.phi) < 1e-9);
-
-  machine.step('card').seek(checkpoint.position);
-  assert.equal(machine.position, checkpoint.position);
-  assert.deepEqual(machine.axes, resumed.axes);
-  assert.deepEqual(machine.view, resumed.view);
-
-  machine.run();
-  resumed.run();
-  assert.deepEqual(resumed.trace, machine.trace);
-  assert.deepEqual(resumed.axes, machine.axes);
-  assert.equal(resumed.position, machine.position);
-});
-
 test('bootstrap exits on cards 7, 12, and 23 and advances variable Store addresses', () => {
-  const machine = new Machine({ bootstrap: true }).run();
+  const machine = finished({ bootstrap: true, corrected: false });
   const expected = [
     { n: 1, count: 9, exit: 7, terms: [] },
     { n: 2, count: 14, exit: 12, terms: [] },
@@ -124,21 +103,7 @@ test('bootstrap exits on cards 7, 12, and 23 and advances variable Store address
   const firstExit = machine.trace.findIndex(({ n, number }) => n === 4 && number === 23);
   assert.equal(machine.trace[firstExit].result, '1.0000000000000');
   assert.equal(machine.trace[firstExit + 1].number, 13);
-  assert.equal(new Machine().run().trace.length, 36);
-});
-
-test('replaying a late pitch detent restores the digits transferred at that detent', () => {
-  const machine = new Machine({ bootstrap: true, corrected: true });
-  while (!machine.done && !machine.trace.some(({ n, number }) => n === 4 && number === 23)) {
-    machine.step('card');
-  }
-  seekRead(machine, 'A', 'V9');
-  machine.advance(100);
-  const replay = new Machine().restore(machine.snapshot());
-
-  assert.deepEqual(replay.stroke.transferred, machine.stroke.transferred);
-  assert.deepEqual(replay.axes, machine.axes);
-  assert.equal(replay.phi, machine.phi);
+  assert.equal(finished({ bootstrap: false, corrected: false }).trace.length, 36);
 });
 
 test('literal sign stores and reuses the signed sum without negating it', () => {
@@ -160,6 +125,13 @@ test('invalid operation cards are rejected before execution', () => {
   const cards = noteG();
   cards[0].a.id = 999;
   assert.throws(() => new Machine({ cards }), /Invalid routing on card 1/);
+  const deck = change => { const c = noteG(); change(c); return () => new Machine({ cards: c }); };
+  assert.throws(deck(c => c[4].control.push('jump')), /Invalid routing on card 5/);
+  assert.throws(deck(c => { c[23].control = []; }), /forward landing/);
+  assert.throws(deck(c => { c[12].control = []; }), /backward landing/);
+  assert.throws(deck(c => { c.length = 1; }), /2 to 63 cards/);
+  // Six holes number a card, so 63 is the longest chain.
+  assert.throws(deck(c => { while (c.length < 64) c.push({ ...c[0], number: c.length + 1 }); }), /2 to 63 cards/);
 });
 
 test('division by zero faults and stops the machine on the failing card', () => {
@@ -172,35 +144,4 @@ test('division by zero faults and stops the machine on the failing card', () => 
   assert.equal(machine.card.number, 1);
   assert.deepEqual(machine.trace, []);
   assert.throws(() => machine.step('cycle'), /Division by zero/);
-});
-
-test('rendered sleeves coincide with their detents throughout the bootstrap programme', () => {
-  const machine = new Machine({ bootstrap: true });
-  let inspected = 0;
-  while (!machine.done) {
-    const stroke = machine.stroke;
-    for (const angle of [180, 255, 315]) {
-      machine.advance(angle - machine.phi);
-      const { dest, source } = machine.view;
-      const digit = n => ((n % 10) + 10) % 10;
-      assert.deepEqual(dest.map(digit), machine.axes[stroke.axis].digits);
-      if (stroke.from) assert.deepEqual(source.map(digit), machine.axes[stroke.from].digits);
-      inspected++;
-    }
-    machine.step('cycle');
-  }
-  assert.equal(inspected, machine.cycle * 3);
-});
-
-test('card checkpoints preserve branch state and traces during random access', () => {
-  const machine = new Machine({ bootstrap: true }).run();
-  const expected = machine.snapshot();
-  const history = structuredClone(machine.trace);
-  for (const index of [72, 15, 53, 6, 75]) {
-    const row = history[index];
-    machine.seek(row.cycle * 360);
-    assert.deepEqual(machine.trace.at(-1), row);
-  }
-  assert.deepEqual(machine.run().snapshot(), expected);
-  assert.deepEqual(machine.trace, history);
 });

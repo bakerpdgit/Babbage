@@ -4,7 +4,6 @@ import {buildPress,punchedSheet,readerSupports} from './variable.js'
 import {punchOperation} from '../core/operation.js'
 import {punchVariable} from '../core/variable.js'
 import { engraving } from './carriage.js'
-import { readout } from '../core/machine.js'
 
 const pi=Math.PI, quarter=pi/2
 const mod=(i,n)=>(i%n+n)%n
@@ -14,7 +13,9 @@ function sheet(width,height){
   const canvas=document.createElement('canvas')
   canvas.width=width
   canvas.height=height
-  const ctx=canvas.getContext('2d')
+  // Paint in ordinary memory. Copying a canvas from the graphics card
+  // stalled the frame by some 60 ms for every new sheet.
+  const ctx=canvas.getContext('2d',{willReadFrequently:true})
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=8
@@ -48,7 +49,11 @@ export function buildReaders(){
     o.position.set(x,y,z)
     return o
   }
-  const group=(parent,x,y,z)=>place(parent,new T.Group(),x,y,z)
+  function group(parent,x,y,z,part){
+    const o=place(parent,new T.Group(),x,y,z)
+    o.userData.part=part
+    return o
+  }
   // Batch repeated machining details in the local frame of each moving body.
   const batches=new Map(),matrix=new T.Object3D()
   function part(p,geometry,mat,x,y,z,w,h,d,rx=0,ry=0,rz=0){
@@ -76,9 +81,9 @@ export function buildReaders(){
   const decks=[]
   const presses=[]
   for(const [i,name] of ['OPERATION','VARIABLE','NUMBER'].entries()){
-    const frame=group(root,-32+i*70,0,-10)
+    const frame=group(root,-32+i*70,0,-10,'Reader frame')
     const drums=[66,134].map(y=>{
-      const drum=group(frame,0,y,0)
+      const drum=group(frame,0,y,0,'Return prism')
       if(y===134){
         presses[i]=buildPress(frame,drum,{gold,steel,brass,iron,bronze,red},name.toLowerCase())
         return drum
@@ -94,8 +99,8 @@ export function buildReaders(){
     }
     box(frame,iron,0,166,0,66,12,9)
     label(frame,name,0,166,4.6,58,10)
-    const links=Array.from({length:8},()=>{
-      const link=group(frame,0,0,0),paper=sheet(540,320)
+    const links=Array.from({length:8},(_,k)=>{
+      const link=group(frame,0,0,0,'Chain link '+k),paper=sheet(540,320)
       const card=place(link,new T.Mesh(plane,paper.material),0,0,.4)
       card.position.z=.33
       for(const x of [-26,26]){
@@ -127,27 +132,11 @@ export function buildReaders(){
   box(root,iron,163,40,-10,8,80,12)
   cyl(root,brass,163,6,-10,11,12)
   part(root,rod,gold,163,77,0,7,18,7,quarter)
-  const flag=group(root,163,77,10)
-  box(flag,brass,0,22,0,4,48,3)
-  box(flag,red,0,46,0,15,12,5)
-  label(flag,'0',0,46,2.6,10,10)
   box(root,iron,163,54,0,35,12,9)
   label(root,'RUN-UP',163,54,4.6,34,10)
-  const desk=group(root,38,31,53)
-  desk.rotation.x=-.76
-  box(desk,iron,0,0,0,132,68,7)
-  for(const x of [-63,63]){
-    box(desk,brass,x,0,4,4,68,2)
-    box(root,iron,38+x,24,40,6,48,10)
-  }
-  for(const y of [-32,32]){
-    cyl(desk,bronze,0,y,5,3,140,quarter)
-    for(const x of [-65,65])cyl(desk,gold,x,y,5,4,6,quarter)
-  }
-  const tape=sheet(1200,600)
-  place(desk,new T.Mesh(plane,tape.material),0,0,3.6).scale.set(120,60,1)
   for(const [parent,local] of batches)for(const {geometry,mat,poses} of local.values()){
     const mesh=new T.InstancedMesh(geometry,mat,poses.length)
+    mesh.name=parent.userData.part??'Reader stand'
     poses.forEach((pose,i)=>mesh.setMatrixAt(i,pose))
     parent.add(mesh)
   }
@@ -157,18 +146,14 @@ export function buildReaders(){
   return {root,operation,variable,number,barrel,update(m,view){
     const {cards}=m.config
     const active=m.card?.number??0
-    const indexing=m.stroke.kind==='index'
-    const prior=indexing?(m.trace.at(-1)?.number??0):active
     const t=m.view
-    const position=t.reader?.position??prior+(active-prior)*t.index
-    variable.update(t.reader,view)
+    const position=t.reader?.position??(m.variable?m.variable.prior+m.variable.step:0)
+    variable.update(t.reader??t.held,view)
     const held=m.operation??{keys:m.serviceKeys}
     operation.update(t.operation,view,held)
     barrel.update(t.barrel,t.operation?.keys??held.keys,view)
-    // Keep the entire flag arc outboard of the number chain.
-    flag.rotation.z=m.runUp?0:-.55
     for(let i=0;i<2;i++)decks[i](position,(paper,n,mesh)=>{
-      const template=cards[mod(n-1,25)]
+      const template=cards[mod(n-1,cards.length)]
       const c=template.number===active?m.card:template
       const selected=c.number===active
       // Looking down the selector would otherwise show the preceding
@@ -176,7 +161,7 @@ export function buildReaders(){
       mesh.visible=i!==0||view!=='keys'||selected
       const station=i===0?m.stroke.operation:m.stroke.reader
       const held=i===0?m.operation:m.variable
-      const strip=n===station?.number?station:n===held?.number?held:null
+      const strip=c.number===station?.number?station:c.number===held?.number?held:null
       const holes=strip?.holes??(i===0?punchOperation(c):punchVariable(c))
       punchedSheet(mesh,paper,holes,c.number,selected,i===0?'operation':'variable')
       mesh.position.x=strip?.offset??0
@@ -189,17 +174,6 @@ export function buildReaders(){
       mesh.visible=view!=='numberStops'||active
       punchedSheet(mesh,paper,holes,n,active,'number')
       mesh.position.x=active?p.offset:0
-    })
-    const values=[21,22,23,24].map(i=>readout(m.axes['V'+i]))
-    tape.print(values.join('|'),ctx=>{
-      ctx.font='bold 64px Georgia'
-      ctx.fillText('B E R N O U L L I    •    N O T E   G',600,79)
-      ctx.fillRect(50,130,1100,4)
-      ctx.font='bold 76px monospace'
-      values.forEach((value,i)=>{
-        ctx.fillText('V'+(21+i),150,202+i*104)
-        ctx.fillText(value.padStart(18),693,202+i*104,860)
-      })
     })
   }}
 }

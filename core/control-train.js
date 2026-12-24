@@ -3,6 +3,7 @@
 // its cable. A parked spacer leaves even the longest lobe short of contact.
 import {MechanicalFault} from './fault.js'
 import {crankAngle} from './steam.js'
+import {coupling} from './supervisor.js'
 export const combs=['I','J','P','upper','Q','V6','V7','V11']
 export const tracks=[...combs,'width','quotient','keeperA','keeperP','early','late']
 export const pitchZ=i=>321+5*i
@@ -41,7 +42,7 @@ export function push(id,phi,gate,remove){
     throw new MechanicalFault(phi,'train.gate.'+id,'follower','Partly inserted spacer','interlock')
   return gate>=1-1e-8?h:0
 }
-export const combGate=phi=>engaged(phi,0,6,342,360)
+export const combGate=coupling // pushed by a clear rail of the supervising barrel
 export const timingGate=phi=>engaged(phi,0,30,342,360)
 export const feelerGate=(s,phi)=>s.pick?engaged(phi,180,185,285,300):0
 export function combThrow(id,phi,remove){

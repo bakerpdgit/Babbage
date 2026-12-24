@@ -124,7 +124,8 @@ export function inventory(engine){
   for(const child of engine.root.children){
     // The crank extension crosses both beds. Its dedicated audit uses
     // this inventory together with the steam parts and guided lines.
-    if(child.userData.barrelDrive||child.userData.programmeBarrel||child.userData.steamPlant||child.userData.controlTrain||child.userData.headDrive||child.userData.rearDrive||child.userData.outputs||child.userData.routing)continue
+    // Mechanisms with their own triangle-level audit in audit/install.js.
+    if(child.userData.installed||child.userData.barrelDrive||child.userData.programmeBarrel||child.userData.steamPlant||child.userData.controlTrain||child.userData.headDrive||child.userData.rearDrive||child.userData.outputs||child.userData.routing)continue
     child.traverseVisible(o=>{
       if(!o.isMesh)return
       for(let k=0;k<(o.isInstancedMesh?o.count:1);k++){

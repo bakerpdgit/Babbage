@@ -7,7 +7,7 @@ import {decode,registerFrame,pitch,lanes,proveDecoder} from './decoder.js'
 import {MechanicalFault} from './fault.js'
 import {operators,keyTravel} from './operation.js'
 import {millPilot,port} from './decision.js'
-import {barrelDrive,flatAngle,checkLinks} from './barrel-drive.js'
+import {barrelDrive,flatAngle,checkLinks,cutsUnchanged,sampleCuts} from './barrel-drive.js'
 
 export const pitchAngle=flatAngle
 export const position=id=>id<=4?id:4-id
@@ -44,12 +44,15 @@ function need(p,phi,id){
 export function readComb(address,bits,phi=360){
   return latch(address,Array.from({length:16},(_,i)=>bits&(1<<i)?pitch:0),phi)
 }
+const words=new Map()
 function latch(address,slides,phi){
   const drops=decode(slides,phi)
   const [command,next,alternate]=drops
   const bits=slides.reduce((v,u,i)=>u===pitch?v|(1<<i):v,0)
   if(!parity(bits)||command!==address)jam(phi,'comb','Invalid stud reading')
-  return Object.freeze({address,command,next,alternate,bits,drops,slides:Object.freeze(slides)})
+  // A stud row always seats the same slides. Share one frozen reading.
+  if(!words.has(bits))words.set(bits,Object.freeze({address,command,next,alternate,bits,drops,slides:Object.freeze(slides)}))
+  return words.get(bits)
 }
 export const home=()=>readComb(0,studs[0])
 export function keyStops(keys,phi=0){
@@ -66,11 +69,12 @@ export function keyStops(keys,phi=0){
   if(!entry)jam(phi,'key','No inserted entry stop')
   return entry
 }
-export function barrelTurn(word,keys,entry,remove=[]){
+export function barrelTurn(word,keys,entry,remove=[],slack){
   const lane=keyStops(keys)
   if(entry&&word.command!==0||!entry&&!word.command)jam(0,'home','Barrel out of register')
   const late=!!lanes[word.drops[0]].bank
   const p={word,keys,entry,remove,lane,late,to:null,gate:null}
+  if(slack)p.slack=slack
   if(!late)latchGate(p,entry?3:1,0,{source:entry?'entry':'advance',travel:entry?9:3,stroke:entry?3:1.5})
   return p
 }
@@ -96,13 +100,29 @@ export function barrelFrame(p,phi,held){
   const moving=drive.steps!==0&&drive.steps!==delta
   let bits=studs[address]
   if(p?.remove.length)for(let i=0;i<16;i++)
-    if(p.remove.includes('barrel.stud.'+address+'.'+i))bits&=~(1<<i)
+    if(bits&(1<<i)&&p.remove.includes('barrel.stud.'+address+'.'+i))bits&=~(1<<i)
   // The 5 mm approach closes the 2.5 mm stud gap before raising a pin.
   const travel=Math.max(0,5*seat-2.5)
   const register=registerFrame(p,phi,held??p?.word??home(),bits,seat,drive.gear)
   const frame={keys:p?.keys,drive,register,position:angle,seat,bolt,address,moving,bits,travel,lane:p?.lane??4,
     label:moving?'Index':seat===1?'Comb seated':seat?'Move comb':bolt?'Move detent':'Comb clear'}
   checkBarrel(frame,phi)
+  return frame
+}
+// The programme returns to a few hundred identical shaft stops. Keep each
+// solved stop with the cam vertices it was read from. A missing part, a
+// recut cam, an altered pilot or any other reading is solved afresh.
+const solved=new WeakMap()
+function detentFrame(p,phi){
+  if(p.remove.length||words.get(p.word.bits)!==p.word)return barrelFrame(p,phi)
+  const {pilot,keys}=p
+  const key=phi+'|'+p.entry+'|'+p.lane+'|'+p.late+'|'+p.to+'|'+p.gate+'|'+keys[0]+'|'+keys[1]+'|'+keys[2]+'|'+keys[3]+
+    (pilot?'|'+pilot.source+'|'+pilot.travel+'|'+pilot.stroke:'')+(p.slack?'|'+p.slack:'')
+  if(!solved.has(p.word))solved.set(p.word,new Map())
+  const stops=solved.get(p.word),known=stops.get(key)
+  if(known&&cutsUnchanged(known.cuts))return known.frame
+  const frame=barrelFrame(p,phi)
+  stops.set(key,{frame,cuts:sampleCuts(p.late,phi)})
   return frame
 }
 export const fingerLift=(frame,i)=>frame.bits&(1<<i)?frame.travel:0
@@ -119,7 +139,7 @@ export function barrelStop(m,s,phi){
       if(pilot.travel!==p.pilot.travel||pilot.source!==p.pilot.source)jam(phi,'branch','Slipped branch latch')
     }
   }
-  const f=barrelFrame(p,phi)
+  const f=detentFrame(p,phi)
   if(phi!==360)return
   if(p.to==null||p.lane!==keyStops(p.keys,phi)||p.entry&&p.to!==p.lane)
     jam(phi,'selector','Lost entry selection')
