@@ -6,7 +6,7 @@ import {banks} from '../core/comparator.js'
 import { buildEngine } from './engine.js'
 import { batchParts, distant } from './batch.js'
 import { inRoom, lightRoom } from './room.js'
-import { pacer, picture } from './picture.js'
+import { best, pacer, picture } from './picture.js'
 import { height as rowHeight } from '../core/transmission.js'
 
 export function viewport(canvas, onChange){
@@ -136,7 +136,7 @@ export function viewport(canvas, onChange){
   }
   let current='perspective'
   const pace=pacer(),{draw:paint}=picture(renderer)
-  let drawX=0,receiverZ=0
+  let drawX=0,receiverZ=0,pacedAt=2
   function follow(x,z){
     controls.target.x+=x;controls.target.z+=z
     camera.position.x+=x;camera.position.z+=z
@@ -154,12 +154,12 @@ export function viewport(canvas, onChange){
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h) return
-    renderer.setSize(w,h,false);pace.look(current,true)
+    renderer.setSize(w,h,false);pace.look(current,true,pacedAt)
     camera.aspect=w/h; camera.updateProjectionMatrix();focus(current)
   }
   new ResizeObserver(resize).observe(canvas);resize()
   let engine,batch
-  return {focus,setMode(note){
+  return {focus,get engine(){return engine},setMode(note){
     if(note && !engine){
       engine=buildEngine()
       lightRoom(renderer,scene.environment)
@@ -175,9 +175,13 @@ export function viewport(canvas, onChange){
   },zoom(factor){
     camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target)
     controls.update()
-  },draw(frame,dt,row,running){
-    pace.look(current)
-    if(running)pace.frame(dt,performance.now())
+  },due:now=>pace.due(now),
+  // `speed` is in turns a second, and nothing for an engine at rest.
+  draw(frame,dt,row,speed){
+    if(speed){
+      pacedAt=speed
+      pace.look(current,false,speed);pace.frame(dt,performance.now())
+    }
     if(model.root.visible){
       const z=frame.reverse?20:0
       if(current==='hooks')follow(drawX-frame.pull,0)
@@ -272,7 +276,9 @@ export function viewport(canvas, onChange){
       }
       batch.sync(isFar,camera,range)
     }
-    paint(scene,camera,running?pace.step:0)
+    const [samples,scale,ticks]=speed?pace.grade:best
+    paint(scene,camera,[samples,scale])
+    canvas.picture={frames:(canvas.picture?.frames??0)+1,samples,scale,ticks}
     return stats
   }}
 }

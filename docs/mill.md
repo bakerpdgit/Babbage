@@ -9,7 +9,7 @@ In **Note G** choose **Single pass**, **Corrected** and **Negate**, then reset t
 
 ## Motion and arithmetic
 
-**[HISTORICAL]** The anticipating carriage uses warnings at a decimal crossing and lifting wires to select the wheels that must advance together. **[CONCEIVED]** The packaging, dimensions, crank and clutch arrangement, register widths, relay, follower geometry and timing here are reconstruction choices.
+**[HISTORICAL]** The anticipating carriage uses warnings at a decimal crossing and lifting wires to select the wheels that must advance together. **[CONCEIVED]** The packaging, dimensions, crank and clutch arrangement, register widths, relay, follower geometry and timing here are our own choices.
 
 The accumulator A has 16 decimal places. The product and remainder share a 32-place working axis P, drawn as two banks of 16. Position zero is the least significant place. The bridge out of position 15 drives the relay into position 16. A final lift beyond the most significant wheel raises a limit fault at 315°.
 

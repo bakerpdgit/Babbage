@@ -21,8 +21,8 @@ const operand=({id,restore})=>address(id)+(restore?'':'c')
 export const cardLine=card=>operand(card.a)+' '+signs[card.op]+' '+operand(card.b)+' → '+card.dest.map(address).join(', ')+
   (card.control.length?' ; '+Object.keys(holes).filter(k=>card.control.includes(k)).map(k=>holes[k][0]).join(', '):'')
 export function write({name,note='',numbers,cards}){
-  const wide=Math.max(...cards.map(c=>cardLine(c).length))
-  return ['Name: '+name,...(note?['Note: '+note]:[]),'','Numbers',...numbers.map(([id,v])=>'V'+id+' = '+v),'','Cards',
+  const wide=Math.max(...cards.map(c=>cardLine(c).length)),room=3+Math.max(...numbers.map(([id,v])=>('V'+id+' = '+v).length))
+  return ['Name: '+name,...(note?['Note: '+note]:[]),'','Numbers',...numbers.map(([id,v,remark])=>('V'+id+' = '+v).padEnd(remark?room:0)+(remark?'# '+remark:'')),'','Cards',
     ...cards.map(c=>cardLine(c).padEnd(c.description?wide+2:0)+(c.description?'# '+c.description:'')),''].join('\n')
 }
 
@@ -49,7 +49,7 @@ export function read(text){
       if(!columns.includes(id))slip('There is no Store column V'+m[1])
       if(out.numbers.some(([k])=>k===id))slip('V'+id+' already has a number')
       try{punchNumber(id,value)}catch{slip('Use up to 3 figures before the point and 13 after it')}
-      out.numbers.push([id,value]);return
+      out.numbers.push(remark?[id,value,remark]:[id,value]);return
     }
     const [work,extra='']=body.replace(/^\d+[.)]\s*/,'').split(';')
     if(!(m=work.trim().match(/^(V.+?)\s*([-−+*/×÷]|\sx\s)\s*(V.+?)\s*(?:->|→|=>)\s*(.+)$/i)))slip('Write a card as V2 + V3 → V4')
@@ -87,33 +87,47 @@ const one=10n**13n,most=1000n*one,abs=x=>x<0n?-x:x
 const scaled=v=>{const [a,b='']=v.replace('-','').split('.'),x=BigInt(a)*one+BigInt(b.padEnd(13,'0'));return v.startsWith('-')?-x:x}
 // The printed line has a sign, three places, the point and thirteen more.
 export const line=x=>(x<0n?'-':' ')+String(abs(x)/one).padStart(3,'0')+'.'+String(abs(x)%one).padStart(13,'0')
-export function rehearse({numbers,cards},most_cards=1000){
-  const V=Object.fromEntries(columns.map(id=>[id,0n])),lines=[],results=[]
-  let k=0,at=0,problem=''
+// The figures as a person would write them, without the zeros at either end.
+export const plain=x=>(x<0n?'−':'')+String(abs(x)/one)+('.'+String(abs(x)%one).padStart(13,'0')).replace(/\.?0+$/,'')
+// Obey one card after another on paper. Each step tells what the Store held
+// before and after it, what passed through the Mill and which card is next.
+export function* walk({numbers,cards}){
+  const V=Object.fromEntries(columns.map(id=>[id,0n]))
+  let k=0,at=0
   for(const [id,v] of numbers)V[id]=scaled(v)
   const place=id=>{
     if(id===25){const n=Number(abs(V[3])/one%10n);if(n<1||n>4)throw Error('V20+n has no column when V3 shows '+n);return 20+n}
     if(id===26){if(k>2)throw Error('V22+k has moved past V24');return 22+k++}
     return id
   }
-  try{
-    while(true){
-      if(results.length>=most_cards)throw Error('The programme is still running after '+most_cards+' cards')
-      const card=cards[at],take=v=>{const id=place(v.id),x=V[id];if(!v.restore)V[id]=0n;return x}
-      const a=take(card.a),b=take(card.b),round=(n,d)=>{const q=10n*abs(n)/abs(d);const r=(q+5n)/10n;return (n<0n)!==(d<0n)?-r:r}
+  while(true){
+    const card=cards[at],before={...V},to=[]
+    try{
+      const take=v=>{const id=place(v.id),x=V[id];if(!v.restore)V[id]=0n;return {id,x,kept:v.restore}}
+      const left=take(card.a),right=take(card.b),a=left.x,b=right.x,round=(n,d)=>{const q=10n*abs(n)/abs(d);const r=(q+5n)/10n;return (n<0n)!==(d<0n)?-r:r}
       if(card.op==='/'&&b===0n)throw Error('Division by zero')
       const x=card.op==='+'?a+b:card.op==='-'?a-b:card.op==='*'?round(a*b,one):round(a*one,b)
       if(abs(x)>=most)throw Error('The result needs more than 3 figures before the point')
+      for(const d of card.dest){const id=place(d);if(V[id]!==0n)throw Error('V'+id+' still holds a number, so it cannot receive the result. Clear it first');V[id]=x;to.push(id)}
+      const on=h=>card.control.includes(h),n=Number(abs(V[3])/one%10n),last=on('stop')||on('limit')&&(n<1||n>4)
+      if(!last&&on('sweep')){V[6]=V[7]=V[11]=0n;k=0}
+      const run=on('exit')&&x===0n?1:on('back')&&x!==0n?-1:0,from=at
+      if(!last)do at=(at+(run||1)+cards.length)%cards.length;while(run&&!cards[at].control.includes(run>0?'landF':'landB'))
+      yield {at:from,card,left,right,x,to,before,after:{...V},printed:on('print')?line(x):null,run,next:last?null:at}
+      if(last)return
+    }catch(e){e.card=card.number;throw e}
+  }
+}
+export function rehearse(programme,most_cards=1000){
+  const lines=[],results=[]
+  let problem=''
+  try{
+    for(const {card,x,printed,next} of walk(programme)){
       results.push({number:card.number,x})
-      if(card.control.includes('print'))lines.push(line(x))
-      for(const d of card.dest){const id=place(d);if(V[id]!==0n)throw Error('V'+id+' still holds a number, so it cannot receive the result. Clear it first');V[id]=x}
-      const on=h=>card.control.includes(h),n=Number(abs(V[3])/one%10n)
-      if(on('stop')||on('limit')&&(n<1||n>4))break
-      if(on('sweep')){V[6]=V[7]=V[11]=0n;k=0}
-      const run=on('exit')&&x===0n?1:on('back')&&x!==0n?-1:0
-      do at=(at+(run||1)+cards.length)%cards.length;while(run&&!cards[at].control.includes(run>0?'landF':'landB'))
+      if(printed!==null)lines.push(printed)
+      if(next!==null&&results.length>=most_cards)throw Object.assign(Error('The programme is still running after '+most_cards+' cards'),{card:programme.cards[next].number})
     }
-  }catch(e){problem='Card '+cards[at].number+': '+e.message}
+  }catch(e){problem='Card '+(e.card??1)+': '+e.message}
   return {lines,results,problem}
 }
 

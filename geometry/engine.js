@@ -352,7 +352,10 @@ export function buildEngine(){
     train.root.visible=['engine','steam','shaft','camTrain','tripValve','barring','limits','resetGear'].includes(view)
     heads.update(s,t,view)
     rear.update(m,t,view)
-    cardDrive.root.visible=readers.root.visible
+    // The lines to the Store and Mill pass in front of the card readers. Close
+    // views of one reader leave them out, with all that hangs from them.
+    const reader=['operation','variable','number','keys','pins','numberStops'].includes(view)
+    cardDrive.root.visible=readers.root.visible&&!reader
     address.root.visible=backing.root.visible=supervisor.root.visible=countdown.root.visible=cardDrive.root.visible
     const beams=view==='coupling'||view==='shuttle' // the long beams of the keys work these
     keys.root.visible=cardDrive.root.visible||beams
@@ -365,9 +368,10 @@ export function buildEngine(){
     }
     outputs.update(m,t,view)
     routing.update(m,t,view)
-    readers.barrel.root.visible=readers.root.visible
+    // The risers from the operation keys stand before two of these views.
+    readers.barrel.root.visible=readers.root.visible&&view!=='operation'&&view!=='pins'
     readers.update(m,view)
-    barrelDrive.root.visible=readers.barrel.root.visible
+    barrelDrive.root.visible=readers.barrel.root.visible&&!reader
     if(barrelDrive.root.visible)barrelDrive.update(t.barrel,decisionInputs(s,t))
     // It feels the drum of the programme barrel, so it follows the readers.
     if(supervisor.root.visible||beams)supervisor.update(m,t)

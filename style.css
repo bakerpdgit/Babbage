@@ -22,7 +22,8 @@ nav{gap:20px;height:100%}
 nav button{height:100%;border-radius:0;color:#c3ccc5;position:relative}
 nav button[aria-pressed=true]{color:var(--gold)}
 nav button[aria-pressed=true]:after{position:absolute;content:"";bottom:0;height:3px;background:var(--gold);left:4px;right:4px}
-#help{justify-self:end;font-size:14px;color:#e5e6d9}
+.guides{justify-self:end;display:flex;gap:4px}
+#help,#learn{font-size:14px;color:#e5e6d9;padding-inline:9px}
 main{display:grid;height:calc(100dvh - 74px);grid-template-columns:minmax(0,1fr) clamp(350px,28vw,445px)}
 .stage{background:#102120;display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;position:relative;color:#eef1e9}
 #scene{position:relative;isolation:isolate;background:radial-gradient(ellipse at 47% 44%,#495f56 0,#243d39 46%,#122725 89%)}
@@ -124,7 +125,7 @@ dialog a{color:#386451}#close{position:absolute;top:15px;right:13px;color:var(--
 @media(max-width:820px){
   header{padding:0 15px;height:63px;grid-template-columns:1fr auto auto;gap:12px}
   .brand{font-size:24px;gap:5px}.brand img{width:29px}
-  nav{gap:8px}nav button{font-size:14px;padding:0 6px}nav svg,#help span{display:none}#help{padding:0}
+  nav{gap:8px}nav button{font-size:14px;padding:0 6px}nav svg,.guides span{display:none}.guides{gap:0}#help,#learn{padding:0;min-width:34px}
   main{height:auto;display:block}.stage{height:clamp(465px,73svh,770px)}aside{padding:26px min(7vw,44px) 44px}
   h1 br{display:none}h1 br:after{content:' '}h1{font-size:34px}
   .viewtools{inset:14px 14px auto}.hint{bottom:15px;left:14px}.zoom{bottom:12px;right:14px}
@@ -136,6 +137,19 @@ dialog a{color:#386451}#close{position:absolute;top:15px;right:13px;color:var(--
 }
 @media(max-width:400px){.actions .primary svg{display:none}.primary{min-width:54px}.brand{font-size:21px}header{gap:7px;padding-inline:10px}}
 [hidden]{display:none!important}
+#waiting{position:absolute;inset:0;z-index:2;display:grid;align-content:center;justify-items:center;gap:4px;text-align:center;color:#f0e2c0;background:radial-gradient(ellipse at 50% 46%,#16302cf5 0,#102120e0 60%,#10212099);pointer-events:none}
+#waiting.ahead{background:radial-gradient(ellipse at 50% 46%,#122724f2 0,#122724bd 26%,transparent 62%)}
+#waiting p{font:480 23px var(--serif);color:inherit;margin-top:17px}
+#waiting small{font:500 12px var(--mono);color:#b9c5ba;min-height:17px}
+/* The wheels turn on the compositor, which keeps going while the page builds. */
+.wheels{position:relative;width:176px;height:118px}
+.wheels i{position:absolute;will-change:transform;animation:turn 9.6s linear infinite}
+.wheels .wheel{width:118px;height:118px;left:0;top:0}
+.wheels .pinion{width:64.9px;height:64.9px;left:106.2px;top:26.55px;animation-duration:4.8s;animation-direction:reverse}
+.wheels svg{display:block;width:100%;height:100%;fill:var(--gold);filter:drop-shadow(0 2px 1px #0008)}
+.wheels .pinion svg{fill:#c98a4b}
+@keyframes turn{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.wheels i{animation-duration:48s}.wheels .pinion{animation-duration:24s}}
 #telemetry{position:absolute;top:23px;right:85px;font:500 12px var(--mono);border-radius:5px;padding:9px;color:#f0d9a8;background:#132726de}
 #telemetry:hover{background:#112624;box-shadow:0 0 0 1px #e9ba73}
 #dismiss{position:absolute;top:12px;right:12px;color:var(--ink)}

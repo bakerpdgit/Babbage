@@ -24,13 +24,14 @@ function check(p,phi,...parts){
       throw new MechanicalFault(phi,'rear.'+part,p.which,'Rear probe transmission interrupted','interlock')
   }
 }
-// Each probe has its own discs, fingers and pawl. A probe which has been
+// Each probe has its own discs and fingers, and each sign or digit probe a
+// pawl. The sixteen zero fingers are held by their brake alone. A probe which has been
 // unclamped stays free until its next reading, and so does an erased slide.
 export function probeDrive(p,phi,held,rails=p.rails){
   const own={rails,remove:p.remove??[]}
   const each=(lanes[p.which]??[p.which]).map(id=>{
     if(p.remove?.length){
-      check(p,phi,'lift.'+id,'brake.'+id,'pawl.'+id)
+      check(p,phi,'lift.'+id,'brake.'+id,...id==='A'?[]:['pawl.'+id])
       if(!held)for(let k=0;k<(id==='A'?16:1);k++)check(p,phi,'spring.'+id+'.'+k)
     }
     const on=(track,stop=360)=>!rails&&(held||p.which==='signs'&&!['approach','capture'].includes(track))?0:carried(own,id+'.'+track,Math.min(phi,stop))

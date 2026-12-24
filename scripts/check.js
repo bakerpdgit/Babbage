@@ -29,7 +29,7 @@ const groups={
   carriage:{near:[],tests:['bench-assembly','bench-drive','cams','carriage','gears','whole-assembly'],scripts:['audit','assembly']},
   core:{near:[],tests:['machine','snapshot','replay','sleeves','reference']},
   parts:{near:[],tests:['ablation'],scripts:['parts']},
-  drawing:{near:[],tests:['drawing','picture','programmes']}
+  drawing:{near:[],tests:['drawing','picture','programmes','guides']}
 }
 const vite=join(home,'node_modules/vite/bin/vite.js')
 const app=['index.html','main.js']

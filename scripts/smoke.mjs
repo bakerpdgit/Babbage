@@ -1,6 +1,7 @@
-// Short browser check: open the built page, run Note G at 1, 2 and 3 turns a
-// second and measure the animation. Uses the computer's own graphics card, so the
-// frame rate means something only when nothing else is busy.
+// Short browser check: open the built page, run Note G at ¼, 1, 2 and 3 turns a
+// second and count the pictures which are really drawn. Uses the computer's own
+// graphics card, so the rate means something only when nothing else is busy.
+// Below 2 turns a second fewer pictures are drawn, but each in full detail.
 //   node scripts/smoke.mjs [--slow-ok]
 import {chromium} from 'playwright'
 import {chromePath} from './chrome.js'
@@ -22,21 +23,27 @@ try{
     return gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER)
   })
   await page.locator('#note').click()
+  const asked=Date.now()
+  await page.waitForFunction(()=>document.body.classList.contains('note')&&document.querySelector('#waiting').hidden)
+  report.opened=Date.now()-asked
   assert.equal(await page.locator('#speed').inputValue(),'1','Note G starts at 1 rev/s')
-  // Leave time for the distant shapes, which are prepared in the background.
+  // A worker finds the length of the programme. Leave time for that and for the
+  // distant shapes, which are also prepared in the background.
   await page.waitForTimeout(14000)
+  await page.waitForFunction(()=>!document.querySelector('#extent').textContent.includes('+'),null,{timeout:120000})
   await page.locator('#play').click()
   // The picture settles on what this card can draw in time.
   await page.waitForTimeout(6000)
-  for(const [view,ms,speed] of [['engine',6000,1],['engine',4000,2],['engine',4000,3],['mill',2500,3],['cards',2500,3],['decoder',2500,3]]){
-    await page.locator('#speed').selectOption(String(speed))
+  for(const [view,ms,speed] of [['engine',6000,1],['engine',4000,.25],['mill',4000,.25],['cards',4000,1],['engine',4000,2],['engine',4000,3],['mill',2500,3],['cards',2500,3],['decoder',2500,3]]){
+    await page.locator('#speed').selectOption(speed===.25?'.25':String(speed))
     await page.locator('#camera').selectOption(view)
-    await page.waitForTimeout(1200)
-    const name=view+(view==='engine'&&speed>1?speed:'')
+    await page.waitForTimeout(speed>=2?1200:2500)
+    const name=view+speed
     report.views[name]=await page.evaluate(ms=>new Promise(done=>{
-      const gaps=[];let last=performance.now();const end=last+ms
-      const tick=()=>{const now=performance.now();gaps.push(now-last);last=now;now<end?requestAnimationFrame(tick):done((g=>({
-        fps:+(1000*g.length/g.reduce((a,b)=>a+b)).toFixed(1),longest:Math.round(Math.max(...g)),over50:g.filter(x=>x>50).length}))(gaps.slice(1)))}
+      const drawn=document.querySelector('#canvas').picture,gaps=[];let last=performance.now(),seen=drawn.frames;const end=last+ms
+      const tick=()=>{const now=performance.now();if(drawn.frames!==seen){gaps.push(now-last);last=now;seen=drawn.frames}now<end?requestAnimationFrame(tick):done((g=>({
+        fps:+(1000*g.length/g.reduce((a,b)=>a+b)).toFixed(1),longest:Math.round(Math.max(...g)),over50:g.filter(x=>x>50).length,over75:g.filter(x=>x>75).length,
+        samples:drawn.samples,sharpness:drawn.scale}))(gaps.slice(1)))}
       requestAnimationFrame(tick)
     }),ms)
     await page.screenshot({path:'test-results/smoke-'+name+'.png'})
@@ -48,9 +55,16 @@ try{
   const software=/swiftshader|basic render|llvmpipe/i.test(report.card)
   if(software)console.log('Drawn in software, so the frame rate was not judged.')
   // One stray pause can come from another program.
-  else if(!process.argv.includes('--slow-ok'))for(const k of ['engine','engine2','engine3']){
-    const {fps,over50}=report.views[k]
-    assert.ok(fps>=30&&over50<=1,k+' '+fps+' fps with '+over50+' gaps over 50 ms')
+  else if(!process.argv.includes('--slow-ok')){
+    for(const [k,least] of [['engine1',28],['engine2',30],['engine3',30]]){
+      const {fps,over50}=report.views[k]
+      assert.ok(fps>=least&&over50<=1,k+' '+fps+' pictures a second with '+over50+' gaps over 50 ms')
+    }
+    // Slow enough to study: every point sharp and the edges smoothed.
+    for(const k of ['engine0.25','mill0.25','engine1']){
+      const {fps,over75,samples,sharpness}=report.views[k]
+      assert.ok(fps>=18&&over75<=1&&samples>=2&&sharpness>=1,k+' '+JSON.stringify(report.views[k]))
+    }
   }
 }finally{
   mkdirSync('test-results',{recursive:true})

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import {fixture} from '../audit/transmission.js'
-import {batchParts,distant} from '../geometry/batch.js'
+import {batchParts,distant,shareCorners} from '../geometry/batch.js'
 import {simplify} from '../geometry/lod.js'
 
 const {engine,m}=fixture()
@@ -127,4 +127,31 @@ test('distant shapes stay within the allowed error of the full shape',()=>{
     const away=Math.abs(Math.hypot(Math.hypot(p.x,p.y)-10,p.z)-2)
     assert.ok(away<2*tolerance,'error '+away)
   }
+})
+test('the drawn copy of a shape lists each corner once and keeps every face',()=>{
+  const outline=new T.Shape(Array.from({length:40},(_,i)=>new T.Vector2((i%2?9:11)*Math.cos(i*Math.PI/20),(i%2?9:11)*Math.sin(i*Math.PI/20))))
+  const full=new T.ExtrudeGeometry(outline,{depth:3,bevelEnabled:false}),copy=shareCorners(full)
+  assert.equal(copy.index.count,full.attributes.position.count)
+  assert.ok(copy.attributes.position.count<.7*full.attributes.position.count)
+  for(const name of Object.keys(full.attributes)){
+    const a=full.attributes[name],b=copy.attributes[name]
+    for(let i=0;i<a.count;i++)for(let k=0;k<a.itemSize;k++)
+      assert.equal(b.array[b.itemSize*copy.index.getX(i)+k],a.array[a.itemSize*i+k])
+  }
+  assert.equal(shareCorners(full),copy)
+  assert.equal(shareCorners(copy),copy)
+})
+test('a part hidden while the shapes change is in its place when it shows again',()=>{
+  const part=parts.find(p=>p.shown&&far.places.get(p)&&near.places.get(p)),{o}=part,home=o.position.clone()
+  for(const isFar of [true,false]){
+    batch.sync(!isFar,camera,range)
+    o.visible=false;o.position.x+=7
+    // The other set takes over while the part is hidden, and then it returns.
+    engine.root.updateMatrixWorld(true);batch.sync(isFar,camera,range)
+    o.visible=true;batch.sync(isFar,camera,range)
+    const seen=drawn((isFar?far:near).places.get(part))
+    assert.equal(seen.visible,true)
+    close(seen.matrix,o.matrixWorld.elements,'the part is drawn where it stands')
+  }
+  o.position.copy(home)
 })

@@ -11,6 +11,7 @@ import { Machine, readout, limitTrials } from './core/machine.js'
 import { carriagePose } from './core/carriage.js'
 import { viewport } from './geometry/viewport.js'
 import { deck, cardText } from './ui/deck.js'
+import {runAhead} from './core/ahead.js'
 import {plates,size} from './core/address.js'
 import {engaged,gear} from './core/backing.js'
 import {flats} from './core/supervisor.js'
@@ -29,11 +30,37 @@ let trial='normal'
 const stages=[[0,'Engage clutches'],[60,'Transfer digits'],[180,'Sense carries'],[270,'Apply carriage'],[315,'Reset mechanism']]
 let m,playing=false,dirty=true,last=0,scene
 let note=false,range=360,barring=0
+// Whether the whole programme has been measured, and what waits for that.
+let measured=true,pending=null,opening=false
 const original=Object.fromEntries(['camera','level','speed'].map(k=>[k,$(k).innerHTML]))
-const editor=deck($('deck'),()=>{if(note)reset()},skip)
-const optionList=items=>Object.entries(items).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')
-function exhibit(programme){
-  if(note===programme)return
+const editor=deck($('deck'),()=>{if(note)reset()},skip,()=>guide('primer').catch(fail))
+// A list of pairs keeps its order. An object would put whole numbers first.
+const optionList=items=>(Array.isArray(items)?items:Object.entries(items)).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')
+// The waiting sign: two brass wheels and what they wait for.
+function wait(title,detail='',ahead=false){
+  $('waiting').hidden=!title
+  if(!title)return
+  $('waiting').classList.toggle('ahead',ahead)
+  $('waiting').querySelector('p').textContent=title
+  $('waiting').querySelector('small').textContent=detail
+}
+// Let the sign appear, and its wheels start, before the page is busy.
+const seen=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(done,30))))
+// Do something once the measuring run has got far enough.
+function whenAhead(ready,title,then){
+  if(measured||ready()){then();return}
+  pending={ready,title,then}
+  wait(title,'',true)
+}
+async function exhibit(programme){
+  if(note===programme||opening)return
+  if(programme&&!scene.engine){
+    opening=true
+    pause()
+    wait('Assembling the Engine','Cutting wheels, racks and cams')
+    await seen()
+    opening=false
+  }
   note=programme
   $('lab').setAttribute('aria-pressed',!note);$('note').setAttribute('aria-pressed',note)
   $('deck').hidden=$('telemetry').hidden=$('turbo').hidden=!note
@@ -41,7 +68,7 @@ function exhibit(programme){
   document.body.classList.toggle('note',note)
   $('camera').innerHTML=note?optionList({engine:'Full engine',steam:'Steam engine',shaft:'Main shaft',transfer:'Transfer cutaway',selector:'Fork & zero stop',returnDrive:'Return drive',mill:'The Mill',routing:'Mill clutches',headDrive:'Reader camshaft',compare:'Magnitude comparator',feeler:'Wheel feelers',beam:'Balance beam',counter:'Zero & nine',countWheel:'Counter wheels',countKey:'One-tooth stop',rearDrive:'Probe camshaft',signs:'Sign selector',differential:'Sign differential',guard:'Rounding guard',resultSign:'Result sign',outputDrive:'Stop cams',finishStops:'Output stops',resetGear:'Register reset',limits:'End catches',camTrain:'Crank cams',tripValve:'Steam trip',barring:'Barring wheel',accumulator:'Accumulator',millCarry:'Mill carriage',product:'Product & remainder',decade:'Decade selector',pickup:'Ingress pickup',controls:'Selector cams',coupling:'Drive clutch',takeup:'Cable tensioners',shuttle:'Ingress selector',store:'Store cutaway',barrel:'Barrel & comb',entry:'Barrel selector',barrelCams:'Barrel cams',faceDrive:'Index roller',ratioLever:'Signed ratio lever',decoder:'Instruction decoder',bankLever:'Bank rockers',decoderCams:'Decoder cams',gauge:'Address gauges',winders:'Winding gears',selectorCams:'Pilot cams',pilotDrive:'Pilot amplifiers',changeFork:'Pitch clutch',pitchLocks:'Pitch locks',lockTongue:'Lock tongue',distributor:'Decision rods',reels:'Setting differentials',barrelRods:'Comb & bolt drive',cardDrive:'Card camshaft',number:'Number card',numberStops:'Number stops',operation:'Operation card',keys:'Operation keys',variable:'Variable card',pins:'Sensing pins',address:'Address feelers',storeSelect:'Store selector',digitStops:'Digit stops',backing:'Loop gear',supervisor:'Supervising barrel',beams:'Mill keys',countdown:'Countdown wheels',printer:'Printer',cards:'Card prisms'}):original.camera
   $('transfer').hidden=true
-  $('speed').innerHTML=note?optionList({'.25':'¼ rev/s',1:'1 rev/s',2:'2 rev/s',3:'3 rev/s',10:'10 rev/s',100:'100 rev/s',500:'500 rev/s'}):original.speed
+  $('speed').innerHTML=note?optionList([['.25','¼ rev/s'],['1','1 rev/s'],['2','2 rev/s'],['3','3 rev/s'],['10','10 rev/s'],['100','100 rev/s'],['500','500 rev/s']]):original.speed
   $('level').innerHTML=note?original.level+optionList({card:'Operation'}):original.level
   $('level').value=note?'card':'tooth'
   $('speed').value='1'
@@ -55,11 +82,24 @@ function guarded(action){
   }
 }
 function skip(number){
-  guarded(()=>{
-    pause()
-    if(m.config.limitTrial||m.done||m.fault||m.card?.number>=number)reset()
+  pause()
+  if(m.config.limitTrial||m.done||m.fault||m.card?.number>=number)reset()
+  const point=()=>[...m.checkpoints.values()].find(c=>c.pc===number&&c.cycle>m.cycle)
+  whenAhead(point,'Running ahead to card '+two(number),()=>guarded(()=>{
+    if(point())m.seek(point().cycle*360)
     while(!m.done && m.card?.number!==number)m.step('cycle')
     if(m.done)throw Error('That operation was skipped by a branch')
+  }))
+}
+// The second machine has already turned through the deck. Go on from the last
+// card it met, and make the final strokes here.
+function finish(){
+  pause()
+  if(m.config.limitTrial){m.run();return}
+  whenAhead(()=>false,'Running the whole programme',()=>{
+    const last=[...m.checkpoints.values()].at(-1)
+    if(last?.cycle>m.cycle)m.seek(last.cycle*360)
+    m.run()
   })
 }
 const redraw=()=>{dirty=true}
@@ -76,20 +116,36 @@ function reset(limitTrial){
   $('intro').textContent=trial==='normal'?introductions[$('example').value]:'Fault test · '+$('failure').selectedOptions[0].textContent
   $('legend').textContent=op==='+'?'Carry engaged':'Borrow engaged'
   range=360
-  if(note){
-    // Obtain timeline bounds and safe checkpoints by running the same gears.
-    // Displayed motion always resumes from a mechanical state.
+  measured=true;pending=null
+  // Obtain timeline bounds and safe checkpoints by running the same gears.
+  // Displayed motion always resumes from a mechanical state.
+  if(limitTrial){
     try{m.run()}catch(e){if(!m.fault)throw e}
     range=Math.max(360,m.position)
     m.seek(0)
+  }else if(note){
+    measured=false
+    const mine=m
+    runAhead(m,(position,all)=>{
+      if(m!==mine)return
+      range=Math.max(360,position,m.position);measured=all
+      extent()
+      if(pending&&(all||pending.ready())){const {then}=pending;pending=null;wait();guarded(then)}
+      else if(pending)wait(pending.title,'Turn '+Math.floor(position/360).toLocaleString('en-GB'),true)
+      redraw()
+    })
   }
-  $('scrub').max=range
-  $('extent').textContent=note?Math.ceil(range/360)+' rev':'360°'
+  extent()
   $('error').hidden=true
   pause();redraw()
 }
+function extent(){
+  $('scrub').max=range
+  $('extent').textContent=note?Math.ceil(range/360)+(measured?' rev':'+ rev'):'360°'
+}
 function pause(){
   playing=false;barring=0
+  if(pending){pending=null;wait()}
   m.steam?.close()
   redraw() // the still picture is drawn at its best
   $('play').innerHTML=icon('play')+(m.done?'Replay':'Play')
@@ -241,7 +297,9 @@ function nextMovement(relay=false){guarded(()=>{
     return
   }
   if(barrelView()||['variable','pins','operation','keys','cardDrive'].includes($('camera').value)){
-    const points=[...m.checkpoints.values()].filter(c=>c.pc===shown())
+    const met=()=>[...m.checkpoints.values()].filter(c=>c.pc===shown()),points=met()
+    const later=()=>met().some(c=>c.cycle+(barrelView()?2:0)>=m.cycle)
+    if(!measured&&!later()){whenAhead(later,'Running ahead to card '+two(shown()),()=>nextMovement(relay));return}
     // The barrel enters with the first operand, after the card and its address.
     const point=points.find(c=>c.cycle+(barrelView()?2:0)>=m.cycle)??points.at(-1)
     if(!point)throw Error('The deck stopped before card '+two(shown()))
@@ -365,7 +423,7 @@ function nextMovement(relay=false){guarded(()=>{
 })}
 $('next-transfer').onclick=()=>nextMovement()
 $('next-relay').onclick=()=>nextMovement(true)
-$('stroke').oninput=e=>guarded(()=>seek(Math.min(range,(m.cycle-Number(m.done))*360+Number(e.target.value))))
+$('stroke').oninput=e=>guarded(()=>seek(Math.min(measured?range:Infinity,(m.cycle-Number(m.done))*360+Number(e.target.value))))
 $('reset-bank').onchange=redraw
 function transferPanel(){
   const mill=watchingMill()
@@ -784,10 +842,13 @@ function transferPanel(){
     m.done?'Programme complete · Start again':m.fault?'Drive stopped':'Choose Next transfer to follow a read'
   return place
 }
+// The carriage exhibit turns once in eight seconds at 1×.
+const turning=()=>playing&&Number($('speed').value)/(note?1:8)
 function update(dt){
   if(note){
-    const {gap,active,load}=scene.draw(m,dt,transferPanel(),playing)
+    const {gap,active,load}=scene.draw(m,dt,transferPanel(),turning())
     $('phase').textContent=String(m.cycle)
+    if(m.position>range){range=m.position;extent()}
     $('scrub').value=m.position
     $('scrub').style.setProperty('--progress',m.position/range*100+'%')
     $('telemetry').textContent=(driveView()?Number(m.phi.toFixed(3)):Math.floor(m.phi))+'° · '+active+' active · '+gap.toFixed(3)+' mm · load '+load
@@ -800,7 +861,7 @@ function update(dt){
   }
   $('play').disabled=false
   const t=carriagePose(m)
-  scene.draw(t,dt,0,playing)
+  scene.draw(t,dt,0,turning())
   $('phase').textContent=Math.floor(t.phi)+'°'
   $('scrub').value=t.phi
   $('scrub').style.setProperty('--progress',t.phi/3.6+'%')
@@ -823,6 +884,7 @@ function update(dt){
   if(!playing||m.done) pause()
 }
 function animate(now){
+  if(playing&&scene&&!scene.due(now)){requestAnimationFrame(animate);return}
   const dt=Math.max(0,now-last);last=now
   if(playing||dirty||barring||m.steam?.active){
     dirty=false
@@ -839,7 +901,8 @@ function animate(now){
       }
       else if(playing)guarded(()=>m.advance(Math.min(150,dt)*.045*Number($('speed').value)))
       update(dt)
-    }catch(e){fail(e)}
+      if(!opening&&!pending&&!$('waiting').hidden)wait()
+    }catch(e){wait();fail(e)}
   }
   requestAnimationFrame(animate)
 }
@@ -883,9 +946,8 @@ $('trial').onclick=()=>{
 }
 $('play').onclick=toggle;$('reset').onclick=reset;$('step').onclick=()=>guarded(step)
 $('scrub').oninput=e=>guarded(()=>{$('error').hidden=true;seek(Number(e.target.value))})
-$('lab').onclick=()=>exhibit(false)
-$('note').onclick=()=>exhibit(true)
-$('turbo').onclick=()=>guarded(()=>{pause();m.run()})
+for(const [id,engine] of [['lab',false],['note',true]])$(id).onclick=()=>exhibit(engine).catch(e=>{wait();fail(e)})
+$('turbo').onclick=()=>guarded(finish)
 $('deck').addEventListener('click',()=>{if($('deck').querySelector('dialog[open]'))pause()})
 $('camera').onchange=e=>{
   if(m.config.limitTrial&&!tripView())reset()
@@ -895,8 +957,20 @@ $('camera').onchange=e=>{
 $('home').onclick=()=>{ if(m.config.limitTrial)reset();$('camera').selectedIndex=0;scene.focus($('camera').value) }
 $('expand').onclick=()=>document.body.classList.toggle('expanded')
 $('zoomin').onclick=()=>scene.zoom(.82);$('zoomout').onclick=()=>scene.zoom(1/.82)
-$('help').onclick=()=>{ pause();$('guide').showModal() }
-$('close').onclick=()=>$('guide').close()
+// The guides are fetched when somebody opens one. A lesson can put its own
+// programme on the Engine.
+async function guide(id){
+  pause()
+  const {openGuide}=await import('./ui/guide.js')
+  await openGuide($(id),programme=>{
+    for(const open of document.querySelectorAll('dialog[open]'))open.close()
+    editor.load(programme)
+    $('error').hidden=true
+    exhibit(true).catch(fail)
+  })
+}
+for(const [button,id] of [['help','guide'],['learn','primer']])$(button).onclick=()=>guide(id).catch(fail)
+for(const button of document.querySelectorAll('.guide-close'))button.onclick=()=>button.closest('dialog').close()
 $('telemetry').onclick=()=>{
   pause()
   const s=m.stroke

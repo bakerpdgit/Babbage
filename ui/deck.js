@@ -74,7 +74,7 @@ function keep(list) {
 }
 const html = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-export function deck(container, onChange, onSkip) {
+export function deck(container, onChange, onSkip, onGuide) {
   let cards = noteG();
   let bootstrap = false;
   // Null for Note G, else the name, note and numbers of another programme.
@@ -136,8 +136,6 @@ export function deck(container, onChange, onSkip) {
       </div>
     </div>
 
-    <div class="deck-sheet" hidden><span>Printed sheet</span><pre tabindex="0" aria-label="Printed sheet"></pre></div>
-
     <div class="deck-toolbar">
       <h2>Operation cards</h2>
       <button type="button" data-reset>Reset deck</button>
@@ -155,6 +153,11 @@ export function deck(container, onChange, onSkip) {
       <button type="button" data-skip>Go</button>
     </div>
     <p class="deck-credit"></p>
+    <section class="deck-sheet" aria-label="Printout">
+      <div class="deck-toolbar"><h2>Printout</h2><span data-lines></span></div>
+      <p data-unprinted></p>
+      <ol tabindex="0" aria-label="Printed lines" hidden></ol>
+    </section>
 
     <dialog class="deck-dialog deck-writer" aria-labelledby="deck-writer-title">
       <form>
@@ -172,6 +175,7 @@ export function deck(container, onChange, onSkip) {
           </div>
         </div>
         <div class="deck-dialog-actions">
+          <button type="button" data-guide>Programming guide</button>
           <button type="button" data-cancel>Cancel</button>
           <button type="submit" class="deck-save">Punch and load</button>
         </div>
@@ -245,6 +249,38 @@ export function deck(container, onChange, onSkip) {
   const ratioLabel = panel.querySelector('[data-ratio-label]');
   const signLabel = panel.querySelector('[data-sign-label]');
 
+  // The paper as it left the printer, turned so that each number runs across.
+  // The zeros in front of a number are on the paper too, but printed faintly here.
+  const paper = sheet.querySelector('ol'), lines = [];
+  let laid = null;
+  function print(machine) {
+    const printed = machine?.printer?.lines ?? [];
+    const prints = (number) => cards[number - 1]?.control.includes('print');
+    const by = (machine?.trace ?? []).map((row) => row.number).filter(prints);
+    let same = 0;
+    while (same < lines.length && same < printed.length && lines[same] === printed[same]) same++;
+    if (laid === cards && same === lines.length && same === printed.length) return;
+    laid = machine && cards;
+    lines.length = same;
+    while (paper.children.length > same) paper.lastChild.remove();
+    for (const line of printed.slice(same)) {
+      const [, sign, zeros, rest] = line.match(/^(.)(0*(?=\d))?(.*)$/) ?? [, ' ', '', line];
+      const card = by[lines.length] ?? (prints(machine.card?.number) ? machine.card.number : 0);
+      const item = document.createElement('li');
+      item.innerHTML = `<b>${html(sign.replace('-', '−'))}<i>${zeros ?? ''}</i>${html(rest)}</b>` +
+        (card ? `<small>Card ${numberLabel(card)} → ${html(cards[card - 1].dest.map(address).join(', '))}</small>` : '');
+      paper.append(item);
+      lines.push(line);
+    }
+    paper.hidden = !lines.length;
+    paper.scrollTop = paper.scrollHeight;
+    setText(sheet.querySelector('[data-lines]'), lines.length ? lines.length + (lines.length === 1 ? ' line' : ' lines') : '');
+    const first = cards.find((card) => card.control.includes('print'));
+    const empty = sheet.querySelector('[data-unprinted]');
+    empty.hidden = lines.length > 0;
+    setText(empty, first ? `Nothing printed yet. Card ${numberLabel(first.number)} prints its result.` : 'No card in this programme prints its result.');
+  }
+
   let rows = [];
   function lace() {
     current = null;
@@ -275,11 +311,13 @@ export function deck(container, onChange, onSkip) {
   function renderChooser() {
     const mine = recent();
     const option = (value, label) => `<option value="${value}">${html(label)}</option>`;
+    const lesson = own?.source && !examples.includes(own.source);
     chooser.innerHTML = `<optgroup label="Ada Lovelace, 1843">${option('note', 'Note G · Bernoulli numbers')}</optgroup>` +
       `<optgroup label="Examples">${examples.map((p, i) => option('example ' + i, p.name)).join('')}</optgroup>` +
+      (lesson ? `<optgroup label="Programming guide">${option('lesson', own.name)}</optgroup>` : '') +
       (mine.length || own?.mine ? `<optgroup label="Your programmes">${mine.map((p, i) => option('mine ' + i, p.name)).join('')}</optgroup>` : '');
     const index = own?.mine ? mine.findIndex((p) => p.name === own.name) : examples.findIndex((p) => p.name === own?.name);
-    chooser.value = !own ? 'note' : (own.mine ? 'mine ' : 'example ') + index;
+    chooser.value = !own ? 'note' : lesson ? 'lesson' : (own.mine ? 'mine ' : 'example ') + index;
     panel.querySelector('[data-forget]').hidden = !own?.mine || index < 0;
   }
   function tell(message) {
@@ -289,7 +327,8 @@ export function deck(container, onChange, onSkip) {
   // Put a programme on the engine. One of the user's own goes to the head of
   // the shelf.
   function load(programme, mine) {
-    own = programme && { name: programme.name, note: programme.note, numbers: programme.numbers, mine };
+    // An example or a lesson keeps its own text, remarks and all.
+    own = programme && { name: programme.name, note: programme.note, numbers: programme.numbers, mine, source: mine ? null : programme };
     cards = programme ? structuredClone(programme.cards) : noteG();
     tell('');
     if (mine) shelve();
@@ -311,7 +350,7 @@ export function deck(container, onChange, onSkip) {
       'The published table reverses the operands of operation 4. Compare the two divisions on the Engine.';
     panel.querySelector('.deck-credit').textContent = own
       ? 'Numbers loaded first: ' + own.numbers.map(([id, value]) => 'V' + id + ' = ' + value.replace('-', '−')).join(', ') + '.'
-      : 'Operation sequence from Lovelace’s 1843 table. Executable cards and wheel readings are a reconstruction.';
+      : 'Operation sequence from Lovelace’s 1843 table. The punched cards and the machine that reads them are our own construction.';
     panel.querySelector('[data-wheel-label]').textContent = own ? 'Last result' : 'V24 · Wheels';
     panel.querySelector('[data-exact-label]').textContent = own ? 'Cards obeyed' : 'Exact reference';
     const ratio = own ? 'published' : ['published', 'corrected'].find((_, index) => sameCard(cards[3], presets[index].cards[3]));
@@ -381,11 +420,7 @@ export function deck(container, onChange, onSkip) {
       setText(keeper, recovery&&machine.phi>=342?'Open':recovery&&machine.phi>315?'Withdrawing':safety?.locked ? 'Locked' : safety?.armed ? 'Entering' : 'Open');
       return;
     }
-    const printed = machine?.printer?.lines ?? [];
-    if (sheet.hidden !== !printed.length) sheet.hidden = !printed.length;
-    const list = sheet.querySelector('pre'), before = list.textContent;
-    setText(list, printed.map((text) => text.replace(/^([ -])0{1,2}(?=\d)/, (zeros, sign) => ' '.repeat(zeros.length - 1) + sign)).join('\n'));
-    if (list.textContent !== before) list.scrollTop = list.scrollHeight;
+    print(machine);
     if (own) {
       setText(wheel, machine?.trace.at(-1)?.result ?? '—');
       setText(exact, String(machine?.trace.length ?? 0));
@@ -468,7 +503,7 @@ export function deck(container, onChange, onSkip) {
       cards = next;
       if (own) {
         // An example stays as it is. The change goes to a copy.
-        if (!own.mine) own = { ...own, name: 'My ' + own.name.replace(/^The /, ''), mine: true };
+        if (!own.mine) own = { ...own, name: 'My ' + own.name.replace(/^The /, ''), mine: true, source: null };
         shelve();
         renderChooser();
       }
@@ -521,7 +556,7 @@ export function deck(container, onChange, onSkip) {
     review();
     if (!draft) { text.focus(); return; }
     // A changed example or Note G becomes a programme of the user's own.
-    if (draft.name === 'Note G' || examples.some((p) => p.name === draft.name)) draft.name = 'My ' + draft.name.replace(/^The /, '');
+    if (draft.name === 'Note G' || draft.name === own?.source?.name || examples.some((p) => p.name === draft.name)) draft.name = 'My ' + draft.name.replace(/^The /, '');
     writer.close();
     load(draft, true);
   });
@@ -555,10 +590,12 @@ export function deck(container, onChange, onSkip) {
     const { mode, ratio, sign, reset, cancel, skip } = button.dataset;
     if (cancel !== undefined) {
       button.closest('dialog').close();
+    } else if ('guide' in button.dataset) {
+      onGuide();
     } else if ('new' in button.dataset) {
       desk(blank);
     } else if ('text' in button.dataset) {
-      desk(own?.mine === undefined && own ? examples.find((p) => p.name === own.name).text : written());
+      desk(own?.source?.text ?? written());
     } else if ('cards' in button.dataset) {
       const numbers = own?.numbers ?? seeds(bootstrap);
       chain.querySelector('h2').textContent = own?.name ?? 'Note G';
@@ -595,7 +632,7 @@ export function deck(container, onChange, onSkip) {
         changed();
       }
     } else if (reset !== undefined && own) {
-      load(examples[chooser.value.split(' ')[1]]);
+      load(own.source);
     } else if (reset !== undefined && cards.some((card, index) => !sameCard(card, presets[0].cards[index]))) {
       cards = noteG();
       changed();
@@ -605,5 +642,5 @@ export function deck(container, onChange, onSkip) {
   lace();
   renderChooser();
   renderControls();
-  return { update, config };
+  return { update, config, load };
 }

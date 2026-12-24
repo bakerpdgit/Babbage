@@ -2,6 +2,8 @@
 
 **[CONCEIVED]** The Engine runs any deck of 2 to 63 cards on the same mechanisms as Note G. Nothing in the solver knows which programme is loaded.
 
+The Programming Guide in the header teaches the notation step by step. This page is the short reference.
+
 Choose a programme in the panel beside the Engine. The [library](../ui/programmes.js) holds eight short examples. Each prints what it finds:
 
 | Programme | Prints | Turns |
@@ -32,7 +34,7 @@ V2c − V1 → V2 ; repeat unless zero        # One less
 V2 + V3 → V4  ; print, stop               # Zero at last
 ```
 
-- **Each number** makes one number card. It has up to three figures before the point and thirteen after it.
+- **Each number** makes one number card. It has up to three figures before the point and thirteen after it. A remark after `#` can say what the column is for.
 - **Each line under Cards** makes one operation card and one variable card. The signs are `+ − × ÷`, or `+ - * /`. The arrow may be typed `->`.
 - **A `c` clears the column as it is read.** Without it the column keeps its number. A column must be clear before it receives a result, or the Engine stops.
 - **Orders follow a semicolon.** Each is a hole in the variable card.
@@ -48,7 +50,7 @@ V2 + V3 → V4  ; print, stop               # Zero at last
 
 The panel draws the [punched cards](../ui/punched.js) from the same table of holes which the feelers meet.
 
-**The rehearsal is not the Engine.** While you type, `rehearse` works the programme out in whole-number arithmetic. It warns about a full column, a division by zero, a result over 999 or a programme that never stops. It never drives the machine. The [test](../test/programmes.test.js) runs every example both ways and compares each printed line.
+**The rehearsal is not the Engine.** While you type, `rehearse` obeys the cards one by one with `walk` and works the programme out in whole-number arithmetic. It warns about a full column, a division by zero, a result over 999 or a programme that never stops. It never drives the machine. The [test](../test/programmes.test.js) runs every example both ways and compares each printed line.
 
 ## Keeping one
 

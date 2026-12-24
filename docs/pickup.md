@@ -1,6 +1,6 @@
 # Ingress pickup and selector control
 
-**[CONCEIVED]** This is a proposed way to reuse the two ingress clutches, the Mill rack bank and its zero stops. The digit spacing, two cam packs, fork geometry and concentrated read stroke belong to the reconstruction.
+**[CONCEIVED]** This is a proposed way to reuse the two ingress clutches, the Mill rack bank and its zero stops. The digit spacing, two cam packs, fork geometry and concentrated read stroke belong to this construction.
 
 ## Watch the handoff
 

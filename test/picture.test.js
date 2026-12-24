@@ -1,23 +1,28 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {pacer,steps} from '../geometry/picture.js'
+import {best,ladder,pacer} from '../geometry/picture.js'
 
-// A screen of 60 frames a second. A frame which takes too long waits for the
-// next tick, so late work shows as gaps of two ticks.
+// A screen of 60 ticks a second. The page is asked for a picture at each tick,
+// but not before the card has finished most of the last one.
 const tick=1000/60
 function play(p,cost,seconds,from=0){
-  let now=from,spent=0
-  const seen=[]
+  let now=from,shown=from,spent=0
+  const seen=[],gaps=[]
   while(now-from<seconds*1000){
-    spent+=cost(p.step)
+    if(p.due(now)){
+      const dt=now-shown
+      p.frame(dt,now);shown=now
+      seen.push(p.step);gaps.push(Math.round(dt/tick))
+      spent+=cost(p.step)
+    }
     const ticks=Math.max(1,Math.ceil(spent/tick-1e-9))
-    const dt=ticks*tick
-    spent=Math.max(0,spent-dt);now+=dt
-    p.frame(dt,now);seen.push(p.step)
+    spent=Math.max(0,spent-ticks*tick);now+=ticks*tick
   }
-  return {now,seen}
+  return {now,seen,gaps}
 }
 const cost=step=>[29,24,21,17.5,15,13][step]
+// What the same card needs for a step of any ladder.
+const work=scale=>([samples,share])=>scale*(samples===4?29:samples===2?24:13+8*(share-.6)/.4)
 
 test('the picture is made coarser only until every tick has its frame',()=>{
   const p=pacer();p.look('engine')
@@ -40,7 +45,7 @@ test('a finer picture is tried less and less often once it proves too slow',()=>
 test('the picture recovers when the card has time again, and each view keeps its own',()=>{
   const p=pacer();p.look('engine')
   const {now}=play(p,step=>cost(step)*1.4,20)
-  assert.equal(p.step,steps.length-1)
+  assert.equal(p.step,ladder(2).length-1)
   play(p,()=>5,200,now)
   assert.equal(p.step,0)
   p.look('mill');assert.equal(p.step,0)
@@ -50,6 +55,40 @@ test('the picture recovers when the card has time again, and each view keeps its
 })
 test('a slower screen is not mistaken for a slow card',()=>{
   const p=pacer();p.look('engine')
-  for(let i=0;i<900;i++)p.frame(20,20*i)
+  for(let i=0;i<900;i++){p.due(20*i);p.frame(20,20*i)}
   assert.equal(p.step,0)
+})
+test('at slow speeds a picture stays up longer before anything is given up',()=>{
+  for(const [speed,ticks] of [[1,2],[.25,2]]){
+    const p=pacer();p.look('engine',false,speed)
+    const {seen,gaps}=play(p,step=>work(1)(ladder(speed)[step]),40)
+    assert.deepEqual(p.grade,[...best.slice(0,2),ticks])
+    // Once it has settled every picture stays up equally long.
+    const settled=seen.map((s,i)=>s===1&&seen[i-1]===1?gaps[i]:ticks)
+    assert.ok(settled.filter(g=>g!==ticks).length<=2)
+  }
+})
+test('a heavy view keeps its sharpness at a quarter turn a second',()=>{
+  const settle=(speed,scale)=>{
+    const p=pacer();p.look('mill',false,speed)
+    play(p,step=>work(scale)(ladder(speed)[step]),40)
+    return p.grade
+  }
+  assert.deepEqual(settle(.25,1.5),[4,1,3])
+  assert.deepEqual(settle(1,1.5),[0,1,2])
+  assert.equal(settle(2,1.5)[1],.6)
+})
+test('a quick card draws every tick at any speed',()=>{
+  for(const speed of [.25,1,3]){
+    const p=pacer();p.look('engine',false,speed)
+    const {gaps}=play(p,()=>6,20)
+    assert.deepEqual(p.grade,best)
+    assert.ok(gaps.slice(1).every(g=>g===1))
+  }
+})
+test('each speed keeps its own place',()=>{
+  const p=pacer(),run=(speed,from)=>play(p,step=>work(1)(ladder(speed)[step]),12,from).now
+  p.look('engine',false,3);let now=run(3,0);const quick=p.step
+  p.look('engine',false,.25);assert.equal(p.step,0);now=run(.25,now)
+  p.look('engine',false,3);assert.equal(p.step,quick)
 })

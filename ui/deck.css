@@ -267,6 +267,7 @@
 .note-deck .deck-dialog .deck-form-error { margin: 6px 0 0; color: #96371d; font-size: 12px; }
 .note-deck .deck-dialog-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 14px; }
 .note-deck .deck-dialog-actions .deck-save { background: #253f36; color: #fff7df; }
+.note-deck .deck-dialog-actions [data-guide] { margin-right: auto; }
 .note-deck .deck-dialog-actions .deck-save:hover { background: #365646; color: #fff7df; }
 
 /* Choosing, writing and keeping programmes. */
@@ -300,20 +301,38 @@
 .note-deck [data-reset][hidden] { display: none; }
 .note-deck.deck-own h1 { margin-top: 12px; font-size: clamp(25px, 2.1vw, 32px); line-height: 1.12; }
 
-.note-deck .deck-sheet { margin-top: 9px; }
-.note-deck .deck-sheet > span { color: #5d665a; font-size: 11px; }
-.note-deck .deck-sheet pre {
+.note-deck .deck-sheet { margin-top: 20px; }
+.note-deck .deck-sheet .deck-toolbar span { color: #5d665a; font-size: 12px; }
+.note-deck .deck-sheet p { margin: 4px 0 0; font-size: 13px; }
+.note-deck .deck-sheet ol {
   overflow: auto;
-  max-height: 92px;
-  margin: 3px 0 0;
+  max-height: 322px;
+  margin: 7px 0 0;
   border: 1px solid var(--deck-line);
-  padding: 5px 9px;
-  background: repeating-linear-gradient(#fffef9 0 17px, #f3eddc 17px 18px) 0 5px;
-  color: #2b2a25;
-  font: 500 12px/18px var(--mono);
+  border-radius: 3px;
+  padding: 7px 0;
+  background: #fffef9;
+  box-shadow: inset 0 0 22px #b9a77b26, 0 2px 5px #3a30161c;
+  list-style: none;
   scrollbar-width: thin;
 }
-.note-deck.deck-own .deck-sheet pre { max-height: 164px; }
+.note-deck .deck-sheet li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  border-bottom: 1px solid #ebe4d1;
+  padding: 6px 13px;
+}
+.note-deck .deck-sheet li:last-child { border-bottom: 0; }
+.note-deck .deck-sheet li b {
+  color: #23231f;
+  font: 500 clamp(16px, 1.32vw, 20px)/1.4 var(--mono);
+  white-space: pre;
+}
+.note-deck .deck-sheet li i { color: #b9b29d; font-style: normal; }
+.note-deck .deck-sheet li small { margin-left: auto; color: #6b7065; font-size: 11.5px; }
 .note-deck.deck-own .deck-table-wrap { height: auto; max-height: clamp(145px, calc(100dvh - 560px), 330px); }
 
 .note-deck .deck-writer { width: min(96vw, 1040px); }

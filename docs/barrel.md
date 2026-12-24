@@ -1,6 +1,6 @@
 # Programme barrel and entry stops
 
-**[HISTORICAL]** A studded barrel presents successive control positions to a bank of levers. **[CONCEIVED]** The layout, encoding, interlock, timing and connections described here belong to this reconstruction. The [operation press](operation.md) decides which sequence to enter. The barrel stays the same when the deck is edited.
+**[HISTORICAL]** A studded barrel presents successive control positions to a bank of levers. **[CONCEIVED]** The layout, encoding, interlock, timing and connections described here belong to this construction. The [operation press](operation.md) decides which sequence to enter. The barrel stays the same when the deck is edited.
 
 ## Follow the division on card 04
 

@@ -1,0 +1,291 @@
+<section id="prog-machine">
+<h3>The Engine in one picture</h3>
+<p>To write a programme you can forget the wheels. You need only four things:</p>
+<dl class="prog-four">
+<div><dt>Store</dt><dd>Seventeen columns, called V1 to V13 and V21 to V24. Each holds one number. These are your variables.</dd></div>
+<div><dt>Accumulator</dt><dd>One place for a number inside the Mill. Every result appears here first. Then it goes to the Store and the accumulator is empty again.</dd></div>
+<div><dt>Next card</dt><dd>A marker beside the deck. It shows which card will be obeyed next. It moves down by one, unless a card sends it somewhere else.</dd></div>
+<div><dt>Printer</dt><dd>It prints a result when the card asks for it.</dd></div>
+</dl>
+<p>Every card does the same four things. It takes two numbers from the Store, works on them in the Mill, puts the result back in the Store and moves the marker.</p>
+<p>Each short programme below comes with its own small machine. Press <b>Run card</b> and compare the Store before and after. The figures there are worked out on paper. <b>Load into the Engine</b> puts the same cards on the real mechanism.</p>
+<details class="prog-set"><summary>The whole instruction set</summary>
+<p>One line makes one card. In full it reads:</p>
+<p class="prog-form"><code>number</code> <b>sign</b> <code>number</code> <b>→</b> <code>columns</code> <b>;</b> <code>orders</code> <b>#</b> <code>remark</code></p>
+<div class="guide-scroll"><table>
+<thead><tr><th>Work</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>V1 + V2 → V4</code></td><td>Adds</td></tr>
+<tr><td><code>V1 − V2 → V4</code></td><td>Takes the second from the first. You can type <code>-</code></td></tr>
+<tr><td><code>V1 × V2 → V4</code></td><td>Multiplies. You can type <code>*</code></td></tr>
+<tr><td><code>V1 ÷ V2 → V4</code></td><td>Divides the first by the second. You can type <code>/</code></td></tr>
+<tr><td><code>→ V4, V5</code></td><td>Puts the result in several columns, up to twelve. You can type <code>-&gt;</code></td></tr>
+</tbody>
+<thead><tr><th>Columns</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td><code>V2</code></td><td>Reads the column and keeps its number</td></tr>
+<tr><td><code>V2c</code></td><td>Reads the column and leaves it empty</td></tr>
+<tr><td><code>V22+k</code></td><td>V22 the first time, then V23, then V24</td></tr>
+<tr><td><code>V20+n</code></td><td>The column numbered 20 plus the units figure of V3, which must be 1 to 4</td></tr>
+</tbody>
+<thead><tr><th>Orders</th><th>What happens after the card</th></tr></thead>
+<tbody>
+<tr><td><code>print</code></td><td>Prints the result</td></tr>
+<tr><td><code>repeat from here</code></td><td>Marks the card where a repeat begins</td></tr>
+<tr><td><code>repeat unless zero</code></td><td>Goes back to that card, unless the result is zero</td></tr>
+<tr><td><code>skip if zero</code></td><td>Goes ahead to the landing card if the result is zero</td></tr>
+<tr><td><code>skips land here</code></td><td>Marks the card where a skip ends</td></tr>
+<tr><td><code>stop</code></td><td>Stops the Engine</td></tr>
+<tr><td><code>stop unless V3 is 1-4</code></td><td>Stops the Engine when V3 shows any other units figure</td></tr>
+<tr><td><code>clear working columns</code></td><td>Empties V6, V7 and V11, and sets V22+k back to V22</td></tr>
+</tbody></table></div>
+<p>A number has up to three figures before the point and thirteen after it. A deck has 2 to 63 cards.</p>
+</details>
+</section>
+
+<section id="prog-first">
+<h3>1. Your first programme</h3>
+<p>A programme has two parts. <b>Numbers</b> says what the Store holds at the start. <b>Cards</b> lists the cards, one to a line, in order.</p>
+<pre data-run data-prints="7 28">Name: Lesson 1 · Two sums
+
+Numbers
+V1 = 3
+V2 = 4
+
+Cards
+V1 + V2 → V4 ; print        # 3 + 4
+V4 × V2 → V5 ; print, stop  # The first result, times 4
+</pre>
+<p>Read the first card as “take V1 and V2, add them and put the result in V4”. Anything after the semicolon is an order. Anything after <code>#</code> is a remark for people, and the Engine never sees it.</p>
+<p>The cards hang in an endless chain. After the last card the Engine would begin again at the first, so the last card says <code>stop</code>.</p>
+</section>
+
+<section id="prog-clear">
+<h3>2. Keep it or clear it</h3>
+<p>The Engine reads a column by turning its wheels to zero. On the way back it can put the number back or leave the column empty. <code>V2</code> keeps the number. <code>V2c</code> clears it.</p>
+<p>This matters because of one firm rule: <b>a column must be empty before it can receive a number</b>. If it is not, the Engine stops.</p>
+<pre data-run data-prints="">Name: Lesson 2 · Keep or clear
+
+Numbers
+V1 = 10
+V2 = 4
+
+Cards
+V1 − V2c → V4         # V2 is empty after this
+V4c + V1 → V2 ; stop  # So it can take a new number
+</pre>
+<p>A card may read a column and put the result back in the same place, as long as it clears it. <code>V2c + V1 → V2</code> adds V1 to V2. You will write lines like that all the time.</p>
+</section>
+
+<section id="prog-copy">
+<h3>3. Copy, move and share</h3>
+<p>There is no card for copying. Add an empty column instead. It is worth keeping one column empty for this. We use V9.</p>
+<pre data-run data-prints="">Name: Lesson 3 · Copy and move
+
+Numbers
+V1 = 7
+
+Cards
+V1 + V9 → V4, V5       # Two copies, and V1 keeps its number
+V1c + V9 → V6 ; stop   # This time the number moves
+</pre>
+</section>
+
+<section id="prog-sums">
+<h3>4. Four kinds of sum</h3>
+<p>The order matters for <code>−</code> and <code>÷</code>. The number on the left comes first. Every result is rounded at the thirteenth decimal place, and small errors can show:</p>
+<pre data-run data-prints="0.6666666666667 2.0000000000001 -0.0000000000001">Name: Lesson 4 · Rounding
+
+Numbers
+V1 = 2
+V2 = 3
+
+Cards
+V1 ÷ V2 → V4 ; print        # Two thirds, rounded
+V4 × V2 → V5 ; print        # Not quite 2
+V1 − V5 → V6 ; print, stop  # What the rounding cost
+</pre>
+<p>Two kinds of sum stop the Engine: a result of 1,000 or more, and a division by zero.</p>
+<p>Some sums also take much longer than others. An addition needs about 15 turns of the main shaft. A division needs several hundred. Babbage’s first engine avoided them by adding differences instead, and two of the examples in the panel use the same trick.</p>
+</section>
+
+<section id="prog-loop">
+<h3>5. Round and round</h3>
+<p>Two orders work as a pair. <code>repeat unless zero</code> looks at the result of its own card. If that is not zero, the marker goes back to the card with <code>repeat from here</code>. If it is zero, the marker moves on.</p>
+<pre data-run data-prints="3 2 1 0">Name: Lesson 5 · Count down
+
+Numbers
+V1 = 1  # Always one
+V2 = 3  # Where to start
+
+Cards
+V2c + V9 → V2 ; repeat from here, print  # Show the number
+V2c − V1 → V2 ; repeat unless zero       # One less
+V2 + V9 → V4  ; print, stop              # Zero at last
+</pre>
+<p>Two cards did the work of six. A different number in V2 would make them do the work of hundreds.</p>
+</section>
+
+<section id="prog-total">
+<h3>6. A running total</h3>
+<p>Now let the loop build something. One column counts down, and another gathers the total. The total starts empty, so it needs no line under Numbers.</p>
+<pre data-run data-prints="10">Name: Lesson 6 · Running total
+
+Numbers
+V1 = 1  # Always one
+V2 = 4  # The next number to add
+
+Cards
+V5c + V2 → V5 ; repeat from here    # Add it to the total
+V2c − V1 → V2 ; repeat unless zero  # The next one down
+V5 + V9 → V6  ; print, stop         # 4 + 3 + 2 + 1
+</pre>
+<p>Most programmes for the Engine have this shape: prepare, repeat, finish.</p>
+</section>
+
+<section id="prog-skip">
+<h3>7. Making a choice</h3>
+<p><code>skip if zero</code> sends the marker ahead when the result is zero. It passes every card until the one with <code>skips land here</code>. Here it avoids a division by zero, which would stop the Engine:</p>
+<pre data-run data-prints="12">Name: Lesson 7 · A safe division
+
+Numbers
+V1 = 12
+V2 = 0   # Try 4 here instead
+
+Cards
+V2 + V9 → V4 ; skip if zero                   # Only to test V2
+V1 ÷ V2 → V5 ; print                          # Passed over this time
+V1 + V9 → V6 ; skips land here, print, stop
+</pre>
+<p>The Engine can test only for zero. It has no order for “is this smaller?”. So plan your counting to arrive at exactly zero. Counting down from 2.5 in ones never would.</p>
+</section>
+
+<section id="prog-list">
+<h3>8. A list of numbers</h3>
+<p>Sometimes one card should use a different column each time round. <code>V22+k</code> does that. It means V22 the first time it is read, then V23, then V24.</p>
+<pre data-run data-prints="42">Name: Lesson 8 · Add up a list
+
+Numbers
+V1 = 1    # Always one
+V2 = 3    # How many are in the list
+V22 = 10
+V23 = 20
+V24 = 12
+
+Cards
+V5c + V22+k → V5 ; repeat from here    # The next one in the list
+V2c − V1 → V2    ; repeat unless zero  # One fewer to go
+V5 + V9 → V8     ; print, stop         # The total
+</pre>
+<p><code>V20+n</code> is the other moving address. The figure n is whatever V3 shows, so with 2 in V3 it means V22. Note G uses it to put each answer in a column of its own.</p>
+</section>
+
+<section id="prog-plan">
+<h3>9. Planning a whole programme</h3>
+<p>Suppose you want 5 × 4 × 3 × 2 × 1.</p>
+<ol>
+<li><b>Say it in words.</b> Keep a product. Multiply it by 5, then 4, and so on, down to 1.</li>
+<li><b>Give everything a column.</b> The product, the next factor and the number one each need their own.</li>
+<li><b>Find the part that repeats.</b> Multiply, then make the factor one smaller. When the factor is zero, stop.</li>
+<li><b>Set the starting numbers.</b> A product has to start at 1. If it started empty it would stay at zero.</li>
+<li><b>Try it on paper first.</b> The Edit text window does this while you type, and warns you if the Engine would stop.</li>
+</ol>
+<pre data-run data-prints="120">Name: Lesson 9 · Five factorial
+
+Numbers
+V1 = 1  # Always one
+V2 = 5  # The next factor
+V5 = 1  # The product so far
+
+Cards
+V5c × V2 → V5 ; repeat from here    # One more factor
+V2c − V1 → V2 ; repeat unless zero  # The next one down
+V5 + V9 → V6  ; print, stop         # The answer
+</pre>
+</section>
+
+<section id="prog-noteg">
+<h3>10. Reading Note G</h3>
+<p>You now know enough to read Lovelace’s programme of 1843. Choose Note G in the panel beside the Engine, then Edit text. It finds one Bernoulli number from the ones before it.</p>
+<ul>
+<li><b>Cards 1 to 6</b> prepare. V3 holds n, which says which number to find.</li>
+<li><b>Card 7</b> sets a counter in V10. If there is nothing to add up, it skips to card 24.</li>
+<li><b>Cards 8 to 12</b> work out the first term, which is simpler than the rest.</li>
+<li><b>Cards 13 to 23</b> repeat once for each remaining term. Card 21 reads the earlier Bernoulli numbers through V22+k. Card 23 counts down.</li>
+<li><b>Card 24</b> puts the answer in V20+n and prints it.</li>
+<li><b>Card 25</b> adds one to n, clears the working columns and stops the Engine once n has passed 4. Until then the chain comes round to card 1 again, to find the next number.</li>
+</ul>
+<p>The printed table has a famous mistake. Card 4 divides the wrong way round. The panel can switch between the table as published and the corrected one.</p>
+</section>
+
+<section id="prog-style">
+<h3>House style</h3>
+<p>Lovelace’s table has a column for the reason behind every operation. We follow that example:</p>
+<ul>
+<li>Write one card to a line: the work, then <code>;</code> and the orders, then <code>#</code> and a remark. Line the parts up.</li>
+<li>Give each number a remark which says what the column is for.</li>
+<li>Let a card’s remark say why, not what. “One fewer to go” is better than “subtract V1”.</li>
+<li>Keep the number one in V1, and keep one column empty for copying.</li>
+<li>Put the test that ends a loop on its last card.</li>
+<li>Finish with a card that says <code>stop</code>.</li>
+</ul>
+</section>
+
+<section id="prog-wrong">
+<h3>When it goes wrong</h3>
+<div class="guide-scroll"><table>
+<thead><tr><th>The message</th><th>The usual cure</th></tr></thead>
+<tbody>
+<tr><td>V4 still holds a number</td><td>Write <code>V4c</code> the last time you read it, so that it is empty when the new number comes</td></tr>
+<tr><td>The result needs more than 3 figures before the point</td><td>Work in larger units, such as thousands</td></tr>
+<tr><td>Division by zero</td><td>Test the number first with <code>skip if zero</code></td></tr>
+<tr><td>Still running after 1000 cards</td><td>The loop never meets exactly zero. Check where the counter starts and what you take away</td></tr>
+<tr><td>“repeat unless zero” needs a card marked “repeat from here”</td><td>Mark the first card of the loop</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="prog-try">
+<h3>Try these</h3>
+<p>Choose New in the panel beside the Engine and write your own. Each has an answer here.</p>
+<p><b>Swap two columns.</b> V1 holds 3 and V2 holds 8. Exchange them.</p>
+<details><summary>One answer</summary>
+<pre data-run data-prints="">Name: Exercise · Swap
+
+Numbers
+V1 = 3
+V2 = 8
+
+Cards
+V1c + V9 → V4         # Put one aside
+V2c + V9 → V1
+V4c + V9 → V2 ; stop
+</pre></details>
+<p><b>Keep doubling.</b> Print 2, 4, 8, 16 and 32.</p>
+<details><summary>One answer</summary>
+<pre data-run data-prints="2 4 8 16 32">Name: Exercise · Doubling
+
+Numbers
+V1 = 1  # Always one
+V2 = 5  # How many to print
+V4 = 1  # The number to double
+
+Cards
+V4 + V4c → V4 ; repeat from here, print  # Keep it the first time, clear it the second
+V2c − V1 → V2 ; repeat unless zero
+V4 + V9 → V5  ; stop
+</pre></details>
+<p><b>Add up fractions.</b> Find 1 + ½ + ⅓ + ¼.</p>
+<details><summary>One answer</summary>
+<pre data-run data-prints="2.0833333333333">Name: Exercise · Fractions
+
+Numbers
+V1 = 1  # Always one
+V2 = 4  # The next divisor
+
+Cards
+V1 ÷ V2 → V4   ; repeat from here    # The next fraction
+V5c + V4c → V5                       # Add it, smallest first
+V2c − V1 → V2  ; repeat unless zero
+V5 + V9 → V6   ; print, stop
+</pre></details>
+</section>

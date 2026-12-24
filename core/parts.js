@@ -53,7 +53,7 @@ spacers: {cam,finger,plunger,spring}.{index.0,index.1,index.2,index.3,home.0,hom
 spacers: {cam,finger,plunger,spring}.{J,Q}.{index,touch.0,touch.1,trip,countUnlock,countRetract,countPark} {cam,finger,plunger,spring}.J.{park,unlock,retract}
 spacers: {cam,finger,plunger,spring}.{I,J,P,Q,A}.{approach,capture,unclamp,erase} {cam,finger,plunger,spring}.{round,minus}
 spacers: {cam,finger,plunger,spring}.{I.source,J.source,J.draw,A.draw,A.return,P.draw,P.return,Q.return}
-rear: flex shaft journals {lift,brake,pawl}.{I,J,P,Q,A} spring.{I,J,P,Q}.0 spring.A.{0-15}
+rear: flex shaft journals {lift,brake}.{I,J,P,Q,A} pawl.{I,J,P,Q} spring.{I,J,P,Q}.0 spring.A.{0-15}
 finish: drive clamp return signs I J P Q difference reverse zero zero.{0-15} minus round stop
 output: I J shuttle beam pivot fork direct reverse {guard,line}.{P,Q} selector bar toe.{0-15} signLine
 output: zeroReturn zeroLine veto {round,minus}{Trip,Core,Lug}

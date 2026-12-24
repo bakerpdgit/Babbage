@@ -22,11 +22,49 @@ const plain=m=>m.isMeshStandardMaterial&&!m.transparent&&!m.alphaTest&&!m.vertex
   !m.map&&!m.alphaMap&&!m.normalMap&&!m.emissiveMap
 const finish=m=>[m.metalness,m.roughness,m.emissive.getHex(),m.emissiveIntensity,m.envMapIntensity,m.side,m.flatShading].join()
 
+// Extruded shapes list every corner again for each face which meets there, and
+// the graphics card works all of them out. The drawn copy lists each corner
+// once, unless its faces differ in direction or lettering. The picture stays
+// the same.
+const shared=new WeakMap()
+export function shareCorners(geometry){
+  const every=Object.values(geometry.attributes)
+  if(geometry.index||geometry.attributes.position.count<100||every.some(a=>!(a.array instanceof Float32Array)))return geometry
+  if(!shared.has(geometry)){
+    const from=Object.entries(geometry.attributes).map(([name,a])=>({name,size:a.itemSize,array:a.array}))
+    const {count}=geometry.attributes.position,first=[],index=new Uint32Array(count)
+    // A table of the corners met so far. It has at least twice as many slots.
+    const slots=new Int32Array(2**Math.ceil(Math.log2(2*count))).fill(-1),mask=slots.length-1
+    const words=from.map(({size,array})=>({size,bits:new Int32Array(array.buffer,array.byteOffset,array.length)}))
+    const same=(i,j)=>words.every(({size,bits})=>{
+      for(let k=0;k<size;k++)if(bits[size*i+k]!==bits[size*j+k])return false
+      return true
+    })
+    for(let i=0;i<count;i++){
+      let h=0
+      for(const {size,bits} of words)for(let k=0;k<size;k++)h=Math.imul(h^bits[size*i+k],0x9e3779b1)^h>>>15
+      let slot=(h^h>>>13)&mask
+      while(slots[slot]>=0&&!same(first[slots[slot]],i))slot=slot+1&mask
+      if(slots[slot]<0){slots[slot]=first.length;first.push(i)}
+      index[i]=slots[slot]
+    }
+    const g=new T.BufferGeometry()
+    for(const {name,size,array} of from){
+      const to=new array.constructor(size*first.length)
+      first.forEach((i,at)=>{for(let k=0;k<size;k++)to[size*at+k]=array[size*i+k]})
+      g.setAttribute(name,new T.BufferAttribute(to,size))
+    }
+    g.setIndex(new T.BufferAttribute(first.length<65536?new Uint16Array(index):index,1))
+    shared.set(geometry,g)
+  }
+  return shared.get(geometry)
+}
+
 function shapeOf(geometry){
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',geometry.attributes.position)
-  g.setAttribute('normal',geometry.attributes.normal)
-  g.setIndex(geometry.index??Array.from({length:geometry.attributes.position.count},(_,i)=>i))
+  const g=new T.BufferGeometry(),{attributes,index}=shareCorners(geometry)
+  g.setAttribute('position',attributes.position)
+  g.setAttribute('normal',attributes.normal)
+  g.setIndex(index??Array.from({length:attributes.position.count},(_,i)=>i))
   return g
 }
 
@@ -114,7 +152,7 @@ export function batchParts(root){
     if(o.isInstancedMesh)instanced.push({o,node:nodes.length-1,full:o.geometry,first:o.geometry,low:null})
     else if(o.isMesh&&plain(o.material)&&o.matrixWorld.determinant()>0){
       node.part={o,geometry:o.geometry,version:o.geometry.attributes.position.version,material:o.material,
-        stale:true,shown:null,direct:false}
+        moves:0,shown:null,direct:false}
       if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
       parts.push(node.part)
       o.layers.set(1)
@@ -150,7 +188,7 @@ export function batchParts(root){
   // Close up, sort one family of instances by distance and leave out those
   // outside the picture. The original keeps its order for the next update.
   function sortInstances(entry,range){
-    const {o,full}=entry,shapes=[full,entry.low??full]
+    const {o,full}=entry,shapes=[full,entry.low??full].map(shareCorners)
     entry.copies??=shapes.map(()=>{
       const copy=new T.InstancedMesh(full,o.material,o.instanceMatrix.count)
       copy.frustumCulled=false
@@ -204,11 +242,13 @@ export function batchParts(root){
         o.geometry.attributes.position.version!==part.version
       if(direct!==part.direct){part.direct=direct;o.layers.set(direct?0:1)}
       if(direct&&visible&&!under){listed[i]=1;alone.children.push(o)}
-      if(moved[i])part.stale=true
+      if(moved[i])part.moves++
       const place=current.places.get(part),use=visible&&!direct
       if(all||use!==part.shown){part.shown=use;place.batch.setVisibleAt(place.id,use)}
       if(!use)continue
-      if(all||part.stale){part.stale=false;place.batch.setMatrixAt(place.id,o.matrixWorld)}
+      // Each set knows how far it has followed the part. One hidden until now
+      // may have moved while the other set was drawn.
+      if(place.moves!==part.moves){place.moves=part.moves;place.batch.setMatrixAt(place.id,o.matrixWorld)}
       if(place.shapes){
         const {center,radius}=part.geometry.boundingSphere
         const low=point.copy(center).applyMatrix4(o.matrixWorld).distanceTo(eye)-radius*o.matrixWorld.getMaxScaleOnAxis()>range

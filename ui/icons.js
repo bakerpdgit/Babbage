@@ -10,6 +10,7 @@ const paths={
  reset:'M3 10a9 9 0 1 1 2 8 M3 4v6h6',step:'M5 5l10 7-10 7zM19 5v14',
  speed:'M3 18a10 10 0 1 1 18 0M12 15l5-6M6 12l1 1m4-6v1',
  play:'M6 4l13 8-13 8z',pause:'M6 5h3v14H6zM15 5h3v14h-3z',
+ book:'M12 6v14M12 6C9 4 6 4 3 5v13c3-1 6-1 9 2 3-3 6-3 9-2V5c-3-1-6-1-9 1',
  close:'M6 6l12 12M6 18 18 6',check:'M5 12l4 4L19 6',
 }
 export function icon(key){
