@@ -38,7 +38,7 @@ export function viewport(canvas, onChange){
     light.position.set(x,y,z);scene.add(light)
   }
   for(const o of scene.children)o.layers.enableAll()
-  const camera=new T.PerspectiveCamera(30,1,.5,5000)
+  const camera=new T.PerspectiveCamera(30,1,.5,8000)
   const controls=new OrbitControls(camera,canvas)
   controls.enablePan=false;controls.minDistance=44;controls.maxDistance=2000
   controls.maxPolarAngle=1.78;controls.rotateSpeed=.75
@@ -67,7 +67,7 @@ export function viewport(canvas, onChange){
     unit:[[24,22,22],[.31,.5,1],63,108],
     hooks:[[-48,54,5],[-.24,-.14,-1],46,65],
     wires:[[37,53,35],[-.58,.18,1],46,65],
-    engine:[[30,98,30],[.24,.38,1],692,1270],
+    engine:[[30,98,30],[.24,.38,1],937,1350],
     steam:[[114,-33,250],[.1,.25,1],295,496],
     shaft:[[24,-47,190],[-1,.05,.55],197,336],
     transfer:[[-238,218,-26],[0,1,.56],320,408],
@@ -165,6 +165,8 @@ export function viewport(canvas, onChange){
     current=name
     const [target,direction,height,width]=views[name]
     const distance=Math.max(height,width/camera.aspect)/(.5359)
+    // The whole Engine only fits on a phone from much further away.
+    controls.maxDistance=Math.max(2000,1.25*distance)
     controls.target.set(...target)
     camera.position.set(...direction).normalize().multiplyScalar(distance).add(controls.target)
     if(name==='hooks')follow(-drawX,0)
