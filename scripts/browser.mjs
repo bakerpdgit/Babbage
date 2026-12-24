@@ -61,7 +61,7 @@ try{
  await page.screenshot({path:'test-results/note.png'})
  await page.locator('#camera').selectOption('steam')
  await page.waitForFunction(()=>document.querySelector('#route').textContent.includes('Steam shut'))
- assert.equal(await page.locator('#speed').inputValue(),'.25')
+ assert.equal(await page.locator('#speed').inputValue(),'2')
  // Every choice of the picture menu draws, and the page remembers the last one.
  assert.equal(await page.locator('#quality').inputValue(),'full')
  await page.locator('#play').click()

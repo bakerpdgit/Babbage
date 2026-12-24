@@ -71,7 +71,7 @@ async function exhibit(programme){
   $('speed').innerHTML=note?optionList([['.25','¼ rev/s'],['1','1 rev/s'],['2','2 rev/s'],['3','3 rev/s'],['10','10 rev/s'],['100','100 rev/s'],['500','500 rev/s']]):original.speed
   $('level').innerHTML=note?original.level+optionList({card:'Operation'}):original.level
   $('level').value=note?'card':'tooth'
-  $('speed').value=note?'.25':'1'
+  $('speed').value=note?'2':'1'
   $('quality').querySelector('[value=simple]').hidden=!note
   if(!note&&$('quality').value==='simple')quality('full')
   $('scrub').setAttribute('aria-label',note?'Programme timeline':'Shaft angle')

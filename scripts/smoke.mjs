@@ -1,8 +1,8 @@
 // Short browser check: open the built page, run Note G at ¼, 1, 2 and 3 turns a
 // second and count the pictures which are really drawn. Uses the computer's own
 // graphics card, so the rate means something only when nothing else is busy.
-// The page opens with the full render, which must keep every point sharp and
-// every edge smooth. The faster speeds are also timed with Automatic.
+// The page opens at 2 turns a second with the full render, which must keep every
+// point sharp and every edge smooth. Automatic is timed at 3 turns a second.
 //   node scripts/smoke.mjs [--slow-ok]
 import {chromium} from 'playwright'
 import {chromePath} from './chrome.js'
@@ -27,7 +27,7 @@ try{
   const asked=Date.now()
   await page.waitForFunction(()=>document.body.classList.contains('note')&&document.querySelector('#waiting').hidden)
   report.opened=Date.now()-asked
-  assert.equal(await page.locator('#speed').inputValue(),'.25','Note G starts at ¼ rev/s')
+  assert.equal(await page.locator('#speed').inputValue(),'2','Note G starts at 2 rev/s')
   assert.equal(await page.locator('#quality').inputValue(),'full')
   // A worker finds the length of the programme. Leave time for that and for the
   // distant shapes, which are also prepared in the background.
@@ -37,7 +37,7 @@ try{
   // The picture settles on what this card can draw in time.
   await page.waitForTimeout(6000)
   for(const [view,ms,speed,quality='full'] of [['engine',6000,.25],['engine',6000,1],['mill',4000,.25],['mill',4000,1],['cards',4000,1],
-    ['engine',4000,2,'auto'],['engine',4000,3,'auto'],['mill',2500,3,'auto'],['cards',2500,3,'auto'],['decoder',2500,3,'auto'],['engine',2500,1,'light'],['engine',2500,1,'simple']]){
+    ['engine',6000,2],['engine',4000,3,'auto'],['mill',2500,3,'auto'],['cards',2500,3,'auto'],['decoder',2500,3,'auto'],['engine',2500,1,'light'],['engine',2500,1,'simple']]){
     await page.locator('#quality').selectOption(quality)
     await page.locator('#speed').selectOption(speed===.25?'.25':String(speed))
     await page.locator('#camera').selectOption(view)
@@ -64,8 +64,8 @@ try{
       const {fps,over50}=report.views[k]
       assert.ok(fps>=least&&over50<=1,k+' '+fps+' pictures a second with '+over50+' gaps over 50 ms')
     }
-    // Slow enough to study: every point sharp and every edge smooth.
-    for(const k of ['engine0.25','engine1','mill0.25','mill1','cards1']){
+    // With the full render every point is sharp and every edge smooth.
+    for(const k of ['engine0.25','engine1','engine2','mill0.25','mill1','cards1']){
       const {fps,over75,samples,sharpness,kept}=report.views[k]
       assert.ok(fps>=18&&over75<=1&&samples===4&&sharpness===1&&kept,k+' '+JSON.stringify(report.views[k]))
     }
