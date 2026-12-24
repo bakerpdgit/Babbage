@@ -46,7 +46,7 @@ The regression tests break individual cables, pulleys, return springs and select
 | [`number.json`](number.md) | 26 reads and settings, 11,261 poses, 2,060,763 pin positions, 213,959 stop positions and 286 transmission checks |
 | [`operation.json`](operation.md) | 120 reads, 6,954 poses, 69,540 pin inspections, 27,816 key checks and 1,968 latch seats |
 | [`variable.json`](variable.md) | 121 card reads, 5,458 poses, 654,960 pin inspections and 14,520 individual latch readings |
-| [`routing.json`](routing.md) | 147 additional parts, 63 cases and 6,797 poses across eight cam paths and the pack and shuttle controls |
+| [`routing.json`](routing.md) | 147 additional parts, 66 cases and 6,890 poses across eight cam paths and the pack and shuttle controls |
 | [`outputs.json`](outputs.md) | 117 additional parts, 6,135 poses, 33 dedicated strokes, 43 service cases and 196 stop contacts |
 | [`rear.json`](rear.md) | 283 additional parts, 4,045 poses, 80,900 cam registrations and three manual trip recoveries |
 | [`heads.json`](heads.md) | 263 additional drive parts, 6,777 poses and 223,641 cam contacts during indexing, capture, withdrawal and release |
@@ -64,7 +64,7 @@ The regression tests break individual cables, pulleys, return springs and select
 | [`address.json`](address.md) | 807 additional parts, 8,640 poses, 24,480 stop positions and 4,002 seated lugs |
 | [`backing.json`](backing.md) | 360 additional parts, 10,800 poses and 75,600 landing nose readings |
 | [`supervisor.json`](supervisor.md) | 1,096 additional parts, 17,904 poses, 71,616 knife contacts and 78,637 lug contacts |
-| [`printer.json`](printer.md) | @@printer |
+| [`printer.json`](printer.md) | 102 additional parts, 4,320 poses, 7,701 type faces, 2,160 readings of the accumulator's fork, stop and sign wheel |
 
 The pickup pass sweeps both full-range shifts, three loaded settings (0, 7 and 16) and a quotient count in 0.5° increments, including extra event angles. Each of the other fourteen settings contributes eight event poses. Each pose checks all 60 sheaves, including those on the stationary pack. The lowest measured spring margins round to 1.116 N of cable tension and 1.380 N of follower contact force under the assumptions above.
 

@@ -2,11 +2,11 @@
 
 **[CONCEIVED]** This page is written by `node scripts/parts.js`. It takes one part out of the engine at a time and records what happens. Do not edit it by hand.
 
-The [register](../core/parts.js) names 5,111 removable parts. A name outside it is refused. The [table of solids](../audit/parts.js) says what each drawn solid is for and which registered parts it stands for. The [trials](../audit/ablation.js) cover the published and bootstrap programmes and the three overload demonstrations.
+The [register](../core/parts.js) names 5,864 removable parts. A name outside it is refused. The [table of solids](../audit/parts.js) says what each drawn solid is for and which registered parts it stands for. The [trials](../audit/ablation.js) cover the published and bootstrap programmes, five [small decks](../audit/decks.js) and the three overload demonstrations.
 
 | Result | Parts | Meaning |
 | --- | ---: | --- |
-| Stops the engine | 5034 | The run ends or gives a wrong result |
+| Stops the engine | 5787 | The run ends or gives a wrong result |
 | No effect | 0 | The run ends with the right result |
 | Not reached | 77 | No trial programme uses the part |
 
@@ -19,39 +19,42 @@ A part may appear under two mechanisms, so the columns do not add up to the regi
 | Mechanism | Working solids | Fixed | Trim | Parts | By shape | By name | No effect | Not reached |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Store, Mill, comparator and counters | 7384 | 3488 | 410 | 3375 | 517 | 2804 | 0 | 54 |
-| Operation reader | 110 | 55 | 9 | 40 | 10 | 30 | 0 | 0 |
-| Variable reader | 532 | 33 | 9 | 246 | 120 | 126 | 0 | 0 |
-| Number reader | 819 | 75 | 9 | 390 | 182 | 208 | 0 | 0 |
-| Reader stand and tape | 2 | 15 | 3 | 0 | 0 | 0 | 0 | 0 |
+| Operation reader | 110 | 55 | 9 | 48 | 10 | 38 | 0 | 0 |
+| Variable reader | 532 | 33 | 9 | 254 | 120 | 134 | 0 | 0 |
+| Number reader | 823 | 75 | 9 | 400 | 183 | 217 | 0 | 0 |
+| Reader stand | 0 | 4 | 1 | 0 | 0 | 0 | 0 | 0 |
 | Programme barrel | 347 | 61 | 2 | 244 | 217 | 27 | 0 | 0 |
 | Steam plant | 79 | 57 | 141 | 14 | 0 | 14 | 0 | 0 |
 | Crank control train | 180 | 49 | 0 | 98 | 14 | 84 | 0 | 0 |
 | Reader camshaft | 231 | 26 | 6 | 71 | 14 | 57 | 0 | 0 |
 | Rear probes and barring gear | 259 | 24 | 0 | 93 | 20 | 73 | 0 | 0 |
-| Barrel drive and decoder | 2342 | 448 | 11 | 377 | 156 | 217 | 0 | 22 |
+| Card camshaft | 894 | 309 | 0 | 185 | 185 | 0 | 0 | 0 |
+| Store selector | 611 | 196 | 0 | 203 | 185 | 18 | 0 | 0 |
+| Backing gear and stop | 224 | 136 | 0 | 35 | 35 | 0 | 0 | 0 |
+| Supervising barrel and command rails | 792 | 304 | 0 | 318 | 318 | 0 | 0 | 0 |
+| Printer | 82 | 20 | 0 | 37 | 37 | 0 | 0 | 0 |
+| Barrel drive and decoder | 2344 | 448 | 11 | 377 | 156 | 217 | 0 | 22 |
 | Mill output linkages | 81 | 36 | 0 | 41 | 0 | 41 | 0 | 0 |
 | Mill clutches | 101 | 40 | 6 | 38 | 8 | 30 | 0 | 0 |
-| **Total** | 12467 | 4407 | 606 | 5027 | 1258 | 3711 | 0 | 76 |
+| **Total** | 15074 | 5361 | 604 | 5831 | 2019 | 3754 | 0 | 76 |
 
 ## Still ideal
 
-These choices have no hardware behind them.
+The next card, the Store column, every loop and the final stop are all chosen by drawn hardware. What follows is not complete.
 
-| Choice | Now | Code | Stage |
-| --- | --- | --- | ---: |
-| Card motion | The prism, detent and pins follow timing formulas. No cam drives them. | [variable.js](../core/variable.js) | 3 |
-| Store addresses | The latched pins choose a column by number. No rod runs from a pin to a selector. | [machine.js](../core/machine.js) | 4 |
-| Repeated addresses | Cards 21 and 24 are punched afresh in software on each pass. | [program.js](../core/program.js) | 4 |
-| Loop exits and backing | Rows 7, 12, 23 and 25 are named in the sequencer. | [machine.js](../core/machine.js) | 5 |
-| Clearing V6, V7 and V11 | The sequencer clears them because the row is 25. | [machine.js](../core/machine.js) | 5 |
-| Restart and stop | The sequencer reads V3 and stops after n = 4. | [machine.js](../core/machine.js) | 5 |
-| Order of transfers, copies and resets | A generator requests each stroke in turn. | [machine.js](../core/machine.js) | 6 |
-| Barrel command to Mill action | A switch turns the address into a stroke and a shift. | [machine.js](../core/machine.js) | 6 |
-| Results on paper | The tape shows wheel readings without type or paper feed. | [readers.js](../geometry/readers.js) | 7 |
+| What | Now | Why it stays | Code |
+| --- | --- | --- | --- |
+| Keys at the plungers | A line runs from each of the 23 command rails to a plunger beside the camshaft which obeys it. The solver combines the plungers and slides the spacers. | Each camshaft needs a small bank of keys in the narrowest space of the engine. Losing a line, plunger or spring already stops the machine. | [command.js](../core/command.js) |
+| Spacers of the older Mill cams | The spacers of the crank, clutch, comparator and counter cams slide at fixed angles of the shaft. | A spacer that is late or half in is refused, but no cam moves it. One cam and bail for each shaft would do it. | [control-train.js](../core/control-train.js) |
+| Two countdowns in division | The solver counts the decade of the divisor and its row under test. The two pawls are in the register without a solid. | Two ratchet wheels are simple. The lines from them to the decade comb and the counter head are not yet laid out. | [command.js](../core/command.js) |
+| Latched readings of the Mill | The order, sign, guard digit and zero test pass from their probes to the next stroke as stored values. | The probes and latches are drawn and move. Some of the links between them are only names in the register. | [command.js](../core/command.js) |
+| Rack crosshead | The shaft turns the drive pinion of the racks through a law of motion, not a drawn cam or crank. | Every rack, pinion and jaw that follows it is drawn and checked. | [kinematics.js](../core/kinematics.js) |
+| Forces | Parts are rigid, lines do not stretch, springs always return and nothing wears or slips. | The solver is kinematic. Friction, strength and inertia would need a different kind of model. | [fault.js](../core/fault.js) |
+| Pause, Step and Turbo | Pause holds the shaft at once. Step and Turbo turn it without boiler time. | These belong to the exhibit, not to the engine. Play uses the steam plant. | [steam.js](../core/steam.js) |
 
-These working solids answer to no part, so nothing notices their loss: operation · Chain link ×32, variable · Chain link ×32, number · Chain link ×32, readers · Run-up flag ×2.
+These working solids answer to no part, so nothing notices their loss: none.
 
-These parts are in the register without a solid of their own: `number.return`, `number.selector`, `number.sign`, `number.rack.#` ×16, `number.lift`, `variable.return`, `operation.return`, `operation.release`, `operation.guides`, `barrel.datum`, `barrel.selector`, `barrel.spline`, `barrel.brake`, `barrel.keyGauge`, `train.keeperReturn`, `heads.detent.J`, `heads.detent.Q`, `heads.detent.scan#` ×4, `finish.drive`, `finish.clamp`, `finish.return`, `finish.signs`, `finish.difference`, `finish.reverse`, `finish.zero`, `finish.minus`, `finish.round`, `output.shuttle`, `output.zeroReturn`, `output.veto`, `output.roundTrip`, `output.minusTrip`, `counter.return`, `counter.dog`, `compare.return`, `compare.trip`, `route.fork`, `route.bank`, `route.reverser`, `route.balance`, `route.port.I`, `route.port.J`, `drive.pickup`, `drive.shuttle`, `decade.zero`, `decade.counter`, `mill.shift`, `mill.counter.#` ×17, `mill.probe.#` ×32, `limit.wire`, `limit.width`, `limit.quotient`, `reset.drive`, `reset.upper`, `reset.P`.
+These parts are in the register without a solid of their own. Most are a function of a drawn assembly, such as its return spring: `number.return`, `number.lift`, `variable.return`, `command.pawl.decade`, `command.pawl.row`, `operation.return`, `operation.release`, `operation.guides`, `barrel.datum`, `barrel.selector`, `barrel.spline`, `barrel.brake`, `barrel.keyGauge`, `train.keeperReturn`, `heads.detent.J`, `heads.detent.Q`, `heads.detent.scan#` ×4, `finish.drive`, `finish.clamp`, `finish.return`, `finish.signs`, `finish.difference`, `finish.reverse`, `finish.zero`, `finish.minus`, `finish.round`, `output.shuttle`, `output.zeroReturn`, `output.veto`, `output.roundTrip`, `output.minusTrip`, `counter.return`, `counter.dog`, `compare.return`, `compare.trip`, `route.fork`, `route.bank`, `route.reverser`, `route.balance`, `route.port.I`, `route.port.J`, `drive.pickup`, `drive.shuttle`, `decade.zero`, `decade.counter`, `mill.shift`, `mill.counter.#` ×17, `mill.probe.#` ×32, `limit.wire`, `limit.width`, `limit.quotient`, `reset.drive`, `reset.upper`, `reset.P`.
 
 Removing these parts has no effect: none.
 

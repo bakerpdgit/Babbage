@@ -47,7 +47,7 @@ The [pack fork and shuttle](rigging.md) have separate lines. The seated pack tra
 
 Run `node --test test/routing.test.js` to exercise the 100 digit pairs, both signs and operand orders, equality, missing controls, wrong-decade trials, altered clutch settings, replay and deliberate displacements. Run `npm run audit:routing` to regenerate `test-results/routing.json` or `npm run audit:integrated` for [all eighteen reports](rigging.md#recorded-coverage).
 
-The sweep checks 147 additional parts in 6,797 poses across 63 cases. Seven strokes use half-degree sampling plus additional event angles. The other cases use 31 event angles each. Both extremes of the comparator arc are included. There were 3,200 observations of seated keys, including repeated positions during dwell.
+The sweep checks 147 additional parts in 6,890 poses across 66 cases. Seven strokes use half-degree sampling plus additional event angles. The other cases use 31 event angles each. Both extremes of the comparator arc are included. There were 3,200 observations of seated keys, including repeated positions during dwell.
 
 The [inspection](../audit/routing.js) measures the pilot contacts, dog positions, actual cut profiles, cam phase, knife flanks, key and plunger seating, spring envelopes, cable ends, head travel and pack selection against installed neighbours. Seven positions per case also have a contact-path check. It bounds the full nine-pitch travel of the upper drive rack, bars and spine against the control lines. The first fine sweep caught the A line crossing the spine at 6°. Moving the run to X = −268 clears the entire excursion. A regression test restores the original interference.
 

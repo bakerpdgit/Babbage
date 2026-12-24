@@ -32,7 +32,7 @@ Each of the 37 parts of the printer, and each part of its cam train, stops the e
 
 ## Checks
 
-[`audit/printer.js`](../audit/printer.js) follows three print strokes, the turn after the first, and a read and a write past the resting printer. It measures the drawing itself: the types in front of the platen, the thickness of paper and cloth at the impression, and the pawl on its tooth. [`test/printer.test.js`](../test/printer.test.js) removes every part in turn. The saved runs also check that the sheet holds exactly the results which the accumulator gave to the Store.
+[`audit/printer.js`](../audit/printer.js) follows three print strokes, the turn after the first, and a read and a write past the resting printer. It measures the drawing itself: the types in front of the platen, the thickness of paper and cloth at the impression, the pawl on its tooth, and the fork, stop and sign wheel of the accumulator as it is read. [`test/printer.test.js`](../test/printer.test.js) removes every part in turn. The saved runs also check that the sheet holds exactly the results which the accumulator gave to the Store.
 
 The first drawing had a flat pawl which cut into each tooth by up to 0.4 mm. It now has an edge with a relieved face, and the solver uses the same edge.
 
