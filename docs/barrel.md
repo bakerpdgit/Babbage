@@ -16,7 +16,7 @@ Each retained key moves a steel extension, riser and bridge by 2.8 mm. The four 
 
 There are 32 flats at 11.25° intervals. Home occupies flat 0. The four entry tracks for +, −, × and ÷ lie at positive offsets 1 through 4. Addresses 5 through 28 occupy offsets −1 through −24. There are three unused flats. The gauges measure along one straight scale, so the drum always turns back past home and never the shorter way round.
 
-The [fixed stud table](../core/barrel.js) supplies three five-bit fields. Read the binary display from the right, starting with the bottom finger. Bits 0–4 select the current stroke, 5–9 give the ordinary successor and 10–14 give the alternate. Most tracks have no alternate, and their third field is blank. A seated home track raises no finger. Nothing checks the reading. A lost stud or finger gives another number, and the machine then makes another stroke or finds no fence to match.
+The [fixed stud table](../core/barrel.js) supplies three fields. Read the binary display from the right, starting with the bottom finger. Bits 0–4 select the current stroke, 5–9 give the ordinary successor and 11–14 give the alternate. Bit 10 would only tell odd from even, which no two alternates need, so nothing is fitted there. Most tracks have no alternate, and their third field is blank. A seated home track raises no finger. Nothing checks the reading. A lost stud or finger gives another number, and the machine then makes another stroke or finds no fence to match.
 
 | Tracks | Function |
 | --- | --- |
@@ -45,7 +45,7 @@ For an ordinary index the driving arc is 96°, giving 0.46875 mm of radius per f
 
 ## Retained instruction and signed ratio
 
-**[CONCEIVED]** Choose **Instruction decoder → Late index** on card 04. At 300° the highlighted fences still show 15, 16 and 16. Track 15 is testing the divisor. It has a late foot even though its two successor fields agree, because it may need to hold its position. Follow the vertical rods in **Bank rockers**. Compare **Index 04** with **Late index** in **Signed ratio lever**.
+**[CONCEIVED]** Choose **Instruction decoder → Late index** on card 04. At 300° the highlighted fences still show 15 and 16. The third group shows none, because track 15 has only one successor. The track is testing the divisor. It still has a late foot, because it may need to hold its position. Follow the vertical rods in **Bank rockers**. Compare **Index 04** with **Late index** in **Signed ratio lever**.
 
 The [register](../geometry/decoder.js) has fourteen slides. Each is either flush or 2.5 mm back. A retaining cheek clamps their ends. The tray pulls 5 mm clear before the comb retracts, so the pins can relax while the instruction remains available. Three groups of slides, five, five and four, face 29, 18 and 8 fences, which move independently. The first group has one for every command, and the other two have one for every track which follows some other track. Each fence has a bent tooth for every slide of its group. The third group needs only four, because no two of its eight tracks differ just by being odd or even. A tooth occupies the position that would block a mismatching slide. Only a complete match can follow the lifting bail down. Adjacent fields use offset teeth so that a dropped fence can pass its neighbour.
 

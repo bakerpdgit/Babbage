@@ -225,7 +225,7 @@ try{
    if(view==='winders')assert.match(await page.locator('#linkage').textContent(),/Rack 1\.52 mm · Cable 36\.50 mm/)
    if(view==='distributor')assert.match(await page.locator('#linkage').textContent(),/Next · counter pilot · Rod 2\.00 mm/)
    if(view==='reels')assert.match(await page.locator('#linkage').textContent(),/Datum 0\.000 mm · Shoe 1\.875 mm/)
-   if(view==='decoder')assert.match(await page.locator('#linkage').textContent(),/Command 15 · Next 16 · Alternate 16/)
+   if(view==='decoder')assert.match(await page.locator('#linkage').textContent(),/Command 15 · Next 16 · Alternate none/)
    if(view==='bankLever')assert.match(await page.locator('#linkage').textContent(),/Early 4\.00 mm · Late 0\.00 mm/)
    if(view==='faceDrive')assert.match(await page.locator('#linkage').textContent(),/Late · Driving · Radius -1\.250 mm/)
    if(view==='barrelRods')assert.match(await page.locator('#linkage').textContent(),/Comb 5\.00 mm · Bolt 2\.00 mm/)
