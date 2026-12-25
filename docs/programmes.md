@@ -48,7 +48,7 @@ V2 + V3 → V4  ; print, stop               # Zero at last
 | `clear working columns` | Clears V6, V7 and V11, and returns V22+k to V22 |
 | `stop unless V3 is 1-4` | Shuts off steam when V3 shows any other figure |
 
-The panel draws the [punched cards](../ui/punched.js) from the same table of holes which the feelers meet.
+The panel draws the [punched cards](../ui/punched.js) from the same table of holes which the feelers meet. On a number card a nine and a minus have no hole, because the [slides](number.md) stop there by themselves.
 
 **The rehearsal is not the Engine.** While you type, `rehearse` obeys the cards one by one with `walk` and works the programme out in whole-number arithmetic. It warns about a full column, a division by zero, a result over 999 or a programme that never stops. It never drives the machine. The [test](../test/programmes.test.js) runs every example both ways and compares each printed line.
 

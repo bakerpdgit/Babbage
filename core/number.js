@@ -1,5 +1,7 @@
 // [CONCEIVED] One stop per decimal field. A square pin head can catch
 // its slide only at full penetration. The plate stays down during loading.
+// A slide which meets no head comes to rest on its own shoulder, at nine on a
+// figure and at minus on the sign. So neither of these needs a hole or a pin.
 import {columns} from './program.js'
 import {MechanicalFault} from './fault.js'
 import {pressDrive,railDrive,delivered,travel} from './card-drive.js'
@@ -8,7 +10,7 @@ import {readStops} from './kinematics.js'
 
 export const lanes=Array.from({length:19},(_,i)=>(i-9)*2.4)
 export const numberGrid=lanes.flatMap((x,lane)=>
-  (lane===2?[0,5]:[0,1,2,3,4,5,6,7,8,9]).map(row=>({x,y:5-2*row,lane,row,spare:lane===0&&10*row>Math.max(...columns)})))
+  (lane===2?[0,5]:[0,1,2,3,4,5,6,7,8,9]).map(row=>({x,y:5-2*row,lane,row,spare:row===(lane===2?5:9)||lane===0&&10*row>Math.max(...columns)})))
   // The last card of a deck has one more hole, at the foot of the sign column.
   .concat({x:lanes[2],y:-13,row:9,end:true})
 
@@ -19,7 +21,7 @@ export function punchNumber(id,value){
   if(!columns.includes(id)||! /^-?\d{1,3}(?:\.\d{1,13})?$/.test(value))throw Error('Invalid number card')
   const [a,b='']=value.replace('-','').split('.')
   const fields=[...String(id).padStart(2,'0'),value.startsWith('-')?5:0,...a.padStart(3,'0'),...b.padEnd(13,'0')].map(Number)
-  return numberGrid.map(({lane,row})=>fields[lane]===row)
+  return numberGrid.map(({lane,row,spare})=>!spare&&fields[lane]===row)
 }
 export const seeds=bootstrap=>bootstrap?[[1,'1'],[2,'2'],[3,'1']]:
   [[1,'1'],[2,'2'],[3,'4'],[21,'0.1666666666667'],[22,'-0.0333333333333'],[23,'0.0238095238095']]
@@ -42,14 +44,12 @@ export function stopTeeth(p,row,phi){
   if(['bank',...['stop.','pinion.','line.'].map(k=>k+row)].some(lost)||
     delivered('nmStops','load',phi,remove)!==1)return null
   const seat=p.seats[laneOf(row)]
-  return hangs(seat)?null:(seat-1)/2
+  return seat===null?null:(seat-1)/2
 }
-// The rail goes half a millimetre below the lowest head. A slide which finds
-// no head hangs on the rail, too low for any figure. Without the rail the
-// slides fall on until their weights lie on the guides. The rack behind such a
-// slide, or behind one which is gone, runs on to the end.
-const fallen=20.5
-const hangs=drop=>drop===null||drop>19
+// Drop at which the shoulder of a slide lies on the guide. The rail goes half a
+// millimetre further. Without the rail every slide falls there at once. The
+// rack behind a slide which is gone runs on to the end.
+export const shoulder=lane=>lane===signLane?11:19
 
 // Loading stops at every wheel detent and at every step of the press.
 export const loadStops=()=>[...new Set([...readStops,...cardStops])].sort((a,b)=>a-b)
@@ -62,8 +62,8 @@ export function numberFrame(p,load,phi){
   const stroke=load?'load':'number'
   const f=readerFrame(p,phase,numberGrid,pressDrive(p,phi,stroke))
   const lost=k=>p.remove.length>0&&p.remove.includes('number.'+k),dropped=lost('rail')
-  const rail=dropped?fallen:travel.rail*railDrive(p,phi,stroke)
-  const slides=lanes.map((_,i)=>lost('slide.'+i)?null:rail)
+  const rail=dropped?travel.rail:travel.rail*railDrive(p,phi,stroke)
+  const slides=lanes.map((_,i)=>lost('slide.'+i)?null:Math.min(rail,shoulder(i)))
   const contacts=lanes.map(()=>0)
   for(const [i,{lane,y,end}] of numberGrid.entries()){
     if(end)continue
@@ -83,15 +83,15 @@ export function numberFrame(p,load,phi){
 function seated(f,phi,whole){
   if(!f.locked||f.drive!==paper.drop||whole&&f.rail!==travel.rail)jam(phi,'press','Unseated number press')
   const fields=f.slides.map((drop,i)=>{
-    if(whole&&f.contacts[i]!==1)jam(phi,'field.'+i,'Exactly one punch required in field '+(i+1))
-    const value=hangs(drop)?9:(drop-1)/2
+    if(whole&&f.contacts[i]>1)jam(phi,'field.'+i,'More than one punch in field '+(i+1))
+    const value=drop===null?9:(drop-1)/2
     if(!Number.isInteger(value)||value<0||value>9)jam(phi,'field.'+i,'Number stop between detents')
     return value
   })
   const id=10*fields[0]+fields[1]
-  if(fields[2]!==0&&fields[2]!==5&&!hangs(f.slides[2]))jam(phi,'sign','Invalid sign stop')
+  if(fields[2]!==0&&fields[2]!==5&&f.slides[2]!==null)jam(phi,'sign','Invalid sign stop')
   const counts=fields.slice(3).reverse()
-  return {axis:'V'+id,counts,sign:fields[2]&&counts.some(Boolean)?-1:1}
+  return {axis:'V'+id,counts,sign:fields[2]===5&&counts.some(Boolean)?-1:1}
 }
 export function readNumber(p,phi=360){
   if(!p.seats||p.released)jam(phi,'press','No held number')

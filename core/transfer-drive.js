@@ -89,6 +89,8 @@ export function controls(route,t){
   const forward=phi>=60&&phi<=end,back=phi>=returnStart&&phi<=returnEnd
   // Without its comb nothing meets the wheels, see reset.js.
   const comb=route.clearing&&!combStands(input.id,0,remove)
+  // The upper bank of the product register is cleared by a comb of its own.
+  const late=back&&remove?.length&&route.clearing&&input.id==='P'&&12.5-combThrow('upper',phi,remove)<=D.orbit+D.pinRadius
   if(forward||back){
     if(strayStop(remove))throw new MechanicalFault(phi,'finish.stop','crossbar','Stop bolt left up under the racks','interlock')
     const stray=route.train&&strayClutch(route,phi)
@@ -96,7 +98,7 @@ export function controls(route,t){
     const sourceFault=route.setting?source.seat||tip<=D.orbit+D.pinRadius:source.gap||tip>=D.orbit&&!comb
     if(forward&&(sourceFault||receiver.seat!==Number(!open&&(!mill||reverse))||t.clutch!==1)||
        back&&(receiver.seat!==Number(!!mill&&!reverse)||source.seat!==Number(restore)||
-         t.clutch!==Number(!!mill)||tip<=D.orbit+D.pinRadius)||
+         t.clutch!==Number(!!mill)||tip<=D.orbit+D.pinRadius||late)||
        contact!==0)
       throw new MechanicalFault(phi,input?.id??'number',output.id,'Transfer clutch out of phase','interlock')
   }

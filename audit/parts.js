@@ -657,6 +657,7 @@ Output (.*) => operation.output.$1
 Lift rail => number.rail
 Stop (.*) => number.slide.$1
 Weight (.*) => number.slide.$1
+Shoulder (.*) => number.slide.$1
 unnamed plane|unnamed extrude = trim
 Return prism => {bank}.prism
 Chain link (.*) => {bank}.link.$1

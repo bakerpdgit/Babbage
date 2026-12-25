@@ -80,16 +80,18 @@ export class SteamDrive {
     const rise=Math.min(seconds,(1-initial)/4)
     return (rise*(initial+2*rise)+(seconds-rise))/seconds
   }
+  // What is left of a step when the valve shuts in the middle of it.
+  carry(degrees){
+    const angle=Math.min(degrees,this.coast)
+    this.coast-=angle
+    return angle
+  }
   // Continuous running uses regulated admission. Manual steps, replay
   // and Turbo use a metered pulse with an exact stop at the requested
   // detent. No wall time passes in those modes.
   transmit(phi,degrees,pulse,opening=this.valve){
     if(!degrees)return 0
-    if(this.coast){
-      const angle=Math.min(degrees,this.coast)
-      this.coast-=angle
-      return angle
-    }
+    if(this.coast)return this.carry(degrees)
     if(this.tripped)throw new MechanicalFault(phi,'steam supply','engine','Trip valve shut','interlock')
     const admission=pulse?1:Math.min(this.valve,opening)
     if(!admission)return 0

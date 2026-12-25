@@ -54,14 +54,17 @@ test('the loss of any card-drive part stops the cards through their motion',()=>
   assert.equal(names.length,25*6+3+1+9+10+3)
   const point=until(new Machine(),m=>m.stroke.passing)
   const checkpoint=[...point.checkpoints.values()].at(-1)
+  const second=until(new Machine(),m=>m.trace.length===2).trace[1].result
   // The backing gear and the printer have their own tests: without their
   // trains the engine runs on, but over the wrong cards or without a print.
   for(const id of names.filter(id=>!/\.(bkJudge|bkLand|judge|land|prPress|printer)$/.test(id))){
     const m=new Machine({remove:[id]})
     let e=fault(()=>until(m,m=>m.trace.length===1))
     if(!e){m.reset(checkpoint);e=fault(()=>until(m,m=>m.stroke.route))}
-    assert.ok(e,id+' was not missed')
-    assert.notEqual(e.part,id)
+    // An old key which stays in works the wrong operation. Its result tells.
+    if(!e)e=fault(()=>until(m,m=>m.trace.length===2))
+    if(!e)assert.notEqual(m.trace[1].result,second,id+' was not missed')
+    else assert.notEqual(e.part,id)
   }
 })
 test('a recut index disc leaves the card out of register',()=>{

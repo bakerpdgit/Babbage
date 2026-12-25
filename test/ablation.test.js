@@ -62,10 +62,11 @@ test('a fault can be fitted one turn before the part is needed',()=>{
 test('nothing asks for a lost part by its name',()=>{
   // One or more parts from every mechanism whose loss used to be noticed so.
   const trials={
-    carries:['variable.drive','variable.link.0','operation.wing.2','number.rail','train.shaft','train.return.I','train.buffer.J',
+    carries:['variable.drive','variable.link.0','operation.wing.2','number.rail','train.shaft','train.return.I','train.buffer.J','address.bail','number.pin.20','barrel.slide.13',
       'heads.takeoff','heads.cord.J','heads.pawl.J','rear.flex','rear.brake.I','rear.spring.J.0','finish.I','output.pivot','route.line.J','counter.bolt',
       'control.shaft','cable.draw','spring.seat','pickup.gate','decade.carrier','decade.shaft','compare.left','steam.regulator',
       'barrel.retainer','barrel.index','barrel.return','barrel.spur1.lift','barrel.shoe.carrier','barrel.outletReturn.2'],
+    work:['train.buffer.upper','steam.flywheel'],
     // These two matter only when the steam trip goes off, or when gears are worn.
     carry:['train.gate.keeperA','limit.cap'],worn:['barrel.tongue','barrel.tongueSpring']}
   for(const [name,ids] of Object.entries(trials)){

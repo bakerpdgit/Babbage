@@ -3,8 +3,7 @@
 import {Box3,Vector3} from 'three'
 import {Machine} from '../core/machine.js'
 import {cardStops,paper} from '../core/variable.js'
-import {lanes,punchNumber} from '../core/number.js'
-import {travel} from '../core/card-drive.js'
+import {lanes,punchNumber,shoulder} from '../core/number.js'
 import {readStops} from '../core/kinematics.js'
 import {pitch} from '../core/contact.js'
 import {columns} from '../core/program.js'
@@ -63,8 +62,11 @@ export function inspectNumber(engine,m,stats={}){
     near(slide.max.y,weight.min.y,'Weight seat')
     near((weight.min.x+weight.max.x)/2,x+.75,'Weight centre')
     near(6.7-slide.min.y,f.slides[i],'Stop throw')
-    if(!contacts[i])near(weight.min.y,rail.max.y,'Unsupported slide')
-    if(contacts[i]>1||f.rail===travel.rail&&!contacts[i])throw Error('Missing number contact '+i)
+    const ledge=boxes.get('Shoulder '+i),guide=boxes.get('Guide 1'),gap=ledge.min.y-guide.max.y,lift=weight.min.y-rail.max.y
+    near(ledge.min.z,slide.max.z,'Shoulder root');near(guide.max.y+shoulder(i)-f.slides[i],ledge.min.y,'Shoulder height')
+    if(gap<-zero||lift<-zero)throw Error('Slide '+i+' below its rest')
+    // A slide lies on a head, on the rail or on its own shoulder.
+    if(contacts[i]>1||!contacts[i]&&gap>zero&&lift>zero)throw Error('Missing number contact '+i)
     measured.push((5.7-slide.min.y)/2)
     stats.stops=(stats.stops??0)+1
     stats.contacts=(stats.contacts??0)+contacts[i]
@@ -93,7 +95,7 @@ export function auditNumber(step=.5){
     neighbours:installedReader(engine,engine.readers.number)}
   const render=new Set([0,45,60,120,180,195,240,270,300,315,360])
   const seen=new Set()
-  let decks=0
+  let punched=0
   function sweep(m,dense){
     const load=m.stroke.kind==='load'
     const angles=new Set(load?[...readStops,...render]:cardStops)
@@ -114,19 +116,18 @@ export function auditNumber(step=.5){
   }
   for(const cfg of [{},{bootstrap:true},{numberCards:columns.map(id=>punchNumber(id,'-987.6543210987654'))}]){
     const m=new Machine(cfg)
-    decks++
     while(m.stroke.numberPress){
       const holes=m.stroke.numberPress.holes.join('')
       const dense=seen.size<6&&!seen.has(holes)||cfg.numberCards&&m.cycle===0
       if(dense)stats.full++
       seen.add(holes)
+      punched+=m.stroke.numberPress.holes.filter(Boolean).length
       sweep(m,dense)
       sweep(m,dense)
       stats.cases++
     }
   }
-  // Nineteen figures on each card and one end hole in each deck.
-  if(stats.cases!==26||stats.full!==7||stats.passed!==19*stats.cases+decks||
+  if(stats.cases!==26||stats.full!==7||stats.passed!==punched||
     stats.pins!==engine.readers.number.points.length*stats.poses||stats.stops!==lanes.length*stats.poses)
     throw Error('Incomplete number coverage')
   return stats

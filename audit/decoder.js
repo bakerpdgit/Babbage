@@ -1,7 +1,7 @@
 // [CONCEIVED] Derive all three readings again from installed faces.
 // Reject a missing or displaced tooth even if its fence was blocked.
 import {near} from './variable.js'
-import {rowY,rows} from '../core/barrel.js'
+import {rowY,rows,spare} from '../core/barrel.js'
 import {fitted} from '../core/decoder.js'
 import {tracks} from '../core/barrel-drive.js'
 
@@ -11,6 +11,7 @@ export function installDecoder(v){
   for(let j=0;j<3;j++)for(const id of fitted[j]){
     const n=j+'.'+id
     const teeth=Array.from({length:5},(_,i)=>{
+      if(5*j+i===spare)return null
       const t=get('Tooth '+n+'.'+i),c=get('Crook '+n+'.'+i)
       near(t.position.x,140+id+(j%2?.2:-.2),'Fence spacing')
       near(t.scale.y,4.3,'Tooth reach')
@@ -32,6 +33,7 @@ export function inspectDecoder(engine,f,bank,stats){
   near(back,r.back,'Tray travel')
   near(137-at('Retainer').x,r.open,'Code lock')
   for(let i=0;i<rows;i++){
+    if(i===spare){slides.push(null);continue}
     const slide=at('Code slide '+i),anvil=at('Anvil '+i)
     const tail=engine.readers.barrel.parts.get('Tail '+i).matrixWorld.elements
     near(anvil.x,tail[12],'Anvil line')
@@ -49,7 +51,7 @@ export function inspectDecoder(engine,f,bank,stats){
     near(lug.position.y,y+11-drop,'Lug height')
     near(bail.position.y,y+10-r.depth,'Bail motion')
     let clear=true
-    for(let i=0;i<5;i++){
+    for(let i=0;i<5;i++)if(teeth[i]){
       const tooth=teeth[i].position
       near(tooth.y,y+6*i+2.65-drop,'Fence alignment')
       near(tooth.z,120+back+((id>>i)&1?0:2.5),'Fence cut')

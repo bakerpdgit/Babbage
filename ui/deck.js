@@ -210,7 +210,7 @@ export function deck(container, onChange, onSkip, onGuide) {
     <dialog class="deck-dialog deck-chain" aria-labelledby="deck-chain-title">
       <div class="eyebrow"><span></span> Punched cards</div>
       <h2 id="deck-chain-title"></h2>
-      <p class="deck-annotation">Every hole is where a feeler of the engine drops through. Rings mark places left whole.</p>
+      <p class="deck-annotation">Every hole is where a feeler of the engine drops through. Rings mark places left whole. On a number card, a nine and a minus need no hole.</p>
       <div class="deck-cards" tabindex="0"></div>
       <div class="deck-dialog-actions"><button type="button" class="deck-save" data-cancel>Close</button></div>
     </dialog>

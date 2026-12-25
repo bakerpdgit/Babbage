@@ -1,7 +1,7 @@
 // [CONCEIVED] All dimensions in mm. The flat facing +Z is read.
 // The four cranked rods meet the end faces of the actual selector keys.
 import * as T from 'three'
-import {pitchAngle,position,rowY,rows,bridgeY,studs,fingerLift} from '../core/barrel.js'
+import {pitchAngle,position,rowY,rows,spare,bridgeY,studs,fingerLift} from '../core/barrel.js'
 import {operationGrid} from '../core/operation.js'
 
 export function buildBarrel({gold,brass,bronze,iron,steel,red}){
@@ -95,13 +95,13 @@ export function buildBarrel({gold,brass,bronze,iron,steel,red}){
   wire.computeBoundingBox()
   const {min,max}=wire.boundingBox
   wire.translate(0,0,-min.z).scale(1,1,1/(max.z-min.z))
-  const fingers=Array.from({length:rows},(_,i)=>{
+  const fingers=Array.from({length:rows},(_,i)=>i).filter(i=>i!==spare).map(i=>{
     const y=rowY(i)
     const stem=box(slide,'Finger '+i,steel,0,y,42.75,1.8,1.8,10.5)
     const tail=box(slide,'Tail '+i,steel,0,y,54.75,1.8,1.8,11.5)
     const collar=box(slide,'Collar '+i,red,0,y,48.5,3.8,3.8,1)
     const spring=add(slide,'Spring '+i,wire,gold,0,y,49)
-    return {stem,tail,collar,spring}
+    return {i,stem,tail,collar,spring}
   })
 
   // Four separate levels avoid crossovers between the rising arms.
@@ -122,7 +122,7 @@ export function buildBarrel({gold,brass,bronze,iron,steel,red}){
     rotor.rotation.y=-pitchAngle*f.position
     bolt.position.z=44-4*f.bolt
     slide.position.z=-5*f.seat
-    fingers.forEach(({stem,tail,collar,spring},i)=>{
+    fingers.forEach(({i,stem,tail,collar,spring})=>{
       const lift=fingerLift(f,i)
       stem.position.z=42.75+lift
       tail.position.z=54.75+lift

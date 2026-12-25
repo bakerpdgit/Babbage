@@ -6,7 +6,7 @@ import {installedDrive,inspectDrive} from './barrel-drive.js'
 import {Machine} from '../core/machine.js'
 import {keyTravel,operators} from '../core/operation.js'
 import {cardStops} from '../core/variable.js'
-import {barrelFrame,studs,position,pitchAngle,rowY,rows,bridgeY,readComb} from '../core/barrel.js'
+import {barrelFrame,studs,position,pitchAngle,rowY,rows,spare,bridgeY,readComb} from '../core/barrel.js'
 import {inventory,fixture} from './transmission.js'
 import {near,intersect} from './variable.js'
 import {guides} from './train.js'
@@ -188,7 +188,7 @@ export function inspectBarrel(engine,f,keys,setup=installedBarrel(engine),stats=
   }
 
   let bits=0
-  for(let i=0;i<rows;i++){
+  for(let i=0;i<rows;i++)if(i!==spare){
     const finger='Finger '+i,collar='Collar '+i,wire='Spring '+i
     const base=92.5-5*f.seat,tip=front(finger)
     const stud=get('Stud '+f.address+' '+i)

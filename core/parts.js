@@ -4,13 +4,14 @@
 import {columns} from './program.js'
 import {studs} from './barrel.js'
 import {fitted} from './decoder.js'
+import {numberGrid} from './number.js'
 import {flats} from './supervisor.js'
 import {lugs} from './command.js'
 
 // {0-15} counts, {a,b} lists, {V} is any Store column. A space separates names.
 const patterns=`
 steam: regulator manifold rearRod frontRod crank bearings flywheel shaft cones spindle indexer
-number: {pin,spring}.{0-2} {pin,spring}.{10-182} link.{0-7} drive detent withdrawal guide prism rail slide.{0-18} bank {stop,pinion,line}.{0-16}
+number: link.{0-7} drive detent withdrawal guide prism rail slide.{0-18} bank {stop,pinion,line}.{0-16}
 variable: {pin,spring}.{6-88} {pin,spring}.{108-115} link.{0-7} drive detent withdrawal guide prism
 cards: {cam,tappet,spacer,lever,rod,spring}.{index,opDetent,opPress,opRelease,opReset,varDetent,varPress,varTrip,numIndex,numDetent,numPress,railDown,railUp,pressTrip,railTrip,adBail,adStep,adFeel,nmBail,nmStops,stPress,stHold,bkJudge,bkLand,prPress}
 cards: takeoff shaft journals reverse gate.{card,number,load,address,transfer,read,judge,land,printer} {rack,pawl}.{forward,back,number} {ratchet,chain}.{card,number} catch.{press,rail,pins}
@@ -31,8 +32,8 @@ catchRail: {V} {I,J,A}
 {catch,zeroPin}: {{V},I,J,A}.{0-16}
 {bridge,shoe,drawbar}: {0-16}
 : crosshead drivePinion homeJaw returnDrive
-barrel: retainer bail bank.{0-1} scale crossSlide trunnion inputPin pickup beam crosshead slide.{0-14}
-barrel: shaft drive comb bolt index return key.{0-3} finger.{0-14} branch
+barrel: retainer bail bank.{0-1} scale crossSlide trunnion inputPin pickup beam crosshead slide.{0-9} slide.{11-14}
+barrel: shaft drive comb bolt index return key.{0-3} finger.{0-9} finger.{11-14} branch
 barrel: takeoff journals camshaft plate roller spindle crown forkBox
 barrel: {cam,knife,gate,spring}.{fork,comb,bolt,clutch}.{early,late} {yoke,cable,receiver}.{fork,comb,bolt,clutch} step.{fork,comb}
 barrel: {press,tap}{0-1}.{cam,knife,spacer} {press,tap}.{crosshead,cable,return} hinge tappet fenceSpring clutchBeam clutchYoke
@@ -96,7 +97,9 @@ const read=text=>new Set(text.trim().split('\n').flatMap(line=>{
   return list.split(' ').flatMap(name=>expand(group.replace(/:$/,'')?group+'.'+name:name))
 }))
 export const parts=read(patterns)
-// Only the studs which the pattern calls for are fitted.
+// Only the pins which a card can call for are fitted, and only the studs which
+// the pattern calls for.
+numberGrid.forEach((p,i)=>{if(!p.spare)for(const k of ['pin','spring'])parts.add('number.'+k+'.'+i)})
 fitted.forEach((ids,j)=>ids.forEach(id=>parts.add('barrel.fence.'+j+'.'+id)))
 for(const [id,bits] of studs.entries())for(let i=0;i<16;i++)if(bits&(1<<i))parts.add('barrel.stud.'+id+'.'+i)
 flats.forEach((f,i)=>f.rails.forEach(r=>parts.add('supervisor.stud.'+i+'.'+r)))

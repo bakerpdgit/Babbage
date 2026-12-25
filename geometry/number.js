@@ -1,6 +1,6 @@
 // [CONCEIVED] The lifting rail lowers the nineteen weighted slides.
 import * as T from 'three'
-import {lanes,numberGrid} from '../core/number.js'
+import {lanes,numberGrid,shoulder} from '../core/number.js'
 
 export function buildStops(group,{brass,steel,iron,red,gold}){
   const root=new T.Group(),parts=new Map(),cube=new T.BoxGeometry()
@@ -24,14 +24,17 @@ export function buildStops(group,{brass,steel,iron,red,gold}){
     for(const side of [-1,1])block('Land '+i+' '+side,steel,x+.75+side*.5,8.25,52.42,.5,2.5,.4)
     const slide=block('Stop '+i,i<3?gold:steel,x+.75,18.35,52.42,.5,23.3,.4)
     const weight=block('Weight '+i,i===2?red:brass,x+.75,30.35,53.12,1.6,.7,1.8)
-    return {slide,weight}
+    // It lands on the rear guide when no head has caught the slide.
+    const ledge=block('Shoulder '+i,steel,x+.75,10.1+shoulder(i),52.87,.5,1.2,.5)
+    return {slide,weight,ledge}
   })
   function update(f,view){
     rail.position.y=29.7-(f?.rail??0)
-    bars.forEach(({slide,weight},i)=>{
+    bars.forEach(({slide,weight,ledge},i)=>{
       const drop=f?.slides[i]??0
       slide.position.y=18.35-drop
       weight.position.y=30.35-drop
+      ledge.position.y=10.1+shoulder(i)-drop
     })
     parts.get('Guide 1').visible=view!=='numberStops'
   }
@@ -42,7 +45,9 @@ export function buildStops(group,{brass,steel,iron,red,gold}){
 export function numberCaption(holes){
   const fields=lanes.map(()=>[])
   numberGrid.forEach(({lane,row},i)=>{if(holes[i])fields[lane]?.push(row)})
-  if(fields.some(a=>a.length!==1))return 'Unreadable card'
+  // A nine and a minus have no hole.
+  fields.forEach((a,i)=>{if(!a.length)a.push(i===2?5:9)})
+  if(fields.some(a=>a.length>1))return 'Unreadable card'
   const digits=fields.flat().join('')
   return 'V'+Number(digits.slice(0,2))+'    '+(digits[2]==='5'?'−':'+')+
     digits.slice(3,6)+'.'+digits.slice(6)+(holes[182]?'  last':'')

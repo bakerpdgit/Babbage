@@ -129,7 +129,7 @@ export function addressFrame(p,phi,slides,released=false){
 }
 export function addressStop(p,phi,slides,released){
   const f=addressFrame(p,phi,slides,released)
-  if(phi===60&&f.bail!==1)jam(phi,'bail','Plates still in the code bars')
+  if(phi===60&&f.inside.length)jam(phi,'plate','Plate still in the code bars')
   if(p.kind==='number'&&phi===240&&!f.proven)jam(phi,'home','Code bar failed to come home')
   if(p.kind==='address'){
     if(phi===120&&!f.proven)jam(phi,'home','Code bar failed to come home')
@@ -141,7 +141,7 @@ export function addressStop(p,phi,slides,released){
     if(phi===360&&f.inside.length)jam(phi,'plate','Plate entered blank bars')
   }else if(phi===(p.kind==='number'?360:255)){
     if(f.inside.length!==1)jam(phi,'plate',f.inside.length?'Two plates entered':'No such Store column')
-    if(f.depth!==size.entry)jam(phi,'bail','Plate short of its notches')
+    if(f.depth!==size.entry)jam(phi,'plate','Plate short of its notches')
   }
   if(phi===360)p.result={word:f.carriage,plate:f.inside[0]??-1,restore:f.restore,turns:f.turns,
     bars:{...f.shifts}}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Machine} from '../core/machine.js'
 import {studs,position,barrelTurn,barrelFrame,readComb} from '../core/barrel.js'
 import {latchGate} from '../core/decoder-power.js'
-import {lanes,decode,fitted,instructions} from '../core/decoder.js'
+import {lanes,decode,fitted,instructions,spare} from '../core/decoder.js'
 import {parts} from '../core/parts.js'
 import {slideLoss} from '../core/gearing.js'
 import {fixture} from '../audit/transmission.js'
@@ -17,21 +17,23 @@ function plan(id=15){
 }
 
 test('each of the three fence banks admits only the codes which some track uses',()=>{
-  const code=ids=>ids.flatMap(id=>Array.from({length:5},(_,j)=>id&(1<<j)?2.5:0))
+  // The third bank has no slide for the units of a track.
+  const code=ids=>ids.flatMap(id=>Array.from({length:5},(_,j)=>id&(1<<j)?2.5:0)).map((v,i)=>i===spare?0:v)
   assert.equal(fitted[0].length,29)
   for(let i=0;i<32;i++){
     for(const j of [0,1,2]){
       const ids=[0,0,0];ids[j]=i
-      if(j===2&&i===0)assert.deepEqual(decode(code(ids),360),[0,0,-1])
-      else if(!fitted[j].includes(i))assert.throws(()=>decode(code(ids),360),/no fence admitted/)
-      else assert.equal(decode(code(ids),360)[j],i)
+      const read=j===2?fitted[2].find(id=>id>>1===i>>1):i
+      if(j===2&&i<2)assert.deepEqual(decode(code(ids),360),[0,0,-1])
+      else if(!fitted[j].includes(read))assert.throws(()=>decode(code(ids),360),/no fence admitted/)
+      else assert.equal(decode(code(ids),360)[j],read)
     }
   }
   // Every successor has its fence, and no fence stands idle.
   for(const j of [1,2])assert.deepEqual([...new Set(instructions.map(t=>t[j]).filter(id=>id!==undefined))].sort((a,b)=>a-b),fitted[j])
   for(const [i,bits] of studs.entries()){
     const w=readComb(i,bits)
-    assert.deepEqual(w.drops,[i,bits>>5&31,bits>>10||-1])
+    assert.deepEqual(w.drops,[i,bits>>5&31,instructions[i][2]??-1])
     assert.equal(w.slides.length,15)
     assert.ok(Object.isFrozen(w.slides))
     for(const [k,unit] of [.46875,1.25].entries())assert.equal(lanes[i].stops[k],position(i)*unit)

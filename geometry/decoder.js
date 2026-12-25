@@ -1,7 +1,7 @@
-// [CONCEIVED] Retained slides, five-tooth drop fences and the two
+// [CONCEIVED] Retained slides, drop fences and the two
 // takeoffs for ordinary and conditional moves. All dimensions in mm.
 import {lanes,fitted} from '../core/decoder.js'
-import {rowY,rows} from '../core/barrel.js'
+import {rowY,rows,spare} from '../core/barrel.js'
 import {tracks} from '../core/barrel-drive.js'
 
 export function buildDecoder({block,rod},{brass,copper,iron,rim,steel,amber}){
@@ -15,10 +15,11 @@ export function buildDecoder({block,rod},{brass,copper,iron,rim,steel,amber}){
   }
   for(let i=0;i<rows;i++){
     const y=rowY(i),list=[]
+    slides.push(list)
+    if(i===spare)continue
     const metal=i<5?copper:brass
     part(list,'Anvil '+i,steel,138,y,115,1,1,9)
     part(list,'Code slide '+i,metal,153.5,y,120,32,1,1)
-    slides.push(list)
   }
   for(const x of [138.5,169]){
     for(let i=0;i<=16;i++)
@@ -43,7 +44,7 @@ export function buildDecoder({block,rod},{brass,copper,iron,rim,steel,amber}){
     const list=[],bottom=rowY(j*5),n=j+'.'+id
     const spine=part(list,'Fence '+n,steel,x,bottom+17,124,.7,24.6,1)
     part(list,'Lug '+n,steel,x,bottom+11,126,.7,1,3)
-    for(let i=0;i<5;i++){
+    for(let i=0;i<5;i++)if(5*j+i!==spare){
       // Adjacent fields can drop independently at the same address.
       const h=bottom+6*i,z=120+teeth[i],tx=x+(j%2?.2:-.2)
       part(list,'Tooth '+n+'.'+i,brass,tx,h+2.65,z,.36,4.3,.7)

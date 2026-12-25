@@ -1,4 +1,5 @@
-// [CONCEIVED] Three banks of five-tooth fences read the comb slides.
+// [CONCEIVED] Three banks of fences read the comb slides, with five teeth each
+// in the first two and four in the third.
 // Each tooth occupies the lane of the *wrong* setting. Only a fence
 // which misses every slide can drop through the full testing stroke.
 import {MechanicalFault} from './fault.js'
@@ -33,6 +34,9 @@ function jam(phi,id,reason){
   throw new MechanicalFault(phi,'barrel.'+id,'instruction decoder',reason,'interlock')
 }
 export const rows=15
+// Row 10 would tell odd from even in the third field. No two of its eight
+// tracks differ by that alone, so nothing is fitted there.
+export const spare=10
 export function decode(slides,phi,remove){
   if(slides.length!==rows||slides.some(v=>v!==0&&v!==pitch))jam(phi,'reading','Incomplete slide travel')
   const drops=[]
@@ -42,7 +46,7 @@ export function decode(slides,phi,remove){
       if(lost(remove,'fence.'+j+'.'+id))continue
       const {teeth}=lanes[id]
       let clear=true
-      for(let i=0;i<5;i++)if(slides[5*j+i]===teeth[i]&&!lost(remove,'slide.'+(5*j+i))){clear=false;break}
+      for(let i=0;i<5;i++)if(5*j+i!==spare&&slides[5*j+i]===teeth[i]&&!lost(remove,'slide.'+(5*j+i))){clear=false;break}
       if(!clear)continue
       if(match!==-1)jam(phi,'reading','Invalid stud reading, two fences admitted')
       match=id
@@ -83,7 +87,7 @@ export function registerFrame(p,phi,held,bits,seat,gear){
   let slides=word.slides,drops=word.drops
   if(exchange&&phi>=357){
     if(seat!==1)jam(phi,'reading','Attempted pickup before comb seating')
-    slides=slides.map((v,i)=>lost(p.remove,'slide.'+i)?0:Math.max(v*(1-rise(phi,357.125,357.5)),(bits&(1<<i)?pitch:0)-back))
+    slides=slides.map((v,i)=>i===spare||lost(p.remove,'slide.'+i)?0:Math.max(v*(1-rise(phi,357.125,357.5)),(bits&(1<<i)?pitch:0)-back))
     drops=phi>=359?decode(slides,phi,p.remove):[-1,-1,-1]
   }
   return {back,slides,drops,depth,open}

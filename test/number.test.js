@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Machine,readout} from '../core/machine.js'
 import {columns} from '../core/program.js'
-import {lanes,numberGrid,punchNumber,closeDeck,readNumber} from '../core/number.js'
+import {lanes,numberGrid,punchNumber,closeDeck,readNumber,shoulder} from '../core/number.js'
 import {fixture} from '../audit/transmission.js'
 import {inspectNumber} from '../audit/number.js'
 
@@ -49,12 +49,24 @@ test('all Store addresses and all ten stops at every place work in sequence',()=
   }
 })
 
+test('a nine and a minus have no hole and rest on the shoulders of their slides',()=>{
+  assert.equal(punchNumber(1,'999').filter(Boolean).length,16)
+  assert.equal(punchNumber(1,'-999').filter(Boolean).length,15)
+  assert.ok(numberGrid.every(p=>p.end||(p.lane===2?p.spare===(p.row===5):p.row!==9||p.spare)))
+  const m=new Machine({numberCards:[punchNumber(1,'-900.0000000000009')]})
+  m.advance(330)
+  assert.deepEqual([2,3,4,18].map(i=>m.view.number.slides[i]),[shoulder(2),19,1,19])
+  assert.deepEqual([2,3,4,18].map(i=>m.view.number.contacts[i]),[0,0,1,0])
+  m.step('cycle');m.step('cycle')
+  assert.equal(readout(m.axes.V1),'-900.0000000000009')
+})
+
 test('blank, doubled, misregistered and unsupported selections fail before loading',()=>{
   for(const [damage,re] of [
-    [p=>p.holes[at(2,0)]=false,/Exactly one/],
-    [p=>p.holes[at(18,8)]=true,/Exactly one/],
-    [p=>p.holes[at(1,1)]=false,/Exactly one/],
-    [p=>{p.holes[at(0,0)]=false;p.holes[at(0,2)]=true;p.holes[at(1,1)]=false;p.holes[at(1,9)]=true},/No such Store/],
+    [p=>p.holes.fill(false),/No such Store/],
+    [p=>p.holes[at(18,8)]=true,/More than one punch/],
+    [p=>p.holes[at(0,0)]=false,/No such Store/],
+    [p=>{p.holes[at(0,0)]=false;p.holes[at(0,2)]=true;p.holes[at(1,1)]=false},/No such Store/],
     [p=>p.offset=.6,/out of register/]
   ]){
     const m=one(),before=structuredClone(m.axes)
@@ -68,13 +80,13 @@ test('blank, doubled, misregistered and unsupported selections fail before loadi
 })
 
 test('lost guides, setting links, drive and release arrest the number bank',()=>{
-  // The card reads V01 + 001.0… A slide which finds no pin hangs on the rail.
+  // The card reads V01 + 001.0… A slide which finds no head goes to its shoulder.
   for(const [id,part] of [['detent','card'],['withdrawal','pins'],['drive','bed'],]){
     const m=new Machine({remove:['number.'+id]})
     assert.throws(()=>{m.step('cycle');m.step('cycle')},{part:'number.'+part},id)
     assert.equal(readout(m.axes.V1),'0.0000000000000')
   }
-  for(const [id,shown,card='1'] of [['spring.'+at(2,5),'1.0000000000000','-1'],['spring.'+at(3,0),'901.0000000000000'],['block.'+at(5,1),'9.0000000000000']]){
+  for(const [id,shown,card='1'] of [['spring.'+at(2,0),'-1.0000000000000'],['pin.'+at(2,0),'-1.0000000000000'],['spring.'+at(3,0),'901.0000000000000'],['block.'+at(5,1),'9.0000000000000']]){
     const m=new Machine({numberCards:[punchNumber(1,card)],remove:['number.'+id]})
     m.step('cycle');m.step('cycle')
     assert.equal(readout(m.axes.V1),shown,id)
@@ -92,10 +104,16 @@ test('lost guides, setting links, drive and release arrest the number bank',()=>
       assert.equal([...m.axes.V1.digits].reverse().join(''),word,id)
     }
   // With a line to the selector gone, no plate finds its notches.
-  for(const id of ['number.slide.0','number.slide.1','number.rail','number.guide','number.prism','number.link.3','number.pin.0','number.pin.11','address.line.tens','address.line.units','address.bar.units','address.plate.24']){
+  for(const id of ['number.slide.0','number.slide.1','number.rail','number.guide','number.prism','number.link.3','number.pin.0','address.line.tens','address.line.units','address.bar.units','address.plate.24']){
     const m=new Machine({remove:[id]})
     assert.throws(()=>m.step('cycle'),/No such Store column/,id)
     assert.equal(m.stroke.kind,'number')
+  }
+  // Without the pin for its one, the card is read as V9.
+  {
+    const m=new Machine({remove:['number.pin.11']})
+    m.step('cycle');m.step('cycle')
+    assert.deepEqual(['V1','V9'].map(id=>readout(m.axes[id])),['0.0000000000000','1.0000000000000'])
   }
   for(const id of ['number.stuck.0','cards.rod.railUp','number.withdraw','returnDrive']){
     const m=new Machine({remove:[id]})

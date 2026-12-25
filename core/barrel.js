@@ -1,21 +1,21 @@
 // [HISTORICAL] A studded barrel and a comb distribute instructions.
-// [CONCEIVED] 32 flats and a fifteen-finger reading head. The four signs of
+// [CONCEIVED] 32 flats and a fourteen-finger reading head. The four signs of
 // arithmetic have the flats on one side of home, their strokes the other.
 import {latchGate} from './decoder-power.js'
-import {decode,registerFrame,pitch,lanes,proveDecoder,instructions,rows} from './decoder.js'
+import {decode,registerFrame,pitch,lanes,proveDecoder,instructions,rows,spare} from './decoder.js'
 import {MechanicalFault} from './fault.js'
 import {operators,keyTravel} from './operation.js'
 import {millPilot,port} from './decision.js'
 import {barrelDrive,flatAngle,cutsUnchanged,sampleCuts} from './barrel-drive.js'
-export {instructions,rows}
+export {instructions,rows,spare}
 
 export const pitchAngle=flatAngle
 export const position=id=>id<=4?id:4-id
 export const rowY=i=>34+6*i
 export const bridgeY=i=>138+6*i
-// Each track carries a five-bit command and one or two five-bit successors.
-// The neutral home track has no stud at all.
-export const studs=Object.freeze(instructions.map(([,a,b=0],id)=>id|(a<<5)|(b<<10)))
+// Each track carries a five-bit command, a five-bit successor and perhaps the
+// upper four bits of another. The neutral home track has no stud at all.
+export const studs=Object.freeze(instructions.map(([,a,b=0],id)=>(id|(a<<5)|(b<<10))&~(1<<spare)))
 function jam(phi,id,reason){
   throw new MechanicalFault(phi,'barrel.'+id,'programme barrel',reason,'interlock')
 }

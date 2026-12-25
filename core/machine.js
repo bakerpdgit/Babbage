@@ -527,7 +527,8 @@ export class Machine {
     if(!Number.isFinite(degrees)||degrees<0) throw RangeError('Invalid phase increment')
     try{
       const travel=this.steam?this.steam.transmit(this.phi,degrees,pulse,opening):degrees
-      const target=this.position+travel
+      let shut=!this.steam||this.steam.tripped
+      let target=this.position+travel
       while(target>this.position && !this.done){
         const stop=this.nextStop
         if(this.bench){
@@ -537,6 +538,11 @@ export class Machine {
         if(target<this.cycle*360+stop-1e-9){this.phi=target-this.cycle*360;break}
         this.phi=stop
         this.tick(stop)
+        // Steam which is cut off here leaves the rest of the step to the flywheel.
+        if(!shut&&this.steam.tripped&&!this.done){
+          shut=true
+          target=this.position+this.steam.carry(target-this.position)
+        }
       }
     }catch(e){this.fault=e.message;this.failure=e;throw e}
     finally{if(this.done||this.fault)this.steam?.close()}
