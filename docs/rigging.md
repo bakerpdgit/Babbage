@@ -46,10 +46,10 @@ The regression tests break individual cables, pulleys, return springs and select
 
 | Report in `test-results/` | Coverage |
 | --- | --- |
-| [`barrel.json`](barrel.md) | 410 barrel and 2,802 drive and decoder parts, 48 transitions, 68,340 poses, 5,016 lug contacts, 546,720 main cam readings, 341,700 decoder cam readings, 7,140 roller contacts, 2,323,560 gear checks, 273,360 pilot cam readings and 434 extra Mill handoff poses |
-| [`number.json`](number.md) | 26 reads and settings, 11,261 poses, 2,060,763 pin positions, 213,959 stop positions and 286 transmission checks |
-| [`operation.json`](operation.md) | 120 reads, 6,954 poses, 69,540 pin inspections, 27,816 key checks and 1,968 latch seats |
-| [`variable.json`](variable.md) | 121 card reads, 5,458 poses, 654,960 pin inspections and 14,520 individual latch readings |
+| [`barrel.json`](barrel.md) | 333 barrel and 2,334 drive and decoder parts, 48 transitions, 68,340 poses, 546,720 main cam readings, 341,700 decoder cam readings, 7,140 roller contacts, 2,323,560 gear checks, 273,360 pilot cam readings and 434 extra Mill handoff poses |
+| [`number.json`](number.md) | 26 reads and settings, 11,261 poses, 1,779,238 pin positions, 213,959 stop positions and 286 transmission checks |
+| [`operation.json`](operation.md) | 120 reads, 6,954 poses, 27,816 pin inspections, 27,816 key checks and 1,968 latch seats |
+| [`variable.json`](variable.md) | 121 card reads, 5,458 poses, 496,678 pin inspections and 11,011 individual latch readings |
 | [`routing.json`](routing.md) | 147 additional parts, 66 cases and 6,890 poses across eight cam paths and the pack and shuttle controls |
 | [`outputs.json`](outputs.md) | 117 additional parts, 6,135 poses, 33 dedicated strokes, 43 service cases and 196 stop contacts |
 | [`rear.json`](rear.md) | 283 additional parts, 4,045 poses, 80,900 cam registrations and three manual trip recoveries |
